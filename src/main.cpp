@@ -224,10 +224,8 @@ auto main(
     auto const nodeInstanceCount = static_cast<uint32_t>(nodeInstancesData.size());
     renderer.initializePerFrameUniformBuffers(context.allocator, nodeInstanceCount);
 
-    auto     running        = true;
-    auto     previousTime   = std::chrono::high_resolution_clock::now();
-    auto     cumulativeTime = previousTime - previousTime;
-    uint64_t frameCount     = 0;
+    auto running              = true;
+    auto secondsSinceFpsPrint = 0.0f;
 
     SDL_Event e;
     while (running) {
@@ -253,26 +251,21 @@ auto main(
 
         ui.beginFrame();
 
-        auto const framerate = ImGui::GetIO().Framerate;
+        auto const& io = ImGui::GetIO();
+
         ImGui::Begin("Stats");
-        ImGui::Text("%6.0f FPS (%4.2f ms)", framerate, 1000.0f / framerate);
+        ImGui::Text("%6.0f FPS (%4.2f ms)", io.Framerate, 1000.0f / io.Framerate);
         ImGui::End();
 
-        auto currentTime = std::chrono::high_resolution_clock::now();
-        auto dt          = currentTime - previousTime;
-        previousTime     = currentTime;
+        secondsSinceFpsPrint += io.DeltaTime;
 
-        cumulativeTime += dt;
-        ++frameCount;
-
-        using namespace std::chrono_literals;
-
-        if (cumulativeTime > 3s) {
-            auto fps = frameCount * 1000000000UL / cumulativeTime.count();
-            fmt::println(stderr, "{:6} FPS ({:4.2} ms)", fps, 1000.0 / fps);
-
-            cumulativeTime -= 3s;
-            frameCount = 0;
+        if (secondsSinceFpsPrint > 3.0f) {
+            fmt::println(
+                stderr,
+                "{:6.0f} FPS ({:4.2f} ms)",
+                io.Framerate,
+                1000.0f / io.Framerate);
+            secondsSinceFpsPrint -= 3.0f;
         }
 
         auto const extent = context.extent();
