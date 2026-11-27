@@ -232,24 +232,17 @@ auto main(
     SDL_Event e;
     while (running) {
         while (SDL_PollEvent(&e)) {
-            switch (e.type) {
-            case SDL_EVENT_MOUSE_MOTION:
-            case SDL_EVENT_MOUSE_WHEEL:
-            case SDL_EVENT_MOUSE_BUTTON_DOWN:
-            case SDL_EVENT_MOUSE_BUTTON_UP:
-            case SDL_EVENT_WINDOW_MOUSE_ENTER:
-            case SDL_EVENT_WINDOW_MOUSE_LEAVE:
-                ui.processEvent(e);
-                break;
-            default:
-                break;
-            }
+            ui.processEvent(e);
 
             if (e.type == SDL_EVENT_QUIT) {
                 running = false;
             }
 
-            else if (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_RIGHTBRACKET) {
+            if (ui.capturesEvent(e)) {
+                continue;
+            }
+
+            if (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_RIGHTBRACKET) {
                 renderer.cycleDebugView();
             }
         }

@@ -83,6 +83,28 @@ auto ImGuiLayer::processEvent(SDL_Event const& event) -> void
     ImGui_ImplSDL3_ProcessEvent(&event);
 }
 
+auto ImGuiLayer::capturesEvent(SDL_Event const& event) const -> bool
+{
+    auto const& io = ImGui::GetIO();
+
+    switch (event.type) {
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_KEY_UP:
+    case SDL_EVENT_TEXT_INPUT:
+    case SDL_EVENT_TEXT_EDITING:
+        return io.WantCaptureKeyboard;
+
+    case SDL_EVENT_MOUSE_MOTION:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+    case SDL_EVENT_MOUSE_WHEEL:
+        return io.WantCaptureMouse;
+
+    default:
+        return false;
+    }
+}
+
 auto ImGuiLayer::beginFrame() -> void
 {
     ImGui_ImplVulkan_NewFrame();

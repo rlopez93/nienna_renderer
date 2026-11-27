@@ -22,6 +22,9 @@ struct ImGuiLayer {
 
     auto processEvent(SDL_Event const& event) -> void;
 
+    [[nodiscard]]
+    auto capturesEvent(SDL_Event const& event) const -> bool;
+
     auto beginFrame() -> void;
 
     auto record(vk::raii::CommandBuffer& cmd) -> void;
