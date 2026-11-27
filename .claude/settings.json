@@ -13,9 +13,7 @@
       "Bash(git log)",
       "Bash(git log *)",
       "Bash(git show *)",
-      "Bash(git add *)"
-    ],
-    "ask": [
+      "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(./build/debug/nienna)",
       "Bash(./build/debug/nienna *)",
