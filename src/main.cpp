@@ -255,7 +255,7 @@ auto main(
 
         auto const framerate = ImGui::GetIO().Framerate;
         ImGui::Begin("Stats");
-        ImGui::Text("%6.1f FPS (%4.2f ms)", framerate, 1000.0f / framerate);
+        ImGui::Text("%6.0f FPS (%4.2f ms)", framerate, 1000.0f / framerate);
         ImGui::End();
 
         auto currentTime = std::chrono::high_resolution_clock::now();
@@ -269,7 +269,7 @@ auto main(
 
         if (cumulativeTime > 3s) {
             auto fps = frameCount * 1000000000UL / cumulativeTime.count();
-            fmt::println(stderr, "{} FPS ({:.2} ms)", fps, 1000.0 / fps);
+            fmt::println(stderr, "{:6} FPS ({:4.2} ms)", fps, 1000.0 / fps);
 
             cumulativeTime -= 3s;
             frameCount = 0;
