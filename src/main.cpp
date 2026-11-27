@@ -252,7 +252,11 @@ auto main(
         }
 
         ui.beginFrame();
-        ImGui::ShowDemoWindow();
+
+        auto const framerate = ImGui::GetIO().Framerate;
+        ImGui::Begin("Stats");
+        ImGui::Text("%6.1f FPS (%4.2f ms)", framerate, 1000.0f / framerate);
+        ImGui::End();
 
         auto currentTime = std::chrono::high_resolution_clock::now();
         auto dt          = currentTime - previousTime;
