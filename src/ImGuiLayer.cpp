@@ -78,6 +78,11 @@ ImGuiLayer::ImGuiLayer(
     }
 }
 
+auto ImGuiLayer::processEvent(SDL_Event const& event) -> void
+{
+    ImGui_ImplSDL3_ProcessEvent(&event);
+}
+
 auto ImGuiLayer::beginFrame() -> void
 {
     ImGui_ImplVulkan_NewFrame();

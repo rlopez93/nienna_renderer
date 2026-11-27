@@ -1,5 +1,6 @@
 #pragma once
 
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_video.h>
 #include <vulkan/vulkan_raii.hpp>
 
@@ -18,6 +19,8 @@ struct ImGuiLayer {
     auto operator=(ImGuiLayer const&) -> ImGuiLayer& = delete;
     ImGuiLayer(ImGuiLayer&&)                         = delete;
     auto operator=(ImGuiLayer&&) -> ImGuiLayer&      = delete;
+
+    auto processEvent(SDL_Event const& event) -> void;
 
     auto beginFrame() -> void;
 
