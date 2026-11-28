@@ -37,8 +37,8 @@ auto Allocator::createBuffer(
     vma::MemoryUsage           memoryUsage,
     vma::AllocationCreateFlags allocationFlags) const -> vma::raii::Buffer
 {
-    auto const bufferUsageFlags2CreateInfo = vk::BufferUsageFlags2CreateInfo{
-        usageFlags | vk::BufferUsageFlagBits2::eShaderDeviceAddress};
+    auto const bufferUsageFlags2CreateInfo = vk::BufferUsageFlags2CreateInfo{}.setUsage(
+        usageFlags | vk::BufferUsageFlagBits2::eShaderDeviceAddress);
 
     return allocator.createBuffer(
         vk::BufferCreateInfo{}

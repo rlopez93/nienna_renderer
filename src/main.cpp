@@ -385,14 +385,15 @@ auto main(
 
         {
             renderer.cmd().beginDebugUtilsLabelEXT(
-                vk::DebugUtilsLabelEXT{"Scene pass"});
+                vk::DebugUtilsLabelEXT{}.setPLabelName("Scene pass"));
             TracyVkZone(tracyContext, *renderer.cmd(), "Scene pass");
             renderer.render(renderableResources);
             renderer.cmd().endDebugUtilsLabelEXT();
         }
 
         {
-            renderer.cmd().beginDebugUtilsLabelEXT(vk::DebugUtilsLabelEXT{"UI pass"});
+            renderer.cmd().beginDebugUtilsLabelEXT(
+                vk::DebugUtilsLabelEXT{}.setPLabelName("UI pass"));
             TracyVkZone(tracyContext, *renderer.cmd(), "UI pass");
             renderer.beginUiPass();
             ui.record(renderer.cmd());

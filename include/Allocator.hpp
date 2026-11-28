@@ -81,18 +81,18 @@ auto Allocator::createImageAndUploadData(
         0,
         imageInfo.arrayLayers};
 
-    auto const preCopyBarrier = vk::ImageMemoryBarrier2{
-        vk::PipelineStageFlagBits2::eNone,
-        vk::AccessFlagBits2::eNone,
-        vk::PipelineStageFlagBits2::eTransfer,
-        vk::AccessFlagBits2::eTransferWrite,
-        vk::ImageLayout::eUndefined,
-        vk::ImageLayout::eTransferDstOptimal,
-        vk::QueueFamilyIgnored,
-        vk::QueueFamilyIgnored,
-        *image,
-        range,
-    };
+    auto const preCopyBarrier =
+        vk::ImageMemoryBarrier2{}
+            .setSrcStageMask(vk::PipelineStageFlagBits2::eNone)
+            .setSrcAccessMask(vk::AccessFlagBits2::eNone)
+            .setDstStageMask(vk::PipelineStageFlagBits2::eTransfer)
+            .setDstAccessMask(vk::AccessFlagBits2::eTransferWrite)
+            .setOldLayout(vk::ImageLayout::eUndefined)
+            .setNewLayout(vk::ImageLayout::eTransferDstOptimal)
+            .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
+            .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
+            .setImage(*image)
+            .setSubresourceRange(range);
 
     cmd.buffer.pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(preCopyBarrier));
@@ -109,19 +109,20 @@ auto Allocator::createImageAndUploadData(
             {},
             imageInfo.extent});
 
-    auto const postCopyBarrier = vk::ImageMemoryBarrier2{
-        vk::PipelineStageFlagBits2::eTransfer,
-        vk::AccessFlagBits2::eTransferWrite,
-        vk::PipelineStageFlagBits2::eFragmentShader
-            | vk::PipelineStageFlagBits2::eComputeShader,
-        vk::AccessFlagBits2::eShaderSampledRead,
-        vk::ImageLayout::eTransferDstOptimal,
-        vk::ImageLayout::eShaderReadOnlyOptimal,
-        vk::QueueFamilyIgnored,
-        vk::QueueFamilyIgnored,
-        *image,
-        range,
-    };
+    auto const postCopyBarrier =
+        vk::ImageMemoryBarrier2{}
+            .setSrcStageMask(vk::PipelineStageFlagBits2::eTransfer)
+            .setSrcAccessMask(vk::AccessFlagBits2::eTransferWrite)
+            .setDstStageMask(
+                vk::PipelineStageFlagBits2::eFragmentShader
+                | vk::PipelineStageFlagBits2::eComputeShader)
+            .setDstAccessMask(vk::AccessFlagBits2::eShaderSampledRead)
+            .setOldLayout(vk::ImageLayout::eTransferDstOptimal)
+            .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+            .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
+            .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
+            .setImage(*image)
+            .setSubresourceRange(range);
 
     cmd.buffer.pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(postCopyBarrier));

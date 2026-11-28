@@ -89,11 +89,11 @@ auto Instance::createDebugUtilsMessenger(vk::raii::Instance const& instance)
         | vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance
         | vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation);
 
-    vk::DebugUtilsMessengerCreateInfoEXT debugUtilsMessengerCreateInfoEXT(
-        {},
-        severityFlags,
-        messageTypeFlags,
-        &debugMessageFunc);
+    auto const debugUtilsMessengerCreateInfoEXT =
+        vk::DebugUtilsMessengerCreateInfoEXT{}
+            .setMessageSeverity(severityFlags)
+            .setMessageType(messageTypeFlags)
+            .setPfnUserCallback(&debugMessageFunc);
 
     return {instance, debugUtilsMessengerCreateInfoEXT};
 }
@@ -161,14 +161,17 @@ auto Instance::createInstance(
         }
     }
 
-    auto const applicationInfo =
-        vk::ApplicationInfo{"Nienna", 1, "Nienna", 1, vk::ApiVersion14};
+    auto const applicationInfo = vk::ApplicationInfo{}
+                                     .setPApplicationName("Nienna")
+                                     .setApplicationVersion(1)
+                                     .setPEngineName("Nienna")
+                                     .setEngineVersion(1)
+                                     .setApiVersion(vk::ApiVersion14);
 
-    auto const instanceCreateInfo = vk::InstanceCreateInfo{
-        {},
-        &applicationInfo,
-        instanceLayers,
-        instanceExtensions};
+    auto const instanceCreateInfo = vk::InstanceCreateInfo{}
+                                        .setPApplicationInfo(&applicationInfo)
+                                        .setPEnabledLayerNames(instanceLayers)
+                                        .setPEnabledExtensionNames(instanceExtensions);
 
     return {context, instanceCreateInfo};
 }

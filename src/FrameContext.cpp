@@ -7,13 +7,13 @@ auto FrameContext::createTimelineSemaphore(
     Device&  device,
     uint32_t maxFramesInFlight) -> vk::raii::Semaphore
 {
-    vk::SemaphoreTypeCreateInfo timelineInfo{
-        vk::SemaphoreType::eTimeline,
-        maxFramesInFlight - 1};
+    auto const timelineInfo = vk::SemaphoreTypeCreateInfo{}
+                                  .setSemaphoreType(vk::SemaphoreType::eTimeline)
+                                  .setInitialValue(maxFramesInFlight - 1);
 
     return vk::raii::Semaphore{
         device.handle,
-        vk::SemaphoreCreateInfo{{}, &timelineInfo}};
+        vk::SemaphoreCreateInfo{}.setPNext(&timelineInfo)};
 }
 
 FrameContext::FrameContext(
