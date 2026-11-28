@@ -12,20 +12,14 @@ auto createPipeline(
     auto shaderModule = createShaderModule(device.handle, shaderPath);
 
     auto const shaderStages = std::array{
-        vk::PipelineShaderStageCreateInfo{
-            {},
-            vk::ShaderStageFlagBits::eVertex,
-            shaderModule,
-            "vertexMain",
-            {},
-        },
-        vk::PipelineShaderStageCreateInfo{
-            {},
-            vk::ShaderStageFlagBits::eFragment,
-            shaderModule,
-            "fragmentMain",
-            {},
-        },
+        vk::PipelineShaderStageCreateInfo{}
+            .setStage(vk::ShaderStageFlagBits::eVertex)
+            .setModule(shaderModule)
+            .setPName("vertexMain"),
+        vk::PipelineShaderStageCreateInfo{}
+            .setStage(vk::ShaderStageFlagBits::eFragment)
+            .setModule(shaderModule)
+            .setPName("fragmentMain"),
     };
 
     auto const vertexBindingDescriptions = std::array{vk::VertexInputBindingDescription{
@@ -73,45 +67,39 @@ auto createPipeline(
         },
     };
 
-    auto const vertexInputStateCreateInfo = vk::PipelineVertexInputStateCreateInfo{
-        {},
-        vertexBindingDescriptions,
-        vertexAttributeDescriptions,
-    };
+    auto const vertexInputStateCreateInfo =
+        vk::PipelineVertexInputStateCreateInfo{}
+            .setVertexBindingDescriptions(vertexBindingDescriptions)
+            .setVertexAttributeDescriptions(vertexAttributeDescriptions);
 
-    auto const inputAssemblyCreateInfo = vk::PipelineInputAssemblyStateCreateInfo{
-        {},
-        vk::PrimitiveTopology::eTriangleList,
-        false,
-    };
+    auto const inputAssemblyCreateInfo =
+        vk::PipelineInputAssemblyStateCreateInfo{}
+            .setTopology(vk::PrimitiveTopology::eTriangleList)
+            .setPrimitiveRestartEnable(false);
 
     auto const pipelineViewportStateCreateInfo = vk::PipelineViewportStateCreateInfo{};
 
     auto const pipelineRasterizationStateCreateInfo =
-        vk::PipelineRasterizationStateCreateInfo{
-            {},
-            false,
-            false,
-            vk::PolygonMode::eFill,
-            vk::CullModeFlagBits::eBack,
-            vk::FrontFace::eCounterClockwise,
-            false,
-            0.0f,
-            0.0f,
-            0.0f,
-            1.0f,
-    };
+        vk::PipelineRasterizationStateCreateInfo{}
+            .setDepthClampEnable(false)
+            .setRasterizerDiscardEnable(false)
+            .setPolygonMode(vk::PolygonMode::eFill)
+            .setCullMode(vk::CullModeFlagBits::eBack)
+            .setFrontFace(vk::FrontFace::eCounterClockwise)
+            .setDepthBiasEnable(false)
+            .setDepthBiasConstantFactor(0.0f)
+            .setDepthBiasClamp(0.0f)
+            .setDepthBiasSlopeFactor(0.0f)
+            .setLineWidth(1.0f);
 
     auto const pipelineMultisampleStateCreateInfo =
         vk::PipelineMultisampleStateCreateInfo{};
 
     auto const pipelineDepthStencilStateCreateInfo =
-        vk::PipelineDepthStencilStateCreateInfo{
-            {},
-            true,
-            true,
-            vk::CompareOp::eLessOrEqual,
-    };
+        vk::PipelineDepthStencilStateCreateInfo{}
+            .setDepthTestEnable(true)
+            .setDepthWriteEnable(true)
+            .setDepthCompareOp(vk::CompareOp::eLessOrEqual);
 
     auto const colorBlendAttachmentState = vk::PipelineColorBlendAttachmentState{
         false,
@@ -126,13 +114,10 @@ auto createPipeline(
     };
 
     auto const pipelineColorBlendStateCreateInfo =
-        vk::PipelineColorBlendStateCreateInfo{
-            {},
-            false,
-            vk::LogicOp::eCopy,
-            1u,
-            &colorBlendAttachmentState,
-    };
+        vk::PipelineColorBlendStateCreateInfo{}
+            .setLogicOpEnable(false)
+            .setLogicOp(vk::LogicOp::eCopy)
+            .setAttachments(colorBlendAttachmentState);
 
     auto const dynamicStates = std::array{
         vk::DynamicState::eViewportWithCount,
@@ -140,36 +125,26 @@ auto createPipeline(
         vk::DynamicState::ePolygonModeEXT,
     };
 
-    auto const pipelineDynamicStateCreateInfo = vk::PipelineDynamicStateCreateInfo{
-        {},
-        dynamicStates,
-    };
+    auto const pipelineDynamicStateCreateInfo =
+        vk::PipelineDynamicStateCreateInfo{}.setDynamicStates(dynamicStates);
 
-    auto pipelineRenderingCreateInfo = vk::PipelineRenderingCreateInfo{
-        {},
-        imageFormat,
-        depthFormat,
-    };
+    auto pipelineRenderingCreateInfo = vk::PipelineRenderingCreateInfo{}
+                                           .setColorAttachmentFormats(imageFormat)
+                                           .setDepthAttachmentFormat(depthFormat);
 
-    auto graphicsPipelineCreateInfo = vk::GraphicsPipelineCreateInfo{
-        {},
-        shaderStages,
-        &vertexInputStateCreateInfo,
-        &inputAssemblyCreateInfo,
-        {},
-        &pipelineViewportStateCreateInfo,
-        &pipelineRasterizationStateCreateInfo,
-        &pipelineMultisampleStateCreateInfo,
-        &pipelineDepthStencilStateCreateInfo,
-        &pipelineColorBlendStateCreateInfo,
-        &pipelineDynamicStateCreateInfo,
-        *pipelineLayout,
-        {},
-        {},
-        {},
-        {},
-        &pipelineRenderingCreateInfo,
-    };
+    auto graphicsPipelineCreateInfo =
+        vk::GraphicsPipelineCreateInfo{}
+            .setPNext(&pipelineRenderingCreateInfo)
+            .setStages(shaderStages)
+            .setPVertexInputState(&vertexInputStateCreateInfo)
+            .setPInputAssemblyState(&inputAssemblyCreateInfo)
+            .setPViewportState(&pipelineViewportStateCreateInfo)
+            .setPRasterizationState(&pipelineRasterizationStateCreateInfo)
+            .setPMultisampleState(&pipelineMultisampleStateCreateInfo)
+            .setPDepthStencilState(&pipelineDepthStencilStateCreateInfo)
+            .setPColorBlendState(&pipelineColorBlendStateCreateInfo)
+            .setPDynamicState(&pipelineDynamicStateCreateInfo)
+            .setLayout(*pipelineLayout);
 
     return vk::raii::Pipeline{
         device.handle,

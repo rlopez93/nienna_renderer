@@ -10,5 +10,9 @@ vk::raii::PipelineLayout createPipelineLayout(
         0,
         sizeof(PushConstants)}};
 
-    return {device, vk::PipelineLayoutCreateInfo{{}, setLayouts, pushConstants}};
+    return {
+        device,
+        vk::PipelineLayoutCreateInfo{}
+            .setSetLayouts(setLayouts)
+            .setPushConstantRanges(pushConstants)};
 }

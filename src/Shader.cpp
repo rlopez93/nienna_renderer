@@ -143,8 +143,7 @@ auto createShaderModule(
 
     return vk::raii::ShaderModule{
         device,
-        vk::ShaderModuleCreateInfo{
-            {},
-            shaderCode.size(),
-            reinterpret_cast<uint32_t const*>(shaderCode.data())}};
+        vk::ShaderModuleCreateInfo{}
+            .setCodeSize(shaderCode.size())
+            .setPCode(reinterpret_cast<uint32_t const*>(shaderCode.data()))};
 }

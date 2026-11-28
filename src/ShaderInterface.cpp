@@ -25,7 +25,7 @@ auto ShaderInterface::create(
         bindings.emplace_back(b.binding, b.type, b.count, b.stages);
     }
 
-    return {device.handle, vk::DescriptorSetLayoutCreateInfo{{}, bindings}};
+    return {device.handle, vk::DescriptorSetLayoutCreateInfo{}.setBindings(bindings)};
 }
 
 // ShaderInterface::ShaderInterface(
