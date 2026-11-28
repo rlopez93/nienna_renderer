@@ -317,7 +317,7 @@ auto main(
             accFrameCount = 0;
         }
 
-        ImGui::Begin("Stats");
+        ImGui::Begin("Stats", nullptr, ImGuiWindowFlags_NoNavInputs);
         if (fps) {
             ImGui::Text("%6.0f FPS (%4.2f ms)", *fps, 1000.0 / *fps);
         } else {
