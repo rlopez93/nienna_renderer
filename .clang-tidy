@@ -1,5 +1,5 @@
 ---
-Checks: "clang-diagnostic-*,clang-analyzer-*,modernize-use-auto,modernize-use-trailing-return-type"
+Checks: "clang-diagnostic-*,clang-analyzer-*,modernize-use-auto,modernize-use-trailing-return-type,modernize-use-designated-initializers"
 WarningsAsErrors: ""
 HeaderFileExtensions:
   - ""
@@ -25,6 +25,8 @@ CheckOptions:
     value: true
   - key: modernize-use-trailing-return-type.TransformLambdas
     value: all_except_auto
+  - key: modernize-use-designated-initializers.IgnoreSingleElementAggregates
+    value: false
 SystemHeaders: false
 ...
 

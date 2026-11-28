@@ -54,7 +54,10 @@ add_executable(nienna
 
 target_compile_features(nienna PRIVATE cxx_std_26)
 
-target_compile_definitions(nienna PRIVATE VULKAN_HPP_HANDLE_ERROR_OUT_OF_DATE_AS_SUCCESS)
+target_compile_definitions(nienna PRIVATE
+    VULKAN_HPP_HANDLE_ERROR_OUT_OF_DATE_AS_SUCCESS
+    VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
+)
 
 target_include_directories(nienna PRIVATE
     include
