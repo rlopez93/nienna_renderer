@@ -77,7 +77,6 @@ When changing these structs or bindings, keep the following in sync:
 - Device creation requires unused extensions (e.g. `VK_EXT_host_image_copy`) and enables every supported feature.
 - The glTF parser declares IOR, specular and clearcoat but the loader never reads them; `KHR_texture_transform` isn't parsed.
 - On Windows the debug callback shows a message box instead of printing.
-- Running ImGui every frame (even with no windows) dropped the debug build from about 3,650 to about 500 FPS with validation on. Cause not investigated.
 - ImGui colors look washed out: the swapchain is sRGB, and ImGui's colors assume a non-sRGB target.
 - An empty scene (no draws) gives a NaN default camera: `computeSceneAABB` returns an empty `AABB` (min +∞, max −∞), which `addDefaultCameraInstance` uses as-is.
 - The swapchain color format is read once at startup by both the main pipeline and `ImGuiLayer`. If swapchain recreation picked a different format, neither would be rebuilt.
