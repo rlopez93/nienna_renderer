@@ -26,6 +26,12 @@ struct Allocator {
     }
 
     [[nodiscard]]
+    auto vmaAllocator() const -> vma::raii::Allocator const&
+    {
+        return allocator;
+    }
+
+    [[nodiscard]]
     auto createBuffer(
         vk::DeviceSize           deviceSize,
         vk::BufferUsageFlags2    usage,

@@ -196,7 +196,7 @@ auto Renderer::render(RenderableResources const& renderableResources) -> void
         vk::ImageLayout::eDepthAttachmentOptimal,
         vk::QueueFamilyIgnored,
         vk::QueueFamilyIgnored,
-        depth.image.get(),
+        *depth.image,
         depth.range(),
     };
 

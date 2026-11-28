@@ -28,7 +28,7 @@ RenderContext::RenderContext(
           surface},
       renderTargets{
           device,
-          allocator.handle(),
+          allocator.vmaAllocator(),
           swapchain.extent(),
           swapchain.imageFormat,
           findDepthFormat(physicalDevice.handle),
@@ -44,6 +44,7 @@ void RenderContext::recreateRenderTargets()
 
     renderTargets.recreate(
         device,
+        allocator.vmaAllocator(),
         swapchain.extent(),
         swapchain.imageFormat,
         renderTargets.mainDepth.format);

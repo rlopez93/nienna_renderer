@@ -1,7 +1,6 @@
 #include "RenderTargets.hpp"
 
 #include "Device.hpp"
-#include "Utility.hpp"
 
 namespace
 {
@@ -33,30 +32,23 @@ auto depthAspectMask(vk::Format fmt) -> vk::ImageAspectFlags
 
 [[nodiscard]]
 auto createImage(
-    VmaAllocator               allocator,
-    vk::ImageCreateInfo const& info) -> UniqueImage
+    vma::raii::Allocator const& allocator,
+    vk::ImageCreateInfo const&  info) -> vma::raii::Image
 {
-    auto const allocationInfo = VmaAllocationCreateInfo{
-        .flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT,
-        .usage = VMA_MEMORY_USAGE_AUTO,
-    };
-
-    auto image      = VkImage{};
-    auto allocation = VmaAllocation{};
-
-    VK_CHECK(
-        vmaCreateImage(allocator, info, &allocationInfo, &image, &allocation, nullptr));
-
-    return makeUniqueImage(allocator, image, allocation);
+    return allocator.createImage(
+        info,
+        vma::AllocationCreateInfo{}
+            .setFlags(vma::AllocationCreateFlagBits::eDedicatedMemory)
+            .setUsage(vma::MemoryUsage::eAuto));
 }
 
 } // namespace
 
 auto ColorTarget::recreate(
-    Device&      device,
-    VmaAllocator allocator,
-    vk::Extent2D extent,
-    vk::Format   swapchainFormat) -> void
+    Device&                     device,
+    vma::raii::Allocator const& allocator,
+    vk::Extent2D                extent,
+    vk::Format                  swapchainFormat) -> void
 {
     format = ldrFormatFromSwapchain(swapchainFormat);
 
@@ -77,7 +69,7 @@ auto ColorTarget::recreate(
     view = device.handle.createImageView(
         vk::ImageViewCreateInfo{
             {},
-            image.get(),
+            *image,
             vk::ImageViewType::e2D,
             format,
             {},
@@ -97,10 +89,10 @@ auto ColorTarget::range() const -> vk::ImageSubresourceRange
 }
 
 auto DepthTarget::recreate(
-    Device&      device,
-    VmaAllocator allocator,
-    vk::Extent2D extent,
-    vk::Format   depthFormat) -> void
+    Device&                     device,
+    vma::raii::Allocator const& allocator,
+    vk::Extent2D                extent,
+    vk::Format                  depthFormat) -> void
 {
     format = depthFormat;
 
@@ -122,7 +114,7 @@ auto DepthTarget::recreate(
     view = device.handle.createImageView(
         vk::ImageViewCreateInfo{
             {},
-            image.get(),
+            *image,
             vk::ImageViewType::e2D,
             format,
             {},
@@ -144,21 +136,21 @@ auto DepthTarget::range() const -> vk::ImageSubresourceRange
 }
 
 RenderTargets::RenderTargets(
-    Device&      device,
-    VmaAllocator vma,
-    vk::Extent2D extent,
-    vk::Format   swapchainFormat,
-    vk::Format   depthFormat)
-    : allocator{vma}
+    Device&                     device,
+    vma::raii::Allocator const& allocator,
+    vk::Extent2D                extent,
+    vk::Format                  swapchainFormat,
+    vk::Format                  depthFormat)
 {
-    recreate(device, extent, swapchainFormat, depthFormat);
+    recreate(device, allocator, extent, swapchainFormat, depthFormat);
 }
 
 auto RenderTargets::recreate(
-    Device&      device,
-    vk::Extent2D extent,
-    vk::Format   swapchainFormat,
-    vk::Format   depthFormat) -> void
+    Device&                     device,
+    vma::raii::Allocator const& allocator,
+    vk::Extent2D                extent,
+    vk::Format                  swapchainFormat,
+    vk::Format                  depthFormat) -> void
 {
     sceneColorLdr.recreate(device, allocator, extent, swapchainFormat);
 
