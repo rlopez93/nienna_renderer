@@ -350,10 +350,21 @@ auto main(
             renderer.currentFrameUBO(),
             renderer.currentNodeInstancesSSBO());
 
-        renderer.render(renderableResources);
-        renderer.beginUiPass();
-        ui.record(renderer.cmd());
-        renderer.endUiPass();
+        {
+            renderer.cmd().beginDebugUtilsLabelEXT(
+                vk::DebugUtilsLabelEXT{"Scene pass"});
+            renderer.render(renderableResources);
+            renderer.cmd().endDebugUtilsLabelEXT();
+        }
+
+        {
+            renderer.cmd().beginDebugUtilsLabelEXT(vk::DebugUtilsLabelEXT{"UI pass"});
+            renderer.beginUiPass();
+            ui.record(renderer.cmd());
+            renderer.endUiPass();
+            renderer.cmd().endDebugUtilsLabelEXT();
+        }
+
         renderer.endFrame();
         FrameMark;
         ++frameCount;
