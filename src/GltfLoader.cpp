@@ -324,11 +324,9 @@ auto makeTextureRef(
 auto loadTextures(
     RenderAsset&                 asset,
     fastgltf::Asset const&       gltfAsset,
-    std::filesystem::path const& directory,
-    std::vector<std::uint32_t>&  texRemap) -> void
+    std::filesystem::path const& directory) -> std::vector<std::uint32_t>
 {
-    texRemap.clear();
-    texRemap.resize(gltfAsset.textures.size(), 0u);
+    auto texRemap = std::vector<std::uint32_t>(gltfAsset.textures.size());
 
     for (std::size_t textureIndex = 0u; textureIndex < gltfAsset.textures.size();
          ++textureIndex) {
@@ -348,19 +346,18 @@ auto loadTextures(
 
         asset.textures.push_back(std::move(texture));
     }
+
+    return texRemap;
 }
 
 auto loadMaterials(
     RenderAsset&                      asset,
     fastgltf::Asset const&            gltfAsset,
-    std::vector<std::uint32_t> const& texRemap,
-    std::vector<std::uint32_t>&       matRemap) -> void
+    std::vector<std::uint32_t> const& texRemap) -> std::vector<std::uint32_t>
 {
-    asset.materials.clear();
     asset.materials.emplace_back(); // default material
 
-    matRemap.clear();
-    matRemap.resize(gltfAsset.materials.size(), 0u);
+    auto matRemap = std::vector<std::uint32_t>(gltfAsset.materials.size());
 
     for (std::size_t materialIndex = 0u; materialIndex < gltfAsset.materials.size();
          ++materialIndex) {
@@ -425,6 +422,8 @@ auto loadMaterials(
 
         asset.materials.push_back(std::move(material));
     }
+
+    return matRemap;
 }
 
 auto loadMeshes(
@@ -432,14 +431,12 @@ auto loadMeshes(
     fastgltf::Asset const&            gltfAsset,
     std::vector<std::uint32_t> const& matRemap) -> void
 {
-    asset.meshes.clear();
     asset.meshes.resize(gltfAsset.meshes.size());
 
     for (std::size_t meshIndex = 0u; meshIndex < gltfAsset.meshes.size(); ++meshIndex) {
         auto const& gltfMesh = gltfAsset.meshes[meshIndex];
         auto&       mesh     = asset.meshes[meshIndex];
 
-        mesh.submeshes.clear();
         mesh.submeshes.reserve(gltfMesh.primitives.size());
 
         for (fastgltf::Primitive const& gltfPrimitive : gltfMesh.primitives) {
@@ -554,7 +551,6 @@ auto loadCameras(
     RenderAsset&           asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    asset.cameras.clear();
     asset.cameras.resize(gltfAsset.cameras.size());
 
     auto const cameraVisitor = overloads{
@@ -594,7 +590,6 @@ auto loadNodes(
     RenderAsset&           asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    asset.nodes.clear();
     asset.nodes.resize(gltfAsset.nodes.size());
 
     for (std::size_t nodeIndex = 0u; nodeIndex < gltfAsset.nodes.size(); ++nodeIndex) {
@@ -638,7 +633,6 @@ auto loadScenes(
     RenderAsset&           asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    asset.scenes.clear();
     asset.scenes.resize(gltfAsset.scenes.size());
 
     for (std::size_t sceneIndex = 0u; sceneIndex < gltfAsset.scenes.size();
@@ -656,11 +650,7 @@ auto loadScenes(
         asset.scenes[sceneIndex] = std::move(sceneRoots);
     }
 
-    if (gltfAsset.defaultScene.has_value()) {
-        asset.activeScene = static_cast<std::uint32_t>(*gltfAsset.defaultScene);
-    } else {
-        asset.activeScene = 0u;
-    }
+    asset.activeScene = static_cast<std::uint32_t>(gltfAsset.defaultScene.value_or(0u));
 }
 
 auto extractAsset(
@@ -671,11 +661,8 @@ auto extractAsset(
 
     makeDefaultTextures(asset);
 
-    auto texRemap = std::vector<std::uint32_t>{};
-    loadTextures(asset, gltfAsset, directory, texRemap);
-
-    auto matRemap = std::vector<std::uint32_t>{};
-    loadMaterials(asset, gltfAsset, texRemap, matRemap);
+    auto const texRemap = loadTextures(asset, gltfAsset, directory);
+    auto const matRemap = loadMaterials(asset, gltfAsset, texRemap);
 
     loadMeshes(asset, gltfAsset, matRemap);
     loadCameras(asset, gltfAsset);
