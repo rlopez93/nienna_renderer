@@ -265,12 +265,13 @@ auto main(
     auto const nodeInstanceCount = static_cast<uint32_t>(nodeInstancesData.size());
     renderer.initializePerFrameUniformBuffers(context.allocator, nodeInstanceCount);
 
-    auto running         = true;
-    auto totalFrameCount = std::uint64_t{0};
-    auto lastFrameTime   = std::chrono::steady_clock::now();
-    auto accFrameTime    = std::chrono::steady_clock::duration::zero();
-    auto accFrameCount   = std::uint64_t{0};
-    auto fps             = std::optional<double>{};
+    auto       running         = true;
+    auto       totalFrameCount = std::uint64_t{0};
+    auto const startTime       = std::chrono::steady_clock::now();
+    auto       lastFrameTime   = startTime;
+    auto       accFrameTime    = std::chrono::steady_clock::duration::zero();
+    auto       accFrameCount   = std::uint64_t{0};
+    auto       fps             = std::optional<double>{};
 
     SDL_Event e;
     while (running) {
@@ -360,6 +361,19 @@ auto main(
         renderer.endUiPass();
         renderer.endFrame();
         ++totalFrameCount;
+    }
+
+    if (totalFrameCount > 0) {
+        auto const totalTime =
+            std::chrono::duration<double>{std::chrono::steady_clock::now() - startTime};
+        auto const averageFps =
+            static_cast<double>(totalFrameCount) / totalTime.count();
+        fmt::println(
+            stderr,
+            "average: {:6.0f} FPS ({:4.2f} ms) over {} frames",
+            averageFps,
+            1000.0 / averageFps,
+            totalFrameCount);
     }
 
     context.device.graphicsQueue.waitIdle();
