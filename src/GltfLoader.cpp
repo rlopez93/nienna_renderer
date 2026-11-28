@@ -79,35 +79,11 @@ auto parseGltfAsset(std::filesystem::path const& gltfPath) -> fastgltf::Asset
 
 auto makeDefaultSamplerInfo() -> vk::SamplerCreateInfo
 {
-    auto samplerInfo = vk::SamplerCreateInfo{};
-
-    samplerInfo.pNext = nullptr;
-
-    samplerInfo.magFilter = vk::Filter::eLinear;
-    samplerInfo.minFilter = vk::Filter::eLinear;
-
-    samplerInfo.mipmapMode = vk::SamplerMipmapMode::eLinear;
-
-    samplerInfo.addressModeU = vk::SamplerAddressMode::eRepeat;
-    samplerInfo.addressModeV = vk::SamplerAddressMode::eRepeat;
-    samplerInfo.addressModeW = vk::SamplerAddressMode::eRepeat;
-
-    samplerInfo.mipLodBias = 0.0f;
-
-    samplerInfo.anisotropyEnable = vk::False;
-    samplerInfo.maxAnisotropy    = 1.0f;
-
-    samplerInfo.compareEnable = vk::False;
-    samplerInfo.compareOp     = vk::CompareOp::eNever;
-
-    samplerInfo.minLod = 0.0f;
-    samplerInfo.maxLod = VK_LOD_CLAMP_NONE;
-
-    samplerInfo.borderColor = vk::BorderColor::eFloatTransparentBlack;
-
-    samplerInfo.unnormalizedCoordinates = vk::False;
-
-    return samplerInfo;
+    return vk::SamplerCreateInfo{}
+        .setMagFilter(vk::Filter::eLinear)
+        .setMinFilter(vk::Filter::eLinear)
+        .setMipmapMode(vk::SamplerMipmapMode::eLinear)
+        .setMaxLod(VK_LOD_CLAMP_NONE);
 }
 
 auto mapWrap(fastgltf::Wrap wrap) -> vk::SamplerAddressMode
@@ -118,75 +94,58 @@ auto mapWrap(fastgltf::Wrap wrap) -> vk::SamplerAddressMode
     case fastgltf::Wrap::MirroredRepeat:
         return vk::SamplerAddressMode::eMirroredRepeat;
     case fastgltf::Wrap::Repeat:
-    default:
         return vk::SamplerAddressMode::eRepeat;
     }
+
+    // fastgltf casts the JSON number without validating it
+    return vk::SamplerAddressMode::eRepeat;
 }
 
 auto mapMagFilter(fastgltf::Optional<fastgltf::Filter> const& magFilter) -> vk::Filter
 {
-    if (!magFilter.has_value()) {
-        return vk::Filter::eLinear;
-    }
-
-    switch (*magFilter) {
-    case fastgltf::Filter::Nearest:
-        return vk::Filter::eNearest;
-    case fastgltf::Filter::Linear:
-        return vk::Filter::eLinear;
-
-    default:
-        return vk::Filter::eLinear;
-    }
+    return magFilter.has_value() && *magFilter == fastgltf::Filter::Nearest
+             ? vk::Filter::eNearest
+             : vk::Filter::eLinear;
 }
 
-auto mapMinFilter(
-    fastgltf::Optional<fastgltf::Filter> const& minFilter,
-    vk::Filter&                                 outMinFilter,
-    vk::SamplerMipmapMode&                      outMipmapMode) -> void
+struct MinFilter {
+    vk::Filter            filter;
+    vk::SamplerMipmapMode mipmapMode;
+};
+
+auto mapMinFilter(fastgltf::Optional<fastgltf::Filter> const& minFilter) -> MinFilter
 {
     if (!minFilter.has_value()) {
-        outMinFilter  = vk::Filter::eLinear;
-        outMipmapMode = vk::SamplerMipmapMode::eLinear;
-        return;
+        return {
+            .filter     = vk::Filter::eLinear,
+            .mipmapMode = vk::SamplerMipmapMode::eLinear};
     }
 
     switch (*minFilter) {
     case fastgltf::Filter::Nearest:
-        outMinFilter  = vk::Filter::eNearest;
-        outMipmapMode = vk::SamplerMipmapMode::eNearest;
-        return;
-
-    case fastgltf::Filter::Linear:
-        outMinFilter  = vk::Filter::eLinear;
-        outMipmapMode = vk::SamplerMipmapMode::eNearest;
-        return;
-
     case fastgltf::Filter::NearestMipMapNearest:
-        outMinFilter  = vk::Filter::eNearest;
-        outMipmapMode = vk::SamplerMipmapMode::eNearest;
-        return;
-
+        return {
+            .filter     = vk::Filter::eNearest,
+            .mipmapMode = vk::SamplerMipmapMode::eNearest};
+    case fastgltf::Filter::Linear:
     case fastgltf::Filter::LinearMipMapNearest:
-        outMinFilter  = vk::Filter::eLinear;
-        outMipmapMode = vk::SamplerMipmapMode::eNearest;
-        return;
-
+        return {
+            .filter     = vk::Filter::eLinear,
+            .mipmapMode = vk::SamplerMipmapMode::eNearest};
     case fastgltf::Filter::NearestMipMapLinear:
-        outMinFilter  = vk::Filter::eNearest;
-        outMipmapMode = vk::SamplerMipmapMode::eLinear;
-        return;
-
+        return {
+            .filter     = vk::Filter::eNearest,
+            .mipmapMode = vk::SamplerMipmapMode::eLinear};
     case fastgltf::Filter::LinearMipMapLinear:
-        outMinFilter  = vk::Filter::eLinear;
-        outMipmapMode = vk::SamplerMipmapMode::eLinear;
-        return;
-
-    default:
-        outMinFilter  = vk::Filter::eLinear;
-        outMipmapMode = vk::SamplerMipmapMode::eLinear;
-        return;
+        return {
+            .filter     = vk::Filter::eLinear,
+            .mipmapMode = vk::SamplerMipmapMode::eLinear};
     }
+
+    // fastgltf casts the JSON number without validating it
+    return {
+        .filter     = vk::Filter::eLinear,
+        .mipmapMode = vk::SamplerMipmapMode::eLinear};
 }
 
 auto makeSamplerInfo(
@@ -207,7 +166,9 @@ auto makeSamplerInfo(
 
     samplerInfo.magFilter = mapMagFilter(sampler.magFilter);
 
-    mapMinFilter(sampler.minFilter, samplerInfo.minFilter, samplerInfo.mipmapMode);
+    auto const minFilter   = mapMinFilter(sampler.minFilter);
+    samplerInfo.minFilter  = minFilter.filter;
+    samplerInfo.mipmapMode = minFilter.mipmapMode;
 
     return samplerInfo;
 }
