@@ -283,43 +283,31 @@ auto decodeImage(
 
 auto makeDefaultTextures(RenderAsset& asset) -> void
 {
-    auto const defaultSamplerInfo = makeDefaultSamplerInfo();
+    auto const samplerInfo = makeDefaultSamplerInfo();
 
-    {
-        auto texture   = Texture{};
-        texture.extent = vk::Extent2D{1u, 1u};
-        texture.rgba8  = std::vector{
-            std::byte{255u},
-            std::byte{255u},
-            std::byte{255u},
-            std::byte{255u}};
-        texture.samplerInfo = defaultSamplerInfo;
-        asset.textures.push_back(std::move(texture));
-    }
+    asset.textures.push_back(
+        Texture{
+            .rgba8 =
+                {std::byte{255u}, std::byte{255u}, std::byte{255u}, std::byte{255u}},
+            .extent      = {1u, 1u},
+            .samplerInfo = samplerInfo,
+        });
 
-    {
-        auto texture   = Texture{};
-        texture.extent = vk::Extent2D{1u, 1u};
-        texture.rgba8  = std::vector{
-            std::byte{255u},
-            std::byte{255u},
-            std::byte{255u},
-            std::byte{255u}};
-        texture.samplerInfo = defaultSamplerInfo;
-        asset.textures.push_back(std::move(texture));
-    }
+    asset.textures.push_back(
+        Texture{
+            .rgba8 =
+                {std::byte{255u}, std::byte{255u}, std::byte{255u}, std::byte{255u}},
+            .extent      = {1u, 1u},
+            .samplerInfo = samplerInfo,
+        });
 
-    {
-        auto texture   = Texture{};
-        texture.extent = vk::Extent2D{1u, 1u};
-        texture.rgba8  = std::vector{
-            std::byte{128u},
-            std::byte{128u},
-            std::byte{255u},
-            std::byte{255u}};
-        texture.samplerInfo = defaultSamplerInfo;
-        asset.textures.push_back(std::move(texture));
-    }
+    asset.textures.push_back(
+        Texture{
+            .rgba8 =
+                {std::byte{128u}, std::byte{128u}, std::byte{255u}, std::byte{255u}},
+            .extent      = {1u, 1u},
+            .samplerInfo = samplerInfo,
+        });
 }
 
 auto makeTextureRef(
@@ -329,7 +317,6 @@ auto makeTextureRef(
     auto textureRef         = TextureRef{};
     textureRef.textureIndex = texRemap[textureInfo.textureIndex];
     textureRef.texCoord     = static_cast<std::uint32_t>(textureInfo.texCoordIndex);
-    textureRef.uvTransform.enabled = vk::False;
 
     return textureRef;
 }
@@ -398,17 +385,13 @@ auto loadMaterials(
 
         if (gltfMaterial.normalTexture.has_value()) {
             auto const& info            = *gltfMaterial.normalTexture;
-            material.core.normalTexture = makeTextureRef(
-                fastgltf::TextureInfo{info.textureIndex, info.texCoordIndex},
-                texRemap);
-            material.core.normalScale = info.scale;
+            material.core.normalTexture = makeTextureRef(info, texRemap);
+            material.core.normalScale   = info.scale;
         }
 
         if (gltfMaterial.occlusionTexture.has_value()) {
-            auto const& info               = *gltfMaterial.occlusionTexture;
-            material.core.occlusionTexture = makeTextureRef(
-                fastgltf::TextureInfo{info.textureIndex, info.texCoordIndex},
-                texRemap);
+            auto const& info                = *gltfMaterial.occlusionTexture;
+            material.core.occlusionTexture  = makeTextureRef(info, texRemap);
             material.core.occlusionStrength = info.strength;
         }
         if (gltfMaterial.emissiveTexture.has_value()) {
@@ -419,8 +402,6 @@ auto loadMaterials(
         material.core.emissiveFactor = toGlm(gltfMaterial.emissiveFactor);
         switch (gltfMaterial.alphaMode) {
         case fastgltf::AlphaMode::Opaque:
-            material.core.alphaMaskEnable  = vk::False;
-            material.core.alphaBlendEnable = vk::False;
             break;
         case fastgltf::AlphaMode::Mask:
             material.core.alphaMaskEnable  = vk::True;
@@ -476,8 +457,6 @@ auto loadMeshes(
 
             if (gltfPrimitive.materialIndex.has_value()) {
                 submesh.materialIndex = matRemap[*gltfPrimitive.materialIndex];
-            } else {
-                submesh.materialIndex = 0u;
             }
 
             auto const& positionAccessor =
