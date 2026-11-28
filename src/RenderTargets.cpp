@@ -228,8 +228,3 @@ auto RenderTargets::recreate(
 
     mainDepth.recreate(device, allocator, extent_, depthFormat);
 }
-
-auto RenderTargets::images() const -> std::vector<vk::Image>
-{
-    return std::vector<vk::Image>{sceneColorLdr.image.get(), mainDepth.image.get()};
-}

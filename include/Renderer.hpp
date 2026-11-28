@@ -4,7 +4,6 @@
 
 #include "DebugView.hpp"
 #include "FrameContext.hpp"
-#include "ImageLayoutState.hpp"
 #include "RenderContext.hpp"
 #include "RendererConfig.hpp"
 #include "ShaderInterface.hpp"
@@ -40,8 +39,7 @@ struct Renderer {
     void cycleDebugView();
 
   private:
-    RenderContext&   context;
-    ImageLayoutState imageLayoutState;
+    RenderContext& context;
 
     ShaderInterface          shaderInterface;
     vk::raii::DescriptorPool descriptorPool;

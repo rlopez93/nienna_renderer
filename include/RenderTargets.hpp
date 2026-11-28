@@ -107,7 +107,4 @@ struct RenderTargets {
         vk::Extent2D extent_,
         vk::Format   swapchainFormat,
         vk::Format   depthFormat) -> void;
-
-    [[nodiscard]]
-    auto images() const -> std::vector<vk::Image>;
 };

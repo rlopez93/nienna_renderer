@@ -87,13 +87,7 @@ auto Renderer::beginFrame() -> bool
     ZoneScoped;
 
     if (context.swapchain.needRecreate) {
-        auto const oldSwapImgs = context.swapchain.images;
-        auto const oldRtImgs   = context.renderTargets.images();
-
         context.recreateRenderTargets();
-
-        imageLayoutState.forgetImages(oldSwapImgs);
-        imageLayoutState.forgetImages(oldRtImgs);
     }
 
     auto const& timelineSemaphore = frames.timelineSemaphore();
