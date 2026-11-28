@@ -22,7 +22,7 @@ struct Allocator {
     [[nodiscard]]
     auto handle() const -> VmaAllocator
     {
-        return allocator.get();
+        return static_cast<VmaAllocator>(*allocator);
     }
 
     [[nodiscard]]
@@ -63,26 +63,17 @@ struct Allocator {
     void freeImages();
 
   private:
-    struct VmaAllocatorDeleter {
-        VmaAllocatorDeleter() = default;
-        auto operator()(VmaAllocator_T* allocator) const -> void
-        {
-            vmaDestroyAllocator(allocator);
-        }
-    };
-
-    using UniqueVmaAllocator = std::unique_ptr<VmaAllocator_T, VmaAllocatorDeleter>;
-
-    static auto createUniqueVmaAllocator(
+    static auto createAllocator(
         Instance&       instance,
         PhysicalDevice& physicalDevice,
-        Device&         device) -> UniqueVmaAllocator;
+        Device&         device) -> vma::raii::Allocator;
 
-    UniqueVmaAllocator  allocator;
-    vk::Device          device;
-    std::vector<Buffer> stagingBuffers;
-    std::vector<Buffer> buffers;
-    std::vector<Image>  images;
+    // Declared first so the vectors below are destroyed before it.
+    vma::raii::Allocator allocator;
+    vk::Device           device;
+    std::vector<Buffer>  stagingBuffers;
+    std::vector<Buffer>  buffers;
+    std::vector<Image>   images;
 };
 
 template <typename T>
@@ -193,7 +184,7 @@ inline auto Allocator::createStagingBuffer(std::vector<T> const& vectorData) -> 
             | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT);
 
     vmaCopyMemoryToAllocation(
-        allocator.get(),
+        handle(),
         vectorData.data(),
         stagingBuffer.allocation,
         0,

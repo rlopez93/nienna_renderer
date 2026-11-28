@@ -1,44 +1,30 @@
 #include "Allocator.hpp"
 #include "Utility.hpp"
 
-auto Allocator::createUniqueVmaAllocator(
+auto Allocator::createAllocator(
     Instance&       instance,
     PhysicalDevice& physicalDevice,
-    Device&         device) -> UniqueVmaAllocator
+    Device&         device) -> vma::raii::Allocator
 {
-
-    // Initialization of VMA allocator.
     // #TODO : VK_EXT_memory_priority ? VMA_ALLOCATOR_CREATE_EXT_MEMORY_PRIORITY_BIT
-    VmaAllocatorCreateInfo allocatorCreateInfo{
-        .flags            = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT
-                          | VMA_ALLOCATOR_CREATE_KHR_MAINTENANCE4_BIT,
-        .physicalDevice   = *physicalDevice.handle,
-        .device           = *device.handle,
-        .instance         = *instance.handle,
-        .vulkanApiVersion = vk::ApiVersion14};
-
-    allocatorCreateInfo.flags |=
-        VMA_ALLOCATOR_CREATE_KHR_MAINTENANCE5_BIT; // allow using
-                                                   // VkBufferUsageFlags2CreateInfoKHR
-
-    // Because we use VMA_DYNAMIC_VULKAN_FUNCTIONS
-    VmaVulkanFunctions const functions = {
-        .vkGetInstanceProcAddr = vkGetInstanceProcAddr,
-        .vkGetDeviceProcAddr   = vkGetDeviceProcAddr,
-    };
-    allocatorCreateInfo.pVulkanFunctions = &functions;
-
-    VmaAllocator allocator;
-    VK_CHECK(vmaCreateAllocator(&allocatorCreateInfo, &allocator));
-
-    return UniqueVmaAllocator{allocator};
+    // KHR_MAINTENANCE5 allows VkBufferUsageFlags2CreateInfoKHR in createBuffer.
+    return vma::raii::Allocator{
+        instance.handle,
+        device.handle,
+        vma::AllocatorCreateInfo{}
+            .setFlags(
+                vma::AllocatorCreateFlagBits::eBufferDeviceAddress
+                | vma::AllocatorCreateFlagBits::eKhrMaintenance4
+                | vma::AllocatorCreateFlagBits::eKhrMaintenance5)
+            .setPhysicalDevice(*physicalDevice.handle)
+            .setVulkanApiVersion(vk::ApiVersion14)};
 }
 
 Allocator::Allocator(
     Instance&       instance,
     PhysicalDevice& physicalDevice,
     Device&         device)
-    : allocator(createUniqueVmaAllocator(
+    : allocator(createAllocator(
           instance,
           physicalDevice,
           device)),
@@ -70,7 +56,7 @@ auto Allocator::createBuffer(
     Buffer   buffer;
     VkBuffer vk_buffer;
     VK_CHECK(vmaCreateBuffer(
-        allocator.get(),
+        handle(),
         &bufferCreateInfo,
         &vmaAllocationCreateInfo,
         &vk_buffer,
@@ -92,7 +78,7 @@ auto Allocator::createBuffer(
 //*-- Destroy a buffer -*/
 void Allocator::destroyBuffer(Buffer buffer) const
 {
-    vmaDestroyBuffer(allocator.get(), buffer.buffer, buffer.allocation);
+    vmaDestroyBuffer(handle(), buffer.buffer, buffer.allocation);
 }
 
 /*--
@@ -111,7 +97,7 @@ auto Allocator::createImage(vk::ImageCreateInfo const& imageInfo) -> Image
     VkImage           vk_image;
     VmaAllocationInfo allocInfo{};
     VK_CHECK(vmaCreateImage(
-        allocator.get(),
+        handle(),
         &imageCreateInfo,
         &createInfo,
         &vk_image,
@@ -127,7 +113,7 @@ auto Allocator::createImage(vk::ImageCreateInfo const& imageInfo) -> Image
 /*-- Destroy image --*/
 void Allocator::destroyImage(Image image) const
 {
-    vmaDestroyImage(allocator.get(), image.image, image.allocation);
+    vmaDestroyImage(handle(), image.image, image.allocation);
 }
 
 /*--

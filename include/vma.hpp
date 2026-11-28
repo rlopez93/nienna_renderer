@@ -5,3 +5,4 @@
 #define VMA_USE_STL_CONTAINERS 1
 
 #include <vk_mem_alloc.hpp>
+#include <vk_mem_alloc_raii.hpp>
