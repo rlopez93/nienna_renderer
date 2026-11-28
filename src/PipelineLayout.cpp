@@ -6,9 +6,10 @@ vk::raii::PipelineLayout createPipelineLayout(
     std::span<vk::DescriptorSetLayout const> setLayouts)
 {
     auto pushConstants = std::array{vk::PushConstantRange{
-        vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
-        0,
-        sizeof(PushConstants)}};
+        .stageFlags =
+            vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
+        .offset = 0,
+        .size   = sizeof(PushConstants)}};
 
     return {
         device,

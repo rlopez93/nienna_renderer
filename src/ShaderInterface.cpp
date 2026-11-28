@@ -22,7 +22,12 @@ auto ShaderInterface::create(
     bindings.reserve(description.bindings.size());
 
     for (auto const& b : description.bindings) {
-        bindings.emplace_back(b.binding, b.type, b.count, b.stages);
+        bindings.push_back({
+            .binding         = b.binding,
+            .descriptorType  = b.type,
+            .descriptorCount = b.count,
+            .stageFlags      = b.stages,
+        });
     }
 
     return {device.handle, vk::DescriptorSetLayoutCreateInfo{}.setBindings(bindings)};
