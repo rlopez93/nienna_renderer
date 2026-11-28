@@ -43,7 +43,6 @@ auto Allocator::createBuffer(
     return allocator.createBuffer(
         vk::BufferCreateInfo{}
             .setSize(bufferSize)
-            .setSharingMode(vk::SharingMode::eExclusive)
             .setPNext(&bufferUsageFlags2CreateInfo),
         vma::AllocationCreateInfo{}.setFlags(allocationFlags).setUsage(memoryUsage));
 }

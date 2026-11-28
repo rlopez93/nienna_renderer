@@ -21,6 +21,7 @@ cmake --preset debug && cmake --build --preset debug   # or the release preset
 - Format with clang-format, using the repo's `.clang-format`.
 - Use trailing return types (`auto f() -> T`) and `auto` for locals.
 - Use designated initializers for config and data structs.
+- Vulkan-Hpp and VMA-Hpp structs have constructors, so designated initializers don't work for them. Use a setter chain (`vk::BufferCreateInfo{}.setSize(size).setPNext(&next)`) when setting only some fields, and positional constructor arguments only when setting all of them. `sType` doesn't count, since it's set automatically; `pNext` counts like any other field.
 - Prefer Vulkan-Hpp RAII types (`vk::raii::*`), and VMA-Hpp's (`vma::raii::Allocator`, `vma::raii::Buffer`, `vma::raii::Image`) for VMA. Don't call the VMA C API directly.
 - Code is largely uncommented. Don't add doc comments or comments that restate the code; comment only facts the code can't show (a precondition, a cross-file invariant, a spec reference, a license attribution).
 - No speculative code: no unused enum values, helpers, or abstraction layers for things that don't exist yet.
