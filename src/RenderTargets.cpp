@@ -37,9 +37,9 @@ auto createImage(
 {
     return allocator.createImage(
         info,
-        vma::AllocationCreateInfo{}
-            .setFlags(vma::AllocationCreateFlagBits::eDedicatedMemory)
-            .setUsage(vma::MemoryUsage::eAuto));
+        vma::AllocationCreateInfo{
+            .flags = vma::AllocationCreateFlagBits::eDedicatedMemory,
+            .usage = vma::MemoryUsage::eAuto});
 }
 
 } // namespace
@@ -52,36 +52,36 @@ auto ColorTarget::recreate(
 {
     format = ldrFormatFromSwapchain(swapchainFormat);
 
-    auto const info = vk::ImageCreateInfo{}
-                          .setImageType(vk::ImageType::e2D)
-                          .setFormat(format)
-                          .setExtent(vk::Extent3D{extent.width, extent.height, 1})
-                          .setMipLevels(1)
-                          .setArrayLayers(1)
-                          .setSamples(vk::SampleCountFlagBits::e1)
-                          .setTiling(vk::ImageTiling::eOptimal)
-                          .setUsage(
-                              vk::ImageUsageFlagBits::eColorAttachment
-                              | vk::ImageUsageFlagBits::eSampled);
+    auto const info = vk::ImageCreateInfo{
+        .imageType = vk::ImageType::e2D,
+        .format    = format,
+        .extent =
+            vk::Extent3D{.width = extent.width, .height = extent.height, .depth = 1},
+        .mipLevels   = 1,
+        .arrayLayers = 1,
+        .samples     = vk::SampleCountFlagBits::e1,
+        .tiling      = vk::ImageTiling::eOptimal,
+        .usage       = vk::ImageUsageFlagBits::eColorAttachment
+                     | vk::ImageUsageFlagBits::eSampled};
 
     image = createImage(allocator, info);
 
     view = device.handle.createImageView(
-        vk::ImageViewCreateInfo{}
-            .setImage(*image)
-            .setViewType(vk::ImageViewType::e2D)
-            .setFormat(format)
-            .setSubresourceRange(range()));
+        vk::ImageViewCreateInfo{
+            .image            = *image,
+            .viewType         = vk::ImageViewType::e2D,
+            .format           = format,
+            .subresourceRange = range()});
 }
 
 auto ColorTarget::range() const -> vk::ImageSubresourceRange
 {
     return vk::ImageSubresourceRange{
-        vk::ImageAspectFlagBits::eColor,
-        0,
-        1,
-        0,
-        1,
+        .aspectMask     = vk::ImageAspectFlagBits::eColor,
+        .baseMipLevel   = 0,
+        .levelCount     = 1,
+        .baseArrayLayer = 0,
+        .layerCount     = 1,
     };
 }
 
@@ -93,25 +93,26 @@ auto DepthTarget::recreate(
 {
     format = depthFormat;
 
-    auto const info = vk::ImageCreateInfo{}
-                          .setImageType(vk::ImageType::e2D)
-                          .setFormat(format)
-                          .setExtent(vk::Extent3D{extent.width, extent.height, 1})
-                          .setMipLevels(1)
-                          .setArrayLayers(1)
-                          .setSamples(vk::SampleCountFlagBits::e1)
-                          .setTiling(vk::ImageTiling::eOptimal)
-                          .setUsage(vk::ImageUsageFlagBits::eDepthStencilAttachment);
+    auto const info = vk::ImageCreateInfo{
+        .imageType = vk::ImageType::e2D,
+        .format    = format,
+        .extent =
+            vk::Extent3D{.width = extent.width, .height = extent.height, .depth = 1},
+        .mipLevels   = 1,
+        .arrayLayers = 1,
+        .samples     = vk::SampleCountFlagBits::e1,
+        .tiling      = vk::ImageTiling::eOptimal,
+        .usage       = vk::ImageUsageFlagBits::eDepthStencilAttachment};
 
     image  = createImage(allocator, info);
     layout = vk::ImageLayout::eUndefined;
 
     view = device.handle.createImageView(
-        vk::ImageViewCreateInfo{}
-            .setImage(*image)
-            .setViewType(vk::ImageViewType::e2D)
-            .setFormat(format)
-            .setSubresourceRange(range()));
+        vk::ImageViewCreateInfo{
+            .image            = *image,
+            .viewType         = vk::ImageViewType::e2D,
+            .format           = format,
+            .subresourceRange = range()});
 }
 
 auto DepthTarget::range() const -> vk::ImageSubresourceRange
@@ -119,11 +120,11 @@ auto DepthTarget::range() const -> vk::ImageSubresourceRange
     auto const aspect = depthAspectMask(format);
 
     return vk::ImageSubresourceRange{
-        aspect,
-        0,
-        1,
-        0,
-        1,
+        .aspectMask     = aspect,
+        .baseMipLevel   = 0,
+        .levelCount     = 1,
+        .baseArrayLayer = 0,
+        .layerCount     = 1,
     };
 }
 

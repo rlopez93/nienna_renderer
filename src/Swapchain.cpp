@@ -63,11 +63,11 @@ auto Swapchain::chooseExtent(
         return capabilities.currentExtent;
     }
     vk::Extent2D extent{
-        std::clamp(
+        .width = std::clamp(
             desired.width,
             capabilities.minImageExtent.width,
             capabilities.maxImageExtent.width),
-        std::clamp(
+        .height = std::clamp(
             desired.height,
             capabilities.minImageExtent.height,
             capabilities.maxImageExtent.height)};
@@ -129,27 +129,25 @@ auto Swapchain::createSwapchain(
     auto const queueFamilies =
         std::array{graphicsFamilyQueueIndex, presentFamilyQueueIndex};
 
-    auto const createInfo =
-        vk::SwapchainCreateInfoKHR{}
-            .setSurface(surface.handle)
-            .setMinImageCount(imageCount)
-            .setImageFormat(surfaceFormat.format)
-            .setImageColorSpace(surfaceFormat.colorSpace)
-            .setImageExtent(swapchainExtent)
-            .setImageArrayLayers(1u)
-            .setImageUsage(
-                vk::ImageUsageFlagBits::eColorAttachment
-                | vk::ImageUsageFlagBits::eTransferDst)
-            .setImageSharingMode(
-                concurrent ? vk::SharingMode::eConcurrent : vk::SharingMode::eExclusive)
-            .setQueueFamilyIndexCount(
-                concurrent ? static_cast<uint32_t>(queueFamilies.size()) : 0u)
-            .setPQueueFamilyIndices(concurrent ? queueFamilies.data() : nullptr)
-            .setPreTransform(capabilities.currentTransform)
-            .setCompositeAlpha(vk::CompositeAlphaFlagBitsKHR::eOpaque)
-            .setPresentMode(presentMode)
-            .setClipped(vk::True)
-            .setOldSwapchain(oldSwapchain);
+    auto const createInfo = vk::SwapchainCreateInfoKHR{
+        .surface          = surface.handle,
+        .minImageCount    = imageCount,
+        .imageFormat      = surfaceFormat.format,
+        .imageColorSpace  = surfaceFormat.colorSpace,
+        .imageExtent      = swapchainExtent,
+        .imageArrayLayers = 1u,
+        .imageUsage       = vk::ImageUsageFlagBits::eColorAttachment
+                          | vk::ImageUsageFlagBits::eTransferDst,
+        .imageSharingMode =
+            concurrent ? vk::SharingMode::eConcurrent : vk::SharingMode::eExclusive,
+        .queueFamilyIndexCount =
+            concurrent ? static_cast<uint32_t>(queueFamilies.size()) : 0u,
+        .pQueueFamilyIndices = concurrent ? queueFamilies.data() : nullptr,
+        .preTransform        = capabilities.currentTransform,
+        .compositeAlpha      = vk::CompositeAlphaFlagBitsKHR::eOpaque,
+        .presentMode         = presentMode,
+        .clipped             = vk::True,
+        .oldSwapchain        = oldSwapchain};
 
     return vk::raii::SwapchainKHR(device.handle, createInfo);
 }
@@ -174,11 +172,16 @@ auto Swapchain::create(
     for (vk::Image image : images) {
         imageViews.emplace_back(
             device.handle,
-            vk::ImageViewCreateInfo{}
-                .setImage(image)
-                .setViewType(vk::ImageViewType::e2D)
-                .setFormat(imageFormat)
-                .setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1}));
+            vk::ImageViewCreateInfo{
+                .image            = image,
+                .viewType         = vk::ImageViewType::e2D,
+                .format           = imageFormat,
+                .subresourceRange = {
+                    .aspectMask     = vk::ImageAspectFlagBits::eColor,
+                    .baseMipLevel   = 0,
+                    .levelCount     = 1,
+                    .baseArrayLayer = 0,
+                    .layerCount     = 1}});
 
         renderFinishedSemaphores.emplace_back(device.handle, vk::SemaphoreCreateInfo{});
     }

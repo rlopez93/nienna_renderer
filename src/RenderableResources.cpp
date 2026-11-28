@@ -131,7 +131,10 @@ auto RenderableResources::create(
 
     for (Texture const& texture : asset.textures) {
 
-        vk::Extent3D const extent3D{texture.extent.width, texture.extent.height, 1u};
+        vk::Extent3D const extent3D{
+            .width  = texture.extent.width,
+            .height = texture.extent.height,
+            .depth  = 1u};
 
         vk::ImageCreateInfo imageInfo{};
         imageInfo.flags = vk::ImageCreateFlagBits::eMutableFormat;
@@ -160,18 +163,18 @@ auto RenderableResources::create(
         range.layerCount     = 1u;
 
         srgbTextureImageViews.push_back(device.handle.createImageView(
-            vk::ImageViewCreateInfo{}
-                .setImage(*textureImages.back())
-                .setViewType(vk::ImageViewType::e2D)
-                .setFormat(vk::Format::eR8G8B8A8Srgb)
-                .setSubresourceRange(range)));
+            vk::ImageViewCreateInfo{
+                .image            = *textureImages.back(),
+                .viewType         = vk::ImageViewType::e2D,
+                .format           = vk::Format::eR8G8B8A8Srgb,
+                .subresourceRange = range}));
 
         linearTextureImageViews.push_back(device.handle.createImageView(
-            vk::ImageViewCreateInfo{}
-                .setImage(*textureImages.back())
-                .setViewType(vk::ImageViewType::e2D)
-                .setFormat(vk::Format::eR8G8B8A8Unorm)
-                .setSubresourceRange(range)));
+            vk::ImageViewCreateInfo{
+                .image            = *textureImages.back(),
+                .viewType         = vk::ImageViewType::e2D,
+                .format           = vk::Format::eR8G8B8A8Unorm,
+                .subresourceRange = range}));
     }
 
     command.endSingleTime(device);
@@ -199,42 +202,44 @@ void RenderableResources::updateDescriptorSet(
 
     auto descriptorWrites = std::vector<vk::WriteDescriptorSet>{};
 
-    auto const frameBufferInfo =
-        vk::DescriptorBufferInfo{*frameUBO, 0, sizeof(FrameUniforms)};
+    auto const frameBufferInfo = vk::DescriptorBufferInfo{
+        .buffer = *frameUBO,
+        .offset = 0,
+        .range  = sizeof(FrameUniforms)};
 
     descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{}
-            .setDstSet(descriptorSet)
-            .setDstBinding(kBindingFrameUniforms)
-            .setDstArrayElement(0)
-            .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+        vk::WriteDescriptorSet{
+            .dstSet          = descriptorSet,
+            .dstBinding      = kBindingFrameUniforms,
+            .dstArrayElement = 0,
+            .descriptorType  = vk::DescriptorType::eUniformBuffer}
             .setBufferInfo(frameBufferInfo));
     auto const nodeInstancesBufferInfo = vk::DescriptorBufferInfo{
-        *nodeInstancesSSBO,
-        0,
-        vk::WholeSize,
+        .buffer = *nodeInstancesSSBO,
+        .offset = 0,
+        .range  = vk::WholeSize,
     };
 
     descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{}
-            .setDstSet(descriptorSet)
-            .setDstBinding(kBindingNodeInstanceData)
-            .setDstArrayElement(0)
-            .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+        vk::WriteDescriptorSet{
+            .dstSet          = descriptorSet,
+            .dstBinding      = kBindingNodeInstanceData,
+            .dstArrayElement = 0,
+            .descriptorType  = vk::DescriptorType::eStorageBuffer}
             .setBufferInfo(nodeInstancesBufferInfo));
 
     auto const materialsBufferInfo = vk::DescriptorBufferInfo{
-        *materialsSSBO,
-        0,
-        vk::WholeSize,
+        .buffer = *materialsSSBO,
+        .offset = 0,
+        .range  = vk::WholeSize,
     };
 
     descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{}
-            .setDstSet(descriptorSet)
-            .setDstBinding(kBindingMaterialData)
-            .setDstArrayElement(0)
-            .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+        vk::WriteDescriptorSet{
+            .dstSet          = descriptorSet,
+            .dstBinding      = kBindingMaterialData,
+            .dstArrayElement = 0,
+            .descriptorType  = vk::DescriptorType::eStorageBuffer}
             .setBufferInfo(materialsBufferInfo));
 
     std::vector<vk::DescriptorImageInfo> srgbTextureImageViewInfos;
@@ -243,18 +248,18 @@ void RenderableResources::updateDescriptorSet(
     for (auto const& srgbView : srgbTextureImageViews) {
         srgbTextureImageViewInfos.emplace_back(
             vk::DescriptorImageInfo{
-                vk::Sampler{},
-                *srgbView,
-                vk::ImageLayout::eShaderReadOnlyOptimal,
+                .sampler     = vk::Sampler{},
+                .imageView   = *srgbView,
+                .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
             });
     }
 
     descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{}
-            .setDstSet(descriptorSet)
-            .setDstBinding(kBindingImagesSrgb)
-            .setDstArrayElement(0)
-            .setDescriptorType(vk::DescriptorType::eSampledImage)
+        vk::WriteDescriptorSet{
+            .dstSet          = descriptorSet,
+            .dstBinding      = kBindingImagesSrgb,
+            .dstArrayElement = 0,
+            .descriptorType  = vk::DescriptorType::eSampledImage}
             .setImageInfo(srgbTextureImageViewInfos));
 
     std::vector<vk::DescriptorImageInfo> linearTextureImageViewInfos;
@@ -263,18 +268,18 @@ void RenderableResources::updateDescriptorSet(
     for (auto const& linearView : linearTextureImageViews) {
         linearTextureImageViewInfos.emplace_back(
             vk::DescriptorImageInfo{
-                vk::Sampler{},
-                *linearView,
-                vk::ImageLayout::eShaderReadOnlyOptimal,
+                .sampler     = vk::Sampler{},
+                .imageView   = *linearView,
+                .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
             });
     }
 
     descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{}
-            .setDstSet(descriptorSet)
-            .setDstBinding(kBindingImagesLinear)
-            .setDstArrayElement(0)
-            .setDescriptorType(vk::DescriptorType::eSampledImage)
+        vk::WriteDescriptorSet{
+            .dstSet          = descriptorSet,
+            .dstBinding      = kBindingImagesLinear,
+            .dstArrayElement = 0,
+            .descriptorType  = vk::DescriptorType::eSampledImage}
             .setImageInfo(linearTextureImageViewInfos));
 
     std::vector<vk::DescriptorImageInfo> samplerDescriptorInfos;
@@ -283,18 +288,18 @@ void RenderableResources::updateDescriptorSet(
     for (vk::Sampler sampler : samplerHandles) {
         samplerDescriptorInfos.emplace_back(
             vk::DescriptorImageInfo{
-                sampler,
-                vk::ImageView{},
-                vk::ImageLayout{},
+                .sampler     = sampler,
+                .imageView   = vk::ImageView{},
+                .imageLayout = vk::ImageLayout{},
             });
     }
 
     descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{}
-            .setDstSet(descriptorSet)
-            .setDstBinding(kBindingSamplers)
-            .setDstArrayElement(0)
-            .setDescriptorType(vk::DescriptorType::eSampler)
+        vk::WriteDescriptorSet{
+            .dstSet          = descriptorSet,
+            .dstBinding      = kBindingSamplers,
+            .dstArrayElement = 0,
+            .descriptorType  = vk::DescriptorType::eSampler}
             .setImageInfo(samplerDescriptorInfos));
 
     device.handle.updateDescriptorSets(descriptorWrites, {});
