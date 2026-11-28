@@ -33,7 +33,7 @@ cmake --preset debug && cmake --build --preset debug   # or the release preset
 - Prefer local docs: SDK sources in `$VULKAN_SDK/../source/` (`Vulkan-ValidationLayers/docs/`, `Vulkan-Loader/docs/`, `VulkanMemoryAllocator/docs/`); the spec at `/usr/share/doc/vulkan/vkspec.html`, reference pages in `/usr/share/doc/vulkan/man/html/`.
 - Validation layer settings come only from Vulkan Configurator (syncval on); ask the user to change them. Debug builds request the layer by default; `--validation` / `--no-validation` override that and the app exits if it's unavailable, but vkconfig can still force it on. A clean syncval run doesn't prove there's no hazard: it never reported the missing per-frame depth WAW barrier (checked 2026-11-26).
 - Smoke test: `timeout 10 ./build/debug/nienna --exit-after-frames 200 [model]` should exit 0 (124 means it hung), with no `Validation Error` or `SYNC-HAZARD` in the output. The user checks visuals.
-- Synchronization: write barriers inline for now; don't add new synchronization abstractions. `Sync.hpp/.cpp` is a holdover slated for replacement. Image layouts are tracked by the image's owner (`Swapchain::imageLayouts`, `DepthTarget::layout`), as a stopgap until a barrier abstraction exists.
+- Synchronization: write barriers inline for now; don't add new synchronization abstractions. Image layouts are tracked by the image's owner (`Swapchain::imageLayouts`, `DepthTarget::layout`), as a stopgap until a barrier abstraction exists.
 
 ## Architecture
 

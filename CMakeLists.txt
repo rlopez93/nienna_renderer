@@ -42,7 +42,6 @@ add_executable(nienna
     src/ShaderInterface.cpp
     src/Surface.cpp
     src/Swapchain.cpp
-    src/Sync.cpp
     src/UniqueImage.cpp
     src/Utility.cpp
     src/Window.cpp
