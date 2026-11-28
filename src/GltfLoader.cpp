@@ -85,11 +85,11 @@ auto parseGltfAsset(std::filesystem::path const& gltfPath) -> fastgltf::Asset
 
 auto makeDefaultSamplerInfo() -> vk::SamplerCreateInfo
 {
-    return vk::SamplerCreateInfo{}
-        .setMagFilter(vk::Filter::eLinear)
-        .setMinFilter(vk::Filter::eLinear)
-        .setMipmapMode(vk::SamplerMipmapMode::eLinear)
-        .setMaxLod(VK_LOD_CLAMP_NONE);
+    return vk::SamplerCreateInfo{
+        .magFilter  = vk::Filter::eLinear,
+        .minFilter  = vk::Filter::eLinear,
+        .mipmapMode = vk::SamplerMipmapMode::eLinear,
+        .maxLod     = VK_LOD_CLAMP_NONE};
 }
 
 auto mapWrap(fastgltf::Wrap wrap) -> vk::SamplerAddressMode
@@ -198,8 +198,8 @@ auto textureFromStbi(
         .rgba8 = std::vector(bytes, bytes + byteCount),
         .extent =
             vk::Extent2D{
-                static_cast<std::uint32_t>(width),
-                static_cast<std::uint32_t>(height),
+                .width  = static_cast<std::uint32_t>(width),
+                .height = static_cast<std::uint32_t>(height),
             },
     };
 
@@ -295,7 +295,7 @@ auto makeDefaultTextures(RenderAsset& asset) -> void
         Texture{
             .rgba8 =
                 {std::byte{255u}, std::byte{255u}, std::byte{255u}, std::byte{255u}},
-            .extent      = {1u, 1u},
+            .extent      = {.width = 1u, .height = 1u},
             .samplerInfo = samplerInfo,
         });
 
@@ -303,7 +303,7 @@ auto makeDefaultTextures(RenderAsset& asset) -> void
         Texture{
             .rgba8 =
                 {std::byte{255u}, std::byte{255u}, std::byte{255u}, std::byte{255u}},
-            .extent      = {1u, 1u},
+            .extent      = {.width = 1u, .height = 1u},
             .samplerInfo = samplerInfo,
         });
 
@@ -311,7 +311,7 @@ auto makeDefaultTextures(RenderAsset& asset) -> void
         Texture{
             .rgba8 =
                 {std::byte{128u}, std::byte{128u}, std::byte{255u}, std::byte{255u}},
-            .extent      = {1u, 1u},
+            .extent      = {.width = 1u, .height = 1u},
             .samplerInfo = samplerInfo,
         });
 }

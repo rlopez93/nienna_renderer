@@ -89,11 +89,10 @@ auto Instance::createDebugUtilsMessenger(vk::raii::Instance const& instance)
         | vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance
         | vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation);
 
-    auto const debugUtilsMessengerCreateInfoEXT =
-        vk::DebugUtilsMessengerCreateInfoEXT{}
-            .setMessageSeverity(severityFlags)
-            .setMessageType(messageTypeFlags)
-            .setPfnUserCallback(&debugMessageFunc);
+    auto const debugUtilsMessengerCreateInfoEXT = vk::DebugUtilsMessengerCreateInfoEXT{
+        .messageSeverity = severityFlags,
+        .messageType     = messageTypeFlags,
+        .pfnUserCallback = &debugMessageFunc};
 
     return {instance, debugUtilsMessengerCreateInfoEXT};
 }
@@ -161,17 +160,17 @@ auto Instance::createInstance(
         }
     }
 
-    auto const applicationInfo = vk::ApplicationInfo{}
-                                     .setPApplicationName("Nienna")
-                                     .setApplicationVersion(1)
-                                     .setPEngineName("Nienna")
-                                     .setEngineVersion(1)
-                                     .setApiVersion(vk::ApiVersion14);
+    auto const applicationInfo = vk::ApplicationInfo{
+        .pApplicationName   = "Nienna",
+        .applicationVersion = 1,
+        .pEngineName        = "Nienna",
+        .engineVersion      = 1,
+        .apiVersion         = vk::ApiVersion14};
 
-    auto const instanceCreateInfo = vk::InstanceCreateInfo{}
-                                        .setPApplicationInfo(&applicationInfo)
-                                        .setPEnabledLayerNames(instanceLayers)
-                                        .setPEnabledExtensionNames(instanceExtensions);
+    auto const instanceCreateInfo =
+        vk::InstanceCreateInfo{.pApplicationInfo = &applicationInfo}
+            .setPEnabledLayerNames(instanceLayers)
+            .setPEnabledExtensionNames(instanceExtensions);
 
     return {context, instanceCreateInfo};
 }

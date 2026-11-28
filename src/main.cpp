@@ -221,41 +221,45 @@ auto main(
     auto textureCount = static_cast<uint32_t>(asset.textures.size());
 
     auto rendererConfig = RendererConfig{
-        .shaderInterfaceDescription = ShaderInterfaceDescription{{
-            {kBindingFrameUniforms,
-             vk::DescriptorType::eUniformBuffer,
-             1,
-             vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment},
+        .shaderInterfaceDescription =
+            ShaderInterfaceDescription{
+                .bindings =
+                    {
+                        {.binding = kBindingFrameUniforms,
+                         .type    = vk::DescriptorType::eUniformBuffer,
+                         .count   = 1,
+                         .stages  = vk::ShaderStageFlagBits::eVertex
+                                  | vk::ShaderStageFlagBits::eFragment},
 
-            {kBindingNodeInstanceData,
-             vk::DescriptorType::eStorageBuffer,
-             1,
-             vk::ShaderStageFlagBits::eVertex},
+                        {.binding = kBindingNodeInstanceData,
+                         .type    = vk::DescriptorType::eStorageBuffer,
+                         .count   = 1,
+                         .stages  = vk::ShaderStageFlagBits::eVertex},
 
-            {kBindingMaterialData,
-             vk::DescriptorType::eStorageBuffer,
-             1,
-             vk::ShaderStageFlagBits::eFragment},
+                        {.binding = kBindingMaterialData,
+                         .type    = vk::DescriptorType::eStorageBuffer,
+                         .count   = 1,
+                         .stages  = vk::ShaderStageFlagBits::eFragment},
 
-            {kBindingImagesSrgb,
-             vk::DescriptorType::eSampledImage,
-             textureCount,
-             vk::ShaderStageFlagBits::eFragment},
+                        {.binding = kBindingImagesSrgb,
+                         .type    = vk::DescriptorType::eSampledImage,
+                         .count   = textureCount,
+                         .stages  = vk::ShaderStageFlagBits::eFragment},
 
-            {kBindingImagesLinear,
-             vk::DescriptorType::eSampledImage,
-             textureCount,
-             vk::ShaderStageFlagBits::eFragment},
+                        {.binding = kBindingImagesLinear,
+                         .type    = vk::DescriptorType::eSampledImage,
+                         .count   = textureCount,
+                         .stages  = vk::ShaderStageFlagBits::eFragment},
 
-            {kBindingSamplers,
-             vk::DescriptorType::eSampler,
-             textureCount,
-             vk::ShaderStageFlagBits::eFragment},
-        }},
-        .shaderPath                 = shaderPath,
-        .colorFormat                = colorFormat,
-        .depthFormat                = depthFormat,
-        .maxFramesInFlight          = 2,
+                        {.binding = kBindingSamplers,
+                         .type    = vk::DescriptorType::eSampler,
+                         .count   = textureCount,
+                         .stages  = vk::ShaderStageFlagBits::eFragment},
+                    }},
+        .shaderPath        = shaderPath,
+        .colorFormat       = colorFormat,
+        .depthFormat       = depthFormat,
+        .maxFramesInFlight = 2,
     };
     auto renderer = Renderer{context, rendererConfig};
 
@@ -385,7 +389,7 @@ auto main(
 
         {
             renderer.cmd().beginDebugUtilsLabelEXT(
-                vk::DebugUtilsLabelEXT{}.setPLabelName("Scene pass"));
+                vk::DebugUtilsLabelEXT{.pLabelName = "Scene pass"});
             TracyVkZone(tracyContext, *renderer.cmd(), "Scene pass");
             renderer.render(renderableResources);
             renderer.cmd().endDebugUtilsLabelEXT();
@@ -393,7 +397,7 @@ auto main(
 
         {
             renderer.cmd().beginDebugUtilsLabelEXT(
-                vk::DebugUtilsLabelEXT{}.setPLabelName("UI pass"));
+                vk::DebugUtilsLabelEXT{.pLabelName = "UI pass"});
             TracyVkZone(tracyContext, *renderer.cmd(), "UI pass");
             renderer.beginUiPass();
             ui.record(renderer.cmd());

@@ -4,33 +4,32 @@ Command::Command(
     vk::CommandPoolCreateFlags poolFlags)
     : pool{
           device.handle,
-          vk::CommandPoolCreateInfo{}
-              .setFlags(poolFlags | vk::CommandPoolCreateFlagBits::eResetCommandBuffer)
-              .setQueueFamilyIndex(device.queueFamilyIndices.graphicsIndex)},
+          vk::CommandPoolCreateInfo{
+              .flags = poolFlags | vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
+              .queueFamilyIndex = device.queueFamilyIndices.graphicsIndex}},
       buffer{std::move(
           vk::raii::CommandBuffers{
               device.handle,
-              vk::CommandBufferAllocateInfo{}
-                  .setCommandPool(pool)
-                  .setLevel(vk::CommandBufferLevel::ePrimary)
-                  .setCommandBufferCount(1)}
+              vk::CommandBufferAllocateInfo{
+                  .commandPool        = pool,
+                  .level              = vk::CommandBufferLevel::ePrimary,
+                  .commandBufferCount = 1}}
               .front())}
 {
 }
 auto Command::beginSingleTime() -> void
 {
     buffer.begin(
-        vk::CommandBufferBeginInfo{}.setFlags(
-            vk::CommandBufferUsageFlagBits::eOneTimeSubmit));
+        vk::CommandBufferBeginInfo{
+            .flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 }
 auto Command::endSingleTime(Device& device) -> void
 {
     buffer.end();
 
-    auto fenceCreateInfo = vk::FenceCreateInfo{};
-    auto fence           = vk::raii::Fence{device.handle, fenceCreateInfo};
-    auto commandBufferSubmitInfo =
-        vk::CommandBufferSubmitInfo{}.setCommandBuffer(buffer);
+    auto fenceCreateInfo         = vk::FenceCreateInfo{};
+    auto fence                   = vk::raii::Fence{device.handle, fenceCreateInfo};
+    auto commandBufferSubmitInfo = vk::CommandBufferSubmitInfo{.commandBuffer = buffer};
 
     device.graphicsQueue.submit2(
         vk::SubmitInfo2{}.setCommandBufferInfos(commandBufferSubmitInfo),

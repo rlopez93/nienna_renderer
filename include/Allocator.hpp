@@ -81,18 +81,17 @@ auto Allocator::createImageAndUploadData(
         .baseArrayLayer = 0,
         .layerCount     = imageInfo.arrayLayers};
 
-    auto const preCopyBarrier =
-        vk::ImageMemoryBarrier2{}
-            .setSrcStageMask(vk::PipelineStageFlagBits2::eNone)
-            .setSrcAccessMask(vk::AccessFlagBits2::eNone)
-            .setDstStageMask(vk::PipelineStageFlagBits2::eTransfer)
-            .setDstAccessMask(vk::AccessFlagBits2::eTransferWrite)
-            .setOldLayout(vk::ImageLayout::eUndefined)
-            .setNewLayout(vk::ImageLayout::eTransferDstOptimal)
-            .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setImage(*image)
-            .setSubresourceRange(range);
+    auto const preCopyBarrier = vk::ImageMemoryBarrier2{
+        .srcStageMask        = vk::PipelineStageFlagBits2::eNone,
+        .srcAccessMask       = vk::AccessFlagBits2::eNone,
+        .dstStageMask        = vk::PipelineStageFlagBits2::eTransfer,
+        .dstAccessMask       = vk::AccessFlagBits2::eTransferWrite,
+        .oldLayout           = vk::ImageLayout::eUndefined,
+        .newLayout           = vk::ImageLayout::eTransferDstOptimal,
+        .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .image               = *image,
+        .subresourceRange    = range};
 
     cmd.buffer.pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(preCopyBarrier));
@@ -110,20 +109,18 @@ auto Allocator::createImageAndUploadData(
                     .layerCount     = 1},
             .imageExtent = imageInfo.extent});
 
-    auto const postCopyBarrier =
-        vk::ImageMemoryBarrier2{}
-            .setSrcStageMask(vk::PipelineStageFlagBits2::eTransfer)
-            .setSrcAccessMask(vk::AccessFlagBits2::eTransferWrite)
-            .setDstStageMask(
-                vk::PipelineStageFlagBits2::eFragmentShader
-                | vk::PipelineStageFlagBits2::eComputeShader)
-            .setDstAccessMask(vk::AccessFlagBits2::eShaderSampledRead)
-            .setOldLayout(vk::ImageLayout::eTransferDstOptimal)
-            .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
-            .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setImage(*image)
-            .setSubresourceRange(range);
+    auto const postCopyBarrier = vk::ImageMemoryBarrier2{
+        .srcStageMask        = vk::PipelineStageFlagBits2::eTransfer,
+        .srcAccessMask       = vk::AccessFlagBits2::eTransferWrite,
+        .dstStageMask        = vk::PipelineStageFlagBits2::eFragmentShader
+                             | vk::PipelineStageFlagBits2::eComputeShader,
+        .dstAccessMask       = vk::AccessFlagBits2::eShaderSampledRead,
+        .oldLayout           = vk::ImageLayout::eTransferDstOptimal,
+        .newLayout           = vk::ImageLayout::eShaderReadOnlyOptimal,
+        .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .image               = *image,
+        .subresourceRange    = range};
 
     cmd.buffer.pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(postCopyBarrier));
@@ -147,7 +144,7 @@ inline auto Allocator::createBufferAndUploadData(
         usageFlags | vk::BufferUsageFlagBits2::eTransferDst,
         vma::MemoryUsage::eAuto);
 
-    cmd.buffer.copyBuffer(stagingBuffer, *buffer, vk::BufferCopy{}.setSize(bufferSize));
+    cmd.buffer.copyBuffer(stagingBuffer, *buffer, vk::BufferCopy{.size = bufferSize});
 
     return buffer;
 }

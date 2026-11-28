@@ -57,16 +57,16 @@ auto Device::createDevice(
 
     for (uint32_t familyIndex : uniqueQueueFamilies) {
         queueCreateInfos.push_back(
-            vk::DeviceQueueCreateInfo{}
-                .setQueueFamilyIndex(familyIndex)
-                .setQueueCount(1)
-                .setPQueuePriorities(&queuePriority));
+            vk::DeviceQueueCreateInfo{
+                .queueFamilyIndex = familyIndex,
+                .queueCount       = 1,
+                .pQueuePriorities = &queuePriority});
     }
 
-    auto deviceCreateInfo = vk::DeviceCreateInfo{}
-                                .setPNext(&features2.get<vk::PhysicalDeviceFeatures2>())
-                                .setQueueCreateInfos(queueCreateInfos)
-                                .setPEnabledExtensionNames(requiredExtensions);
+    auto deviceCreateInfo =
+        vk::DeviceCreateInfo{.pNext = &features2.get<vk::PhysicalDeviceFeatures2>()}
+            .setQueueCreateInfos(queueCreateInfos)
+            .setPEnabledExtensionNames(requiredExtensions);
 
     return {physicalDevice.handle, deviceCreateInfo};
 }

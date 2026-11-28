@@ -46,8 +46,10 @@ auto getFramebufferExtent(SDL_Window* window) -> vk::Extent2D
     SDL_GetWindowSizeInPixels(window, &width, &height);
 
     if (width <= 0 || height <= 0) {
-        return {0u, 0u};
+        return {.width = 0u, .height = 0u};
     }
 
-    return {static_cast<uint32_t>(width), static_cast<uint32_t>(height)};
+    return {
+        .width  = static_cast<uint32_t>(width),
+        .height = static_cast<uint32_t>(height)};
 }

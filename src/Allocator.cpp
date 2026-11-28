@@ -9,13 +9,12 @@ auto Allocator::createAllocator(
     return vma::raii::Allocator{
         instance.handle,
         device.handle,
-        vma::AllocatorCreateInfo{}
-            .setFlags(
-                vma::AllocatorCreateFlagBits::eBufferDeviceAddress
-                | vma::AllocatorCreateFlagBits::eKhrMaintenance4
-                | vma::AllocatorCreateFlagBits::eKhrMaintenance5)
-            .setPhysicalDevice(*physicalDevice.handle)
-            .setVulkanApiVersion(vk::ApiVersion14)};
+        vma::AllocatorCreateInfo{
+            .flags            = vma::AllocatorCreateFlagBits::eBufferDeviceAddress
+                              | vma::AllocatorCreateFlagBits::eKhrMaintenance4
+                              | vma::AllocatorCreateFlagBits::eKhrMaintenance5,
+            .physicalDevice   = *physicalDevice.handle,
+            .vulkanApiVersion = vk::ApiVersion14}};
 }
 
 Allocator::Allocator(
@@ -37,14 +36,12 @@ auto Allocator::createBuffer(
     vma::MemoryUsage           memoryUsage,
     vma::AllocationCreateFlags allocationFlags) const -> vma::raii::Buffer
 {
-    auto const bufferUsageFlags2CreateInfo = vk::BufferUsageFlags2CreateInfo{}.setUsage(
-        usageFlags | vk::BufferUsageFlagBits2::eShaderDeviceAddress);
+    auto const bufferUsageFlags2CreateInfo = vk::BufferUsageFlags2CreateInfo{
+        .usage = usageFlags | vk::BufferUsageFlagBits2::eShaderDeviceAddress};
 
     return allocator.createBuffer(
-        vk::BufferCreateInfo{}
-            .setSize(bufferSize)
-            .setPNext(&bufferUsageFlags2CreateInfo),
-        vma::AllocationCreateInfo{}.setFlags(allocationFlags).setUsage(memoryUsage));
+        vk::BufferCreateInfo{.pNext = &bufferUsageFlags2CreateInfo, .size = bufferSize},
+        vma::AllocationCreateInfo{.flags = allocationFlags, .usage = memoryUsage});
 }
 
 /*--
@@ -58,7 +55,7 @@ auto Allocator::createImage(vk::ImageCreateInfo const& imageInfo) const
 {
     return allocator.createImage(
         imageInfo,
-        vma::AllocationCreateInfo{}.setUsage(vma::MemoryUsage::eGpuOnly));
+        vma::AllocationCreateInfo{.usage = vma::MemoryUsage::eGpuOnly});
 }
 
 /*--
