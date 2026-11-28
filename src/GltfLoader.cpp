@@ -337,6 +337,13 @@ auto decodeImage(
 
             return decodeImageFromMemory(data, size);
         },
+        [&](fastgltf::sources::Array const& array) -> DecodedImage {
+            auto const* data =
+                reinterpret_cast<unsigned char const*>(array.bytes.data());
+            auto const size = static_cast<int>(array.bytes.size());
+
+            return decodeImageFromMemory(data, size);
+        },
         [&](fastgltf::sources::BufferView const& view) -> DecodedImage {
             auto const& bufferView  = gltfAsset.bufferViews[view.bufferViewIndex];
             auto const  bufferBytes = getBufferBytes(gltfAsset, bufferView.bufferIndex);
