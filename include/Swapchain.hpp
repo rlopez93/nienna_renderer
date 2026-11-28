@@ -58,12 +58,16 @@ struct Swapchain {
     auto nextImageView() -> vk::raii::ImageView&;
 
     [[nodiscard]]
+    auto nextImageLayout() -> vk::ImageLayout&;
+
+    [[nodiscard]]
     auto extent() const -> vk::Extent2D;
 
     vk::raii::SwapchainKHR           handle = nullptr;
     vk::Extent2D                     swapchainExtent;
     uint32_t                         nextImageIndex = 0u;
     std::vector<vk::Image>           images;
+    std::vector<vk::ImageLayout>     imageLayouts;
     std::vector<vk::raii::ImageView> imageViews;
     vk::Format                       imageFormat;
     vk::Format                       depthFormat;

@@ -162,17 +162,26 @@ auto Renderer::render(RenderableResources const& renderableResources) -> void
         &renderingDepthAttachmentInfo,
     };
 
-    imageLayoutState.transition(
-        frames.cmd(),
+    auto& swapchainLayout = context.swapchain.nextImageLayout();
+
+    auto const swapchainBarrier = vk::ImageMemoryBarrier2{
+        vk::PipelineStageFlagBits2::eNone,
+        vk::AccessFlagBits2::eNone,
+        vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+        vk::AccessFlagBits2::eColorAttachmentWrite
+            | vk::AccessFlagBits2::eColorAttachmentRead,
+        swapchainLayout,
+        vk::ImageLayout::eColorAttachmentOptimal,
+        vk::QueueFamilyIgnored,
+        vk::QueueFamilyIgnored,
         context.swapchain.nextImage(),
-        vk::ImageSubresourceRange{
-            vk::ImageAspectFlagBits::eColor,
-            0,
-            1,
-            0,
-            1,
-        },
-        ImageUse::kColorAttachmentWrite);
+        vk::ImageSubresourceRange{vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+    };
+
+    frames.cmd().pipelineBarrier2(
+        vk::DependencyInfo{}.setImageMemoryBarriers(swapchainBarrier));
+
+    swapchainLayout = vk::ImageLayout::eColorAttachmentOptimal;
 
     imageLayoutState.transition(
         frames.cmd(),
@@ -299,11 +308,24 @@ auto Renderer::submit() -> void
 {
     ZoneScoped;
 
-    imageLayoutState.transition(
-        frames.cmd(),
+    auto const presentBarrier = vk::ImageMemoryBarrier2{
+        vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+        vk::AccessFlagBits2::eColorAttachmentWrite
+            | vk::AccessFlagBits2::eColorAttachmentRead,
+        vk::PipelineStageFlagBits2::eNone,
+        vk::AccessFlagBits2::eNone,
+        vk::ImageLayout::eColorAttachmentOptimal,
+        vk::ImageLayout::ePresentSrcKHR,
+        vk::QueueFamilyIgnored,
+        vk::QueueFamilyIgnored,
         context.swapchain.nextImage(),
         vk::ImageSubresourceRange{vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
-        ImageUse::kPresent);
+    };
+
+    frames.cmd().pipelineBarrier2(
+        vk::DependencyInfo{}.setImageMemoryBarriers(presentBarrier));
+
+    context.swapchain.nextImageLayout() = vk::ImageLayout::ePresentSrcKHR;
 
     frames.cmd().end();
 
