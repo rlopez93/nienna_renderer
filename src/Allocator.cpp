@@ -25,8 +25,7 @@ Allocator::Allocator(
     : allocator(createAllocator(
           instance,
           physicalDevice,
-          device)),
-      device{device.handle}
+          device))
 {
 }
 

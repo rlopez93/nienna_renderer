@@ -16,12 +16,6 @@ struct Allocator {
         Device&         device);
 
     [[nodiscard]]
-    auto handle() const -> VmaAllocator
-    {
-        return static_cast<VmaAllocator>(*allocator);
-    }
-
-    [[nodiscard]]
     auto vmaAllocator() const -> vma::raii::Allocator const&
     {
         return allocator;
@@ -64,7 +58,6 @@ struct Allocator {
         Device&         device) -> vma::raii::Allocator;
 
     vma::raii::Allocator           allocator;
-    vk::Device                     device;
     std::vector<vma::raii::Buffer> stagingBuffers;
 };
 
