@@ -2,9 +2,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
+#include <span>
 #include <stdexcept>
-#include <string>
+#include <string_view>
 #include <vector>
 
 #include <fastgltf/core.hpp>
@@ -173,117 +173,86 @@ auto makeSamplerInfo(
     return samplerInfo;
 }
 
-struct DecodedImage {
-    std::vector<std::byte> rgba8;
-    vk::Extent2D           extent{0u, 0u};
-};
-
-auto decodeImageData(
-    int            width,
-    int            height,
-    unsigned char* stbiData) -> DecodedImage
+auto textureFromStbi(
+    stbi_uc*         pixels,
+    int              width,
+    int              height,
+    std::string_view source) -> Texture
 {
-    auto const byteCount =
+    if (pixels == nullptr) {
+        throw std::runtime_error{
+            fmt::format("failed to decode {}: {}", source, stbi_failure_reason())};
+    }
+
+    auto const* bytes = reinterpret_cast<std::byte const*>(pixels);
+    auto const  byteCount =
         static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4u;
 
-    auto decoded = DecodedImage{};
-
-    decoded.rgba8.resize(byteCount);
-
-    decoded.extent = vk::Extent2D{
-        static_cast<std::uint32_t>(width),
-        static_cast<std::uint32_t>(height),
+    auto texture = Texture{
+        .rgba8 = std::vector(bytes, bytes + byteCount),
+        .extent =
+            vk::Extent2D{
+                static_cast<std::uint32_t>(width),
+                static_cast<std::uint32_t>(height),
+            },
     };
 
-    std::memcpy(decoded.rgba8.data(), stbiData, byteCount);
+    stbi_image_free(pixels);
 
-    stbi_image_free(stbiData);
-
-    return decoded;
+    return texture;
 }
 
-auto decodeImageFromFile(std::filesystem::path const& path) -> DecodedImage
+auto decodeImageFromFile(std::filesystem::path const& path) -> Texture
 {
     auto width    = 0;
     auto height   = 0;
     auto channels = 0;
 
-    auto* stbiData = stbi_load(path.string().c_str(), &width, &height, &channels, 4);
+    auto* pixels = stbi_load(path.string().c_str(), &width, &height, &channels, 4);
 
-    if (stbiData == nullptr) {
-        throw std::runtime_error{fmt::format(
-            "failed to decode {}: {}",
-            path.string(),
-            stbi_failure_reason())};
-    }
-
-    return decodeImageData(width, height, stbiData);
+    return textureFromStbi(pixels, width, height, path.string());
 }
 
-auto decodeImageFromMemory(
-    unsigned char const* data,
-    int                  dataSize) -> DecodedImage
+auto decodeImageFromMemory(std::span<std::byte const> bytes) -> Texture
 {
     auto width    = 0;
     auto height   = 0;
     auto channels = 0;
 
-    auto* stbiData =
-        stbi_load_from_memory(data, dataSize, &width, &height, &channels, 4);
+    auto* pixels = stbi_load_from_memory(
+        reinterpret_cast<stbi_uc const*>(bytes.data()),
+        static_cast<int>(bytes.size()),
+        &width,
+        &height,
+        &channels,
+        4);
 
-    if (stbiData == nullptr) {
-        throw std::runtime_error{
-            fmt::format("failed to decode embedded image: {}", stbi_failure_reason())};
-    }
-
-    return decodeImageData(width, height, stbiData);
+    return textureFromStbi(pixels, width, height, "embedded image");
 }
-
-struct BytesView {
-    std::byte const* data = nullptr;
-    std::size_t      size = 0u;
-};
 
 auto getBufferBytes(
     fastgltf::Asset const& gltfAsset,
-    std::size_t            bufferIndex) -> BytesView
+    std::size_t            bufferIndex) -> std::span<std::byte const>
 {
-    auto const& buffer = gltfAsset.buffers[bufferIndex];
-
     auto const visitor = overloads{
-        [&](fastgltf::sources::Vector const& vector) -> BytesView {
-            return {
-                vector.bytes.data(),
-                vector.bytes.size(),
-            };
-        },
-        [&](fastgltf::sources::ByteView const& byteView) -> BytesView {
-            return {
-                byteView.bytes.data(),
-                byteView.bytes.size(),
-            };
-        },
-        [&](fastgltf::sources::Array const& array) -> BytesView {
-            return {
-                array.bytes.data(),
-                array.bytes.size(),
-            };
-        },
-        [&](auto const&) -> BytesView {
+        [](auto const& source) -> std::span<std::byte const>
+            requires requires { source.bytes; }
+        { return {source.bytes.data(), source.bytes.size()}; },
+        [](auto const&) -> std::span<std::byte const> {
             throw std::runtime_error("buffer bytes unsupported");
         },
-    };
+        };
 
-    return buffer.data.visit(visitor);
+    return gltfAsset.buffers[bufferIndex].data.visit(visitor);
 }
 
 auto decodeImage(
     fastgltf::Asset const&       gltfAsset,
     fastgltf::Image const&       image,
-    std::filesystem::path const& directory) -> DecodedImage
+    std::filesystem::path const& directory) -> Texture
 {
     auto const visitor = overloads{
-        [&](fastgltf::sources::URI const& uri) -> DecodedImage {
+        [&](fastgltf::sources::URI const& uri) -> Texture {
             if (!uri.uri.isLocalPath()) {
                 throw std::runtime_error("image URI unsupported");
             }
@@ -292,46 +261,22 @@ auto decodeImage(
                 throw std::runtime_error("image URI offset");
             }
 
-            auto const path = directory / uri.uri.fspath();
-            return decodeImageFromFile(path);
+            return decodeImageFromFile(directory / uri.uri.fspath());
         },
-        [&](fastgltf::sources::Vector const& vector) -> DecodedImage {
-            auto const* data =
-                reinterpret_cast<unsigned char const*>(vector.bytes.data());
-            auto const size = static_cast<int>(vector.bytes.size());
+        [](auto const& source) -> Texture
+            requires requires { source.bytes; }
+        { return decodeImageFromMemory({source.bytes.data(), source.bytes.size()}); },
+        [&](fastgltf::sources::BufferView const& view) -> Texture {
+            auto const& bufferView = gltfAsset.bufferViews[view.bufferViewIndex];
+            auto const bufferBytes = getBufferBytes(gltfAsset, bufferView.bufferIndex);
 
-            return decodeImageFromMemory(data, size);
+            return decodeImageFromMemory(
+                bufferBytes.subspan(bufferView.byteOffset, bufferView.byteLength));
         },
-        [&](fastgltf::sources::ByteView const& byteView) -> DecodedImage {
-            auto const* data =
-                reinterpret_cast<unsigned char const*>(byteView.bytes.data());
-            auto const size = static_cast<int>(byteView.bytes.size());
-
-            return decodeImageFromMemory(data, size);
-        },
-        [&](fastgltf::sources::Array const& array) -> DecodedImage {
-            auto const* data =
-                reinterpret_cast<unsigned char const*>(array.bytes.data());
-            auto const size = static_cast<int>(array.bytes.size());
-
-            return decodeImageFromMemory(data, size);
-        },
-        [&](fastgltf::sources::BufferView const& view) -> DecodedImage {
-            auto const& bufferView  = gltfAsset.bufferViews[view.bufferViewIndex];
-            auto const  bufferBytes = getBufferBytes(gltfAsset, bufferView.bufferIndex);
-            auto const  offset      = bufferView.byteOffset;
-            auto const  length      = bufferView.byteLength;
-
-            auto const* data =
-                reinterpret_cast<unsigned char const*>(bufferBytes.data + offset);
-            auto const size = static_cast<int>(length);
-
-            return decodeImageFromMemory(data, size);
-        },
-        [&](auto const&) -> DecodedImage {
+        [](auto const&) -> Texture {
             throw std::runtime_error("image source unsupported");
         },
-    };
+        };
 
     return image.data.visit(visitor);
 }
@@ -409,11 +354,7 @@ auto loadTextures(
 
         auto const& image = gltfAsset.images[*gltfTexture.imageIndex];
 
-        auto decoded = decodeImage(gltfAsset, image, directory);
-
-        auto texture        = Texture{};
-        texture.rgba8       = std::move(decoded.rgba8);
-        texture.extent      = decoded.extent;
+        auto texture        = decodeImage(gltfAsset, image, directory);
         texture.samplerInfo = makeSamplerInfo(gltfTexture.samplerIndex, gltfAsset);
 
         texRemap[textureIndex] = static_cast<std::uint32_t>(asset.textures.size());
