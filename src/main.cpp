@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <fmt/format.h>
 #include <limits>
 
@@ -138,6 +139,14 @@ auto main(
 #else
     auto const enableValidationLayer = true;
 #endif
+
+    if (enableValidationLayer && !Instance::isValidationLayerAvailable()) {
+        fmt::println(
+            stderr,
+            "error: validation layer {} is not available",
+            Instance::kValidationLayerName);
+        return EXIT_FAILURE;
+    }
 
     auto gltfDirectory = gltfPath.parent_path();
 
