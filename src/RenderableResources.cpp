@@ -148,10 +148,8 @@ auto RenderableResources::create(
 
         imageInfo.usage = vk::ImageUsageFlagBits::eSampled;
 
-        Image image =
-            allocator.createImageAndUploadData(command, texture.rgba8, imageInfo);
-
-        textureImages.push_back(image);
+        textureImages.push_back(
+            allocator.createImageAndUploadData(command, texture.rgba8, imageInfo));
 
         vk::ImageSubresourceRange range{};
         range.aspectMask = vk::ImageAspectFlagBits::eColor;
@@ -164,7 +162,7 @@ auto RenderableResources::create(
         srgbTextureImageViews.push_back(device.handle.createImageView(
             vk::ImageViewCreateInfo{
                 {},
-                textureImages.back().image,
+                *textureImages.back(),
                 vk::ImageViewType::e2D,
                 vk::Format::eR8G8B8A8Srgb,
                 {},
@@ -173,7 +171,7 @@ auto RenderableResources::create(
         linearTextureImageViews.push_back(device.handle.createImageView(
             vk::ImageViewCreateInfo{
                 {},
-                textureImages.back().image,
+                *textureImages.back(),
                 vk::ImageViewType::e2D,
                 vk::Format::eR8G8B8A8Unorm,
                 {},

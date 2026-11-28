@@ -4,7 +4,6 @@
 #include "Command.hpp"
 #include "Device.hpp"
 #include "DrawItem.hpp"
-#include "Image.hpp"
 #include "RenderAsset.hpp"
 
 #include <unordered_map>
@@ -34,7 +33,7 @@ struct RenderableResources {
     std::vector<vma::raii::Buffer> indexBuffers;
     std::vector<vma::raii::Buffer> vertexBuffers;
 
-    std::vector<Image>               textureImages;
+    std::vector<vma::raii::Image>    textureImages;
     std::vector<vk::raii::ImageView> srgbTextureImageViews;
     std::vector<vk::raii::ImageView> linearTextureImageViews;
 

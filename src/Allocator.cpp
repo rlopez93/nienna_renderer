@@ -1,5 +1,4 @@
 #include "Allocator.hpp"
-#include "Utility.hpp"
 
 auto Allocator::createAllocator(
     Instance&       instance,
@@ -56,33 +55,12 @@ auto Allocator::createBuffer(
  * See createImageAndUploadData for creating an image and uploading data.
 -*/
 [[nodiscard]]
-auto Allocator::createImage(vk::ImageCreateInfo const& imageInfo) -> Image
+auto Allocator::createImage(vk::ImageCreateInfo const& imageInfo) const
+    -> vma::raii::Image
 {
-    auto const imageCreateInfo = *imageInfo;
-
-    VmaAllocationCreateInfo const createInfo{.usage = VMA_MEMORY_USAGE_GPU_ONLY};
-
-    Image             image;
-    VkImage           vk_image;
-    VmaAllocationInfo allocInfo{};
-    VK_CHECK(vmaCreateImage(
-        handle(),
-        &imageCreateInfo,
-        &createInfo,
-        &vk_image,
-        &image.allocation,
-        &allocInfo));
-    image.image = vk_image;
-
-    images.push_back(image);
-
-    return image;
-}
-
-/*-- Destroy image --*/
-void Allocator::destroyImage(Image image) const
-{
-    vmaDestroyImage(handle(), image.image, image.allocation);
+    return allocator.createImage(
+        imageInfo,
+        vma::AllocationCreateInfo{}.setUsage(vma::MemoryUsage::eGpuOnly));
 }
 
 /*--
@@ -94,16 +72,4 @@ completed, then the staging buffer can be cleared.
 void Allocator::freeStagingBuffers()
 {
     stagingBuffers.clear();
-}
-Allocator::~Allocator()
-{
-    freeImages();
-}
-
-void Allocator::freeImages()
-{
-    for (auto const& image : images) {
-        destroyImage(image);
-    }
-    images.clear();
 }

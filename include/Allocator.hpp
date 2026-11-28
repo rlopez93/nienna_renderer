@@ -6,7 +6,6 @@
 #include "vma.hpp"
 
 #include "Device.hpp"
-#include "Image.hpp"
 #include "Instance.hpp"
 #include "PhysicalDevice.hpp"
 
@@ -15,8 +14,6 @@ struct Allocator {
         Instance&       instance,
         PhysicalDevice& physicalDevice,
         Device&         device);
-
-    ~Allocator();
 
     [[nodiscard]]
     auto handle() const -> VmaAllocator
@@ -49,19 +46,16 @@ struct Allocator {
         vk::BufferUsageFlags2 usageFlags) -> vma::raii::Buffer;
 
     [[nodiscard]]
-    auto createImage(vk::ImageCreateInfo const& imageInfo) -> Image;
-
-    void destroyImage(Image image) const;
+    auto createImage(vk::ImageCreateInfo const& imageInfo) const -> vma::raii::Image;
 
     template <typename T>
     [[nodiscard]]
     auto createImageAndUploadData(
         Command&              cmd,
         std::vector<T> const& vectorData,
-        vk::ImageCreateInfo   imageInfo) -> Image;
+        vk::ImageCreateInfo   imageInfo) -> vma::raii::Image;
 
     void freeStagingBuffers();
-    void freeImages();
 
   private:
     static auto createAllocator(
@@ -72,7 +66,6 @@ struct Allocator {
     vma::raii::Allocator           allocator;
     vk::Device                     device;
     std::vector<vma::raii::Buffer> stagingBuffers;
-    std::vector<Image>             images;
 };
 
 template <typename T>
@@ -80,7 +73,7 @@ template <typename T>
 auto Allocator::createImageAndUploadData(
     Command&              cmd,
     std::vector<T> const& vectorData,
-    vk::ImageCreateInfo   imageInfo) -> Image
+    vk::ImageCreateInfo   imageInfo) -> vma::raii::Image
 {
     auto staging = createStagingBuffer(vectorData);
 
@@ -104,7 +97,7 @@ auto Allocator::createImageAndUploadData(
         vk::ImageLayout::eTransferDstOptimal,
         vk::QueueFamilyIgnored,
         vk::QueueFamilyIgnored,
-        image.image,
+        *image,
         range,
     };
 
@@ -113,7 +106,7 @@ auto Allocator::createImageAndUploadData(
 
     cmd.buffer.copyBufferToImage(
         staging,
-        image.image,
+        *image,
         vk::ImageLayout::eTransferDstOptimal,
         vk::BufferImageCopy{
             {},
@@ -133,7 +126,7 @@ auto Allocator::createImageAndUploadData(
         vk::ImageLayout::eShaderReadOnlyOptimal,
         vk::QueueFamilyIgnored,
         vk::QueueFamilyIgnored,
-        image.image,
+        *image,
         range,
     };
 
