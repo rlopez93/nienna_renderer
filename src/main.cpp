@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -264,13 +265,16 @@ auto main(
     auto const nodeInstanceCount = static_cast<uint32_t>(nodeInstancesData.size());
     renderer.initializePerFrameUniformBuffers(context.allocator, nodeInstanceCount);
 
-    auto running              = true;
-    auto secondsSinceFpsPrint = 0.0f;
-    auto frameCount           = std::uint64_t{0};
+    auto running         = true;
+    auto totalFrameCount = std::uint64_t{0};
+    auto lastFrameTime   = std::chrono::steady_clock::now();
+    auto accFrameTime    = std::chrono::steady_clock::duration::zero();
+    auto accFrameCount   = std::uint64_t{0};
+    auto fps             = std::optional<double>{};
 
     SDL_Event e;
     while (running) {
-        if (exitAfterFrames && frameCount == *exitAfterFrames) {
+        if (exitAfterFrames && totalFrameCount == *exitAfterFrames) {
             break;
         }
 
@@ -296,22 +300,29 @@ auto main(
 
         ui.beginFrame();
 
-        auto const& io = ImGui::GetIO();
+        auto const currentTime = std::chrono::steady_clock::now();
+        accFrameTime += currentTime - lastFrameTime;
+        lastFrameTime = currentTime;
+        ++accFrameCount;
+
+        using namespace std::chrono_literals;
+
+        if (accFrameTime > 500ms) {
+            fps = static_cast<double>(accFrameCount)
+                / std::chrono::duration<double>{accFrameTime}.count();
+            fmt::println(stderr, "{:6.0f} FPS ({:4.2f} ms)", *fps, 1000.0 / *fps);
+
+            accFrameTime  = {};
+            accFrameCount = 0;
+        }
 
         ImGui::Begin("Stats");
-        ImGui::Text("%6.0f FPS (%4.2f ms)", io.Framerate, 1000.0f / io.Framerate);
-        ImGui::End();
-
-        secondsSinceFpsPrint += io.DeltaTime;
-
-        if (secondsSinceFpsPrint > 3.0f) {
-            fmt::println(
-                stderr,
-                "{:6.0f} FPS ({:4.2f} ms)",
-                io.Framerate,
-                1000.0f / io.Framerate);
-            secondsSinceFpsPrint -= 3.0f;
+        if (fps) {
+            ImGui::Text("%6.0f FPS (%4.2f ms)", *fps, 1000.0 / *fps);
+        } else {
+            ImGui::TextUnformatted("-- FPS");
         }
+        ImGui::End();
 
         auto const extent = context.extent();
         auto const viewportAspect =
@@ -348,7 +359,7 @@ auto main(
         ui.record(renderer.cmd());
         renderer.endUiPass();
         renderer.endFrame();
-        ++frameCount;
+        ++totalFrameCount;
     }
 
     context.device.graphicsQueue.waitIdle();
