@@ -179,6 +179,7 @@ auto RenderableResources::create(
     }
 
     command.endSingleTime(device);
+    allocator.freeStagingBuffers();
 
     for (auto const& [textureIndex, texture] : std::views::enumerate(asset.textures)) {
 
