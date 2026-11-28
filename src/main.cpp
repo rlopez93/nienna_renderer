@@ -16,9 +16,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <fmt/format.h>
 #include <limits>
+#include <optional>
 
 // TODO: add SDL event polling
 void processEvents(bool& running)
@@ -143,6 +145,13 @@ auto main(
         enableValidationLayer,
         "Request VK_LAYER_KHRONOS_validation (default: on in debug builds)");
 
+    auto exitAfterFrames = std::optional<std::uint64_t>{};
+
+    app.add_option(
+        "--exit-after-frames",
+        exitAfterFrames,
+        "Exit after rendering this many frames");
+
     CLI11_PARSE(app, argc, argv);
 
     if (enableValidationLayer && !Instance::isValidationLayerAvailable()) {
@@ -249,9 +258,14 @@ auto main(
 
     auto running              = true;
     auto secondsSinceFpsPrint = 0.0f;
+    auto frameCount           = std::uint64_t{0};
 
     SDL_Event e;
     while (running) {
+        if (exitAfterFrames && frameCount == *exitAfterFrames) {
+            break;
+        }
+
         while (SDL_PollEvent(&e)) {
             ui.processEvent(e);
 
@@ -326,6 +340,7 @@ auto main(
         ui.record(renderer.cmd());
         renderer.endUiPass();
         renderer.endFrame();
+        ++frameCount;
     }
 
     context.device.graphicsQueue.waitIdle();
