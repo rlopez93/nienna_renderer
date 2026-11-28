@@ -38,9 +38,6 @@ class FrameContext
     [[nodiscard]]
     auto currentDescriptorSet() const -> vk::DescriptorSet;
 
-    [[nodiscard]]
-    auto setDescriptorSets(std::vector<vk::raii::DescriptorSet>&& sets);
-
     std::vector<Buffer> frameUBO;
     std::vector<Buffer> nodeInstancesSSBO;
 

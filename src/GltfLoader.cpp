@@ -116,21 +116,6 @@ auto mapWrap(fastgltf::Wrap wrap) -> vk::SamplerAddressMode
     }
 }
 
-auto mapFilter(fastgltf::Filter filter) -> vk::Filter
-{
-    switch (filter) {
-    case fastgltf::Filter::Nearest:
-    case fastgltf::Filter::NearestMipMapNearest:
-    case fastgltf::Filter::NearestMipMapLinear:
-        return vk::Filter::eNearest;
-    case fastgltf::Filter::Linear:
-    case fastgltf::Filter::LinearMipMapNearest:
-    case fastgltf::Filter::LinearMipMapLinear:
-    default:
-        return vk::Filter::eLinear;
-    }
-}
-
 auto mapMagFilter(fastgltf::Optional<fastgltf::Filter> const& magFilter) -> vk::Filter
 {
     if (!magFilter.has_value()) {

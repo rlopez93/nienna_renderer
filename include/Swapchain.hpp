@@ -70,7 +70,6 @@ struct Swapchain {
     std::vector<vk::ImageLayout>     imageLayouts;
     std::vector<vk::raii::ImageView> imageViews;
     vk::Format                       imageFormat;
-    vk::Format                       depthFormat;
     bool                             needRecreate = false;
 
     std::vector<vk::raii::Semaphore> renderFinishedSemaphores;

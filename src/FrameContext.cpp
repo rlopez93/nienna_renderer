@@ -92,11 +92,6 @@ auto FrameContext::currentDescriptorSet() const -> vk::DescriptorSet
     return *descriptorSets[frameIndex];
 }
 
-auto FrameContext::setDescriptorSets(std::vector<vk::raii::DescriptorSet>&& sets)
-{
-    descriptorSets = std::move(sets);
-}
-
 auto FrameContext::initializePerFrameUniformBuffers(
     Allocator& allocator,
     uint32_t   nodeInstanceCount) -> void
