@@ -61,6 +61,8 @@ target_include_directories(nienna PRIVATE
     include
     third_party/imgui
     third_party/imgui/backends
+    third_party/VulkanMemoryAllocator-Hpp/include
+    $ENV{VULKAN_SDK}/include/vma
 )
 
 target_link_libraries(nienna PRIVATE

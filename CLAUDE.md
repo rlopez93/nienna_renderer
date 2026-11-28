@@ -13,6 +13,7 @@ cmake --preset debug && cmake --build --preset debug   # or the release preset
 
 - There are no tests. There is no lint target either, but `.clang-tidy` and `.clang-format` are configured, and `compile_commands.json` is written to the build dir. For example, run `clang-tidy -p build/debug src/Foo.cpp`.
 - Source files are listed explicitly in `CMakeLists.txt`, so new `.cpp` files must be added there. Shaders are globbed: every `shaders/*.slang` is compiled to `build/<preset>/_autogen/<name>.slang.spv`, so a broken experimental shader breaks the build.
+- VMA comes from the SDK (`$VULKAN_SDK/include/vma/`). The `third_party/VulkanMemoryAllocator-Hpp` submodule must be on the tag whose own `VulkanMemoryAllocator` submodule pins the same VMA commit as the SDK (`v3.4.0+3` ↔ `3aa9212` for SDK 1.4.363); a mismatch fails to compile. Its nested submodule isn't used.
 - The `profile` preset (`build/profile/`) is `RelWithDebInfo` with on-demand Tracy; pass it `build/profile/_autogen/mesh_basepass.slang.spv`. Without the GUI, start `build/tracy-tools/capture/tracy-capture -o out.tracy` before the app, then run `build/tracy-tools/csvexport/tracy-csvexport` on it (`-F` frames, `-g` GPU zones). Build the tools per README.md.
 
 ## Code style

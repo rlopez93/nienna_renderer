@@ -44,7 +44,7 @@ Assets from KhronosGroup/glTF-Sample-Assets:
 * shaders written in Slang
 * SDL3 windowing and event handling
 * glTF 2.0 loading with fastgltf
-* VulkanMemoryAllocator
+* VulkanMemoryAllocator, with VulkanMemoryAllocator-Hpp C++ bindings
 * texture loading with stb_image
 * glm for math, fmt for formatting
 * command-line parsing with CLI11
