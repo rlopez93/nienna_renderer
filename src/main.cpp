@@ -13,6 +13,7 @@
 #include <CLI/CLI.hpp>
 #include <SDL3/SDL_events.h>
 #include <imgui.h>
+#include <tracy/Tracy.hpp>
 
 #include <algorithm>
 #include <array>
@@ -348,6 +349,7 @@ auto main(
         ui.record(renderer.cmd());
         renderer.endUiPass();
         renderer.endFrame();
+        FrameMark;
         ++frameCount;
     }
 
