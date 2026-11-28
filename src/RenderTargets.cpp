@@ -178,7 +178,8 @@ auto DepthTarget::recreate(
         vk::ImageUsageFlagBits::eDepthStencilAttachment,
     };
 
-    image = alloc.createImage(info, RenderTargetAllocator::PoolKind::kDepth);
+    image  = alloc.createImage(info, RenderTargetAllocator::PoolKind::kDepth);
+    layout = vk::ImageLayout::eUndefined;
 
     view = device.handle.createImageView(
         vk::ImageViewCreateInfo{

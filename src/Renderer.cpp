@@ -183,11 +183,27 @@ auto Renderer::render(RenderableResources const& renderableResources) -> void
 
     swapchainLayout = vk::ImageLayout::eColorAttachmentOptimal;
 
-    imageLayoutState.transition(
-        frames.cmd(),
-        depth.image.get(),
-        depth.range(),
-        ImageUse::kDepthAttachmentWrite);
+    if (depth.layout != vk::ImageLayout::eDepthAttachmentOptimal) {
+        auto const depthBarrier = vk::ImageMemoryBarrier2{
+            vk::PipelineStageFlagBits2::eNone,
+            vk::AccessFlagBits2::eNone,
+            vk::PipelineStageFlagBits2::eEarlyFragmentTests
+                | vk::PipelineStageFlagBits2::eLateFragmentTests,
+            vk::AccessFlagBits2::eDepthStencilAttachmentWrite
+                | vk::AccessFlagBits2::eDepthStencilAttachmentRead,
+            depth.layout,
+            vk::ImageLayout::eDepthAttachmentOptimal,
+            vk::QueueFamilyIgnored,
+            vk::QueueFamilyIgnored,
+            depth.image.get(),
+            depth.range(),
+        };
+
+        frames.cmd().pipelineBarrier2(
+            vk::DependencyInfo{}.setImageMemoryBarriers(depthBarrier));
+
+        depth.layout = vk::ImageLayout::eDepthAttachmentOptimal;
+    }
 
     frames.cmd().beginRendering(renderingInfo);
     frames.cmd().setViewportWithCount(

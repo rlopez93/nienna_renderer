@@ -76,7 +76,8 @@ struct ColorTarget {
 struct DepthTarget {
     vk::Format          format = vk::Format::eUndefined;
     UniqueImage         image{};
-    vk::raii::ImageView view = nullptr;
+    vk::raii::ImageView view   = nullptr;
+    vk::ImageLayout     layout = vk::ImageLayout::eUndefined;
 
     auto recreate(
         Device&                device,
