@@ -34,50 +34,20 @@ Allocator::Allocator(
 /*-- Create a buffer -*/
 [[nodiscard]]
 auto Allocator::createBuffer(
-    vk::DeviceSize           bufferSize,
-    vk::BufferUsageFlags2    usageFlags,
-    bool                     isStagingBuffer,
-    VmaMemoryUsage           memoryUsage,
-    VmaAllocationCreateFlags allocationFlags) -> Buffer
+    vk::DeviceSize             bufferSize,
+    vk::BufferUsageFlags2      usageFlags,
+    vma::MemoryUsage           memoryUsage,
+    vma::AllocationCreateFlags allocationFlags) const -> vma::raii::Buffer
 {
-    auto const bufferUsageFlags2CreateInfo = *vk::BufferUsageFlags2CreateInfo{
+    auto const bufferUsageFlags2CreateInfo = vk::BufferUsageFlags2CreateInfo{
         usageFlags | vk::BufferUsageFlagBits2::eShaderDeviceAddress};
-    auto bufferCreateInfo =
-        *vk::BufferCreateInfo{{}, bufferSize, {}, vk::SharingMode::eExclusive};
 
-    bufferCreateInfo.pNext = &bufferUsageFlags2CreateInfo;
-
-    auto vmaAllocationCreateInfo =
-        VmaAllocationCreateInfo{.flags = allocationFlags, .usage = memoryUsage};
-
-    auto allocationInfo = VmaAllocationInfo{};
-
-    Buffer   buffer;
-    VkBuffer vk_buffer;
-    VK_CHECK(vmaCreateBuffer(
-        handle(),
-        &bufferCreateInfo,
-        &vmaAllocationCreateInfo,
-        &vk_buffer,
-        &buffer.allocation,
-        &allocationInfo));
-
-    buffer.buffer = vk_buffer;
-
-    if (isStagingBuffer) {
-        stagingBuffers.push_back(buffer);
-    }
-
-    else {
-        buffers.push_back(buffer);
-    }
-
-    return buffer;
-}
-//*-- Destroy a buffer -*/
-void Allocator::destroyBuffer(Buffer buffer) const
-{
-    vmaDestroyBuffer(handle(), buffer.buffer, buffer.allocation);
+    return allocator.createBuffer(
+        vk::BufferCreateInfo{}
+            .setSize(bufferSize)
+            .setSharingMode(vk::SharingMode::eExclusive)
+            .setPNext(&bufferUsageFlags2CreateInfo),
+        vma::AllocationCreateInfo{}.setFlags(allocationFlags).setUsage(memoryUsage));
 }
 
 /*--
@@ -123,25 +93,11 @@ completed, then the staging buffer can be cleared.
 -*/
 void Allocator::freeStagingBuffers()
 {
-    for (auto const& buffer : stagingBuffers) {
-        destroyBuffer(buffer);
-    }
-
     stagingBuffers.clear();
 }
 Allocator::~Allocator()
 {
-    freeStagingBuffers();
-    freeBuffers();
     freeImages();
-}
-void Allocator::freeBuffers()
-{
-    for (auto const& buffer : buffers) {
-        destroyBuffer(buffer);
-    }
-
-    buffers.clear();
 }
 
 void Allocator::freeImages()

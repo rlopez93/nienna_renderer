@@ -195,17 +195,17 @@ auto RenderableResources::create(
 }
 
 void RenderableResources::updateDescriptorSet(
-    Device&           device,
-    vk::DescriptorSet descriptorSet,
-    Buffer const&     frameUBO,
-    Buffer const&     nodeInstancesSSBO) const
+    Device&                  device,
+    vk::DescriptorSet        descriptorSet,
+    vma::raii::Buffer const& frameUBO,
+    vma::raii::Buffer const& nodeInstancesSSBO) const
 {
     ZoneScoped;
 
     auto descriptorWrites = std::vector<vk::WriteDescriptorSet>{};
 
     auto const frameBufferInfo =
-        vk::DescriptorBufferInfo{frameUBO.buffer, 0, sizeof(FrameUniforms)};
+        vk::DescriptorBufferInfo{*frameUBO, 0, sizeof(FrameUniforms)};
 
     descriptorWrites.emplace_back(
         vk::WriteDescriptorSet{
@@ -216,7 +216,7 @@ void RenderableResources::updateDescriptorSet(
             {},
             frameBufferInfo});
     auto const nodeInstancesBufferInfo = vk::DescriptorBufferInfo{
-        nodeInstancesSSBO.buffer,
+        *nodeInstancesSSBO,
         0,
         vk::WholeSize,
     };
@@ -232,7 +232,7 @@ void RenderableResources::updateDescriptorSet(
         });
 
     auto const materialsBufferInfo = vk::DescriptorBufferInfo{
-        materialsSSBO.buffer,
+        *materialsSSBO,
         0,
         vk::WholeSize,
     };

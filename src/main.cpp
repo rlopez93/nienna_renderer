@@ -7,7 +7,6 @@
 #include "Renderer.hpp"
 #include "SceneView.hpp"
 #include "ShaderInterfaceTypes.hpp"
-#include "Utility.hpp"
 #include "Window.hpp"
 
 #include <CLI/CLI.hpp>
@@ -54,20 +53,14 @@ auto chooseSurfaceFormat(std::vector<vk::SurfaceFormatKHR> const& availableForma
 }
 
 auto updatePerFrameUniformBuffers(
-    Allocator const&                     allocator,
-    Buffer&                              frameUBO,
-    Buffer&                              nodeInstancesSSBO,
+    vma::raii::Buffer const&             frameUBO,
+    vma::raii::Buffer const&             nodeInstancesSSBO,
     FrameUniforms const&                 frame,
     std::vector<NodeInstanceData> const& nodeInstances) -> void
 {
     ZoneScoped;
 
-    VK_CHECK(vmaCopyMemoryToAllocation(
-        allocator.handle(),
-        &frame,
-        frameUBO.allocation,
-        0,
-        sizeof(FrameUniforms)));
+    frameUBO.getAllocation().copyFromMemory(&frame, 0, sizeof(FrameUniforms));
 
     if (nodeInstances.empty()) {
         return;
@@ -76,12 +69,7 @@ auto updatePerFrameUniformBuffers(
     auto const bytes = static_cast<vk::DeviceSize>(sizeof(NodeInstanceData))
                      * static_cast<vk::DeviceSize>(nodeInstances.size());
 
-    VK_CHECK(vmaCopyMemoryToAllocation(
-        allocator.handle(),
-        nodeInstances.data(),
-        nodeInstancesSSBO.allocation,
-        0,
-        bytes));
+    nodeInstancesSSBO.getAllocation().copyFromMemory(nodeInstances.data(), 0, bytes);
 }
 
 namespace
@@ -384,7 +372,6 @@ auto main(
         };
 
         updatePerFrameUniformBuffers(
-            context.allocator,
             renderer.currentFrameUBO(),
             renderer.currentNodeInstancesSSBO(),
             frameUniforms,

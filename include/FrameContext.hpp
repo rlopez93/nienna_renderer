@@ -6,7 +6,6 @@
 #include <vulkan/vulkan_raii.hpp>
 
 #include "Allocator.hpp"
-#include "Buffer.hpp"
 #include "Command.hpp"
 #include "Device.hpp"
 
@@ -38,8 +37,8 @@ class FrameContext
     [[nodiscard]]
     auto currentDescriptorSet() const -> vk::DescriptorSet;
 
-    std::vector<Buffer> frameUBO;
-    std::vector<Buffer> nodeInstancesSSBO;
+    std::vector<vma::raii::Buffer> frameUBO;
+    std::vector<vma::raii::Buffer> nodeInstancesSSBO;
 
     std::vector<vk::raii::DescriptorSet> descriptorSets;
 

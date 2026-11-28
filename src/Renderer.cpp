@@ -237,11 +237,11 @@ auto Renderer::render(RenderableResources const& renderableResources) -> void
 
         frames.cmd().bindVertexBuffers(
             0,
-            renderableResources.vertexBuffers[draw.geometryIndex].buffer,
+            *renderableResources.vertexBuffers[draw.geometryIndex],
             {0});
 
         frames.cmd().bindIndexBuffer(
-            renderableResources.indexBuffers[draw.geometryIndex].buffer,
+            *renderableResources.indexBuffers[draw.geometryIndex],
             0,
             vk::IndexType::eUint32);
 
@@ -405,12 +405,12 @@ auto Renderer::currentDescriptorSet() const -> vk::DescriptorSet
     return frames.currentDescriptorSet();
 }
 
-auto Renderer::currentFrameUBO() -> Buffer&
+auto Renderer::currentFrameUBO() -> vma::raii::Buffer&
 {
     return frames.frameUBO[frames.current()];
 }
 
-auto Renderer::currentNodeInstancesSSBO() -> Buffer&
+auto Renderer::currentNodeInstancesSSBO() -> vma::raii::Buffer&
 {
     return frames.nodeInstancesSSBO[frames.current()];
 }

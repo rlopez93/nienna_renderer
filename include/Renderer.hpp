@@ -29,8 +29,8 @@ struct Renderer {
     auto endFrame() -> void;
 
     auto currentDescriptorSet() const -> vk::DescriptorSet;
-    auto currentFrameUBO() -> Buffer&;
-    auto currentNodeInstancesSSBO() -> Buffer&;
+    auto currentFrameUBO() -> vma::raii::Buffer&;
+    auto currentNodeInstancesSSBO() -> vma::raii::Buffer&;
 
     auto initializePerFrameUniformBuffers(
         Allocator& allocator,

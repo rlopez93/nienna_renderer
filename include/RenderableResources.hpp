@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Allocator.hpp"
-#include "Buffer.hpp"
 #include "Command.hpp"
 #include "Device.hpp"
 #include "DrawItem.hpp"
@@ -25,21 +24,21 @@ struct RenderableResources {
         Allocator&         allocator);
 
     void updateDescriptorSet(
-        Device&           device,
-        vk::DescriptorSet descriptorSet,
-        Buffer const&     frameUBO,
-        Buffer const&     nodeInstancesSSBO) const;
+        Device&                  device,
+        vk::DescriptorSet        descriptorSet,
+        vma::raii::Buffer const& frameUBO,
+        vma::raii::Buffer const& nodeInstancesSSBO) const;
 
     std::vector<DrawItem> draws;
 
-    std::vector<Buffer> indexBuffers;
-    std::vector<Buffer> vertexBuffers;
+    std::vector<vma::raii::Buffer> indexBuffers;
+    std::vector<vma::raii::Buffer> vertexBuffers;
 
     std::vector<Image>               textureImages;
     std::vector<vk::raii::ImageView> srgbTextureImageViews;
     std::vector<vk::raii::ImageView> linearTextureImageViews;
 
-    Buffer materialsSSBO;
+    vma::raii::Buffer materialsSSBO = nullptr;
 
     std::vector<vk::Sampler>       samplerHandles;
     std::vector<vk::raii::Sampler> uniqueSamplers;

@@ -5,7 +5,6 @@
 #include "Command.hpp"
 #include "vma.hpp"
 
-#include "Buffer.hpp"
 #include "Device.hpp"
 #include "Image.hpp"
 #include "Instance.hpp"
@@ -33,24 +32,21 @@ struct Allocator {
 
     [[nodiscard]]
     auto createBuffer(
-        vk::DeviceSize           deviceSize,
-        vk::BufferUsageFlags2    usage,
-        bool                     isStagingBuffer = false,
-        VmaMemoryUsage           memoryUsage     = VMA_MEMORY_USAGE_AUTO,
-        VmaAllocationCreateFlags flags           = {}) -> Buffer;
-
-    void destroyBuffer(Buffer buffer) const;
+        vk::DeviceSize             deviceSize,
+        vk::BufferUsageFlags2      usage,
+        vma::MemoryUsage           memoryUsage = vma::MemoryUsage::eAuto,
+        vma::AllocationCreateFlags flags       = {}) const -> vma::raii::Buffer;
 
     template <typename T>
     [[nodiscard]]
-    auto createStagingBuffer(std::vector<T> const& vectorData) -> Buffer;
+    auto createStagingBuffer(std::vector<T> const& vectorData) -> vk::Buffer;
 
     template <typename T>
     [[nodiscard]]
     auto createBufferAndUploadData(
         Command&              cmd,
         std::vector<T> const& vectorData,
-        vk::BufferUsageFlags2 usageFlags) -> Buffer;
+        vk::BufferUsageFlags2 usageFlags) -> vma::raii::Buffer;
 
     [[nodiscard]]
     auto createImage(vk::ImageCreateInfo const& imageInfo) -> Image;
@@ -65,7 +61,6 @@ struct Allocator {
         vk::ImageCreateInfo   imageInfo) -> Image;
 
     void freeStagingBuffers();
-    void freeBuffers();
     void freeImages();
 
   private:
@@ -74,11 +69,10 @@ struct Allocator {
         PhysicalDevice& physicalDevice,
         Device&         device) -> vma::raii::Allocator;
 
-    vma::raii::Allocator allocator;
-    vk::Device           device;
-    std::vector<Buffer>  stagingBuffers;
-    std::vector<Buffer>  buffers;
-    std::vector<Image>   images;
+    vma::raii::Allocator           allocator;
+    vk::Device                     device;
+    std::vector<vma::raii::Buffer> stagingBuffers;
+    std::vector<Image>             images;
 };
 
 template <typename T>
@@ -118,7 +112,7 @@ auto Allocator::createImageAndUploadData(
         vk::DependencyInfo{}.setImageMemoryBarriers(preCopyBarrier));
 
     cmd.buffer.copyBufferToImage(
-        staging.buffer,
+        staging,
         image.image,
         vk::ImageLayout::eTransferDstOptimal,
         vk::BufferImageCopy{
@@ -152,10 +146,10 @@ template <typename T>
 inline auto Allocator::createBufferAndUploadData(
     Command&              cmd,
     std::vector<T> const& vectorData,
-    vk::BufferUsageFlags2 usageFlags) -> Buffer
+    vk::BufferUsageFlags2 usageFlags) -> vma::raii::Buffer
 {
     // Create staging buffer and upload data
-    auto stagingBuffer = createStagingBuffer(vectorData);
+    auto const stagingBuffer = createStagingBuffer(vectorData);
 
     // Create the final buffer in GPU memory
     auto const bufferSize = static_cast<vk::DeviceSize>(sizeof(T) * vectorData.size());
@@ -163,37 +157,28 @@ inline auto Allocator::createBufferAndUploadData(
     auto buffer = createBuffer(
         bufferSize,
         usageFlags | vk::BufferUsageFlagBits2::eTransferDst,
-        false,
-        VMA_MEMORY_USAGE_AUTO);
+        vma::MemoryUsage::eAuto);
 
-    cmd.buffer.copyBuffer(
-        stagingBuffer.buffer,
-        buffer.buffer,
-        vk::BufferCopy{}.setSize(bufferSize));
+    cmd.buffer.copyBuffer(stagingBuffer, *buffer, vk::BufferCopy{}.setSize(bufferSize));
 
     return buffer;
 }
 
 template <typename T>
-inline auto Allocator::createStagingBuffer(std::vector<T> const& vectorData) -> Buffer
+inline auto Allocator::createStagingBuffer(std::vector<T> const& vectorData)
+    -> vk::Buffer
 {
     auto const bufferSize = static_cast<vk::DeviceSize>(sizeof(T) * vectorData.size());
 
     // Create a staging buffer
-    auto stagingBuffer = createBuffer(
+    auto const& stagingBuffer = stagingBuffers.emplace_back(createBuffer(
         bufferSize,
         vk::BufferUsageFlagBits2::eTransferSrc,
-        true,
-        VMA_MEMORY_USAGE_CPU_TO_GPU,
-        VMA_ALLOCATION_CREATE_MAPPED_BIT
-            | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT);
+        vma::MemoryUsage::eCpuToGpu,
+        vma::AllocationCreateFlagBits::eMapped
+            | vma::AllocationCreateFlagBits::eHostAccessSequentialWrite));
 
-    vmaCopyMemoryToAllocation(
-        handle(),
-        vectorData.data(),
-        stagingBuffer.allocation,
-        0,
-        bufferSize);
+    stagingBuffer.getAllocation().copyFromMemory(vectorData.data(), 0, bufferSize);
 
-    return stagingBuffer;
+    return *stagingBuffer;
 }
