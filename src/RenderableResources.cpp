@@ -160,22 +160,18 @@ auto RenderableResources::create(
         range.layerCount     = 1u;
 
         srgbTextureImageViews.push_back(device.handle.createImageView(
-            vk::ImageViewCreateInfo{
-                {},
-                *textureImages.back(),
-                vk::ImageViewType::e2D,
-                vk::Format::eR8G8B8A8Srgb,
-                {},
-                range}));
+            vk::ImageViewCreateInfo{}
+                .setImage(*textureImages.back())
+                .setViewType(vk::ImageViewType::e2D)
+                .setFormat(vk::Format::eR8G8B8A8Srgb)
+                .setSubresourceRange(range)));
 
         linearTextureImageViews.push_back(device.handle.createImageView(
-            vk::ImageViewCreateInfo{
-                {},
-                *textureImages.back(),
-                vk::ImageViewType::e2D,
-                vk::Format::eR8G8B8A8Unorm,
-                {},
-                range}));
+            vk::ImageViewCreateInfo{}
+                .setImage(*textureImages.back())
+                .setViewType(vk::ImageViewType::e2D)
+                .setFormat(vk::Format::eR8G8B8A8Unorm)
+                .setSubresourceRange(range)));
     }
 
     command.endSingleTime(device);
@@ -207,13 +203,12 @@ void RenderableResources::updateDescriptorSet(
         vk::DescriptorBufferInfo{*frameUBO, 0, sizeof(FrameUniforms)};
 
     descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{
-            descriptorSet,
-            kBindingFrameUniforms,
-            0,
-            vk::DescriptorType::eUniformBuffer,
-            {},
-            frameBufferInfo});
+        vk::WriteDescriptorSet{}
+            .setDstSet(descriptorSet)
+            .setDstBinding(kBindingFrameUniforms)
+            .setDstArrayElement(0)
+            .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+            .setBufferInfo(frameBufferInfo));
     auto const nodeInstancesBufferInfo = vk::DescriptorBufferInfo{
         *nodeInstancesSSBO,
         0,
@@ -221,14 +216,12 @@ void RenderableResources::updateDescriptorSet(
     };
 
     descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{
-            descriptorSet,
-            kBindingNodeInstanceData,
-            0,
-            vk::DescriptorType::eStorageBuffer,
-            {},
-            nodeInstancesBufferInfo,
-        });
+        vk::WriteDescriptorSet{}
+            .setDstSet(descriptorSet)
+            .setDstBinding(kBindingNodeInstanceData)
+            .setDstArrayElement(0)
+            .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+            .setBufferInfo(nodeInstancesBufferInfo));
 
     auto const materialsBufferInfo = vk::DescriptorBufferInfo{
         *materialsSSBO,
@@ -237,14 +230,12 @@ void RenderableResources::updateDescriptorSet(
     };
 
     descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{
-            descriptorSet,
-            kBindingMaterialData,
-            0,
-            vk::DescriptorType::eStorageBuffer,
-            {},
-            materialsBufferInfo,
-        });
+        vk::WriteDescriptorSet{}
+            .setDstSet(descriptorSet)
+            .setDstBinding(kBindingMaterialData)
+            .setDstArrayElement(0)
+            .setDescriptorType(vk::DescriptorType::eStorageBuffer)
+            .setBufferInfo(materialsBufferInfo));
 
     std::vector<vk::DescriptorImageInfo> srgbTextureImageViewInfos;
     srgbTextureImageViewInfos.reserve(srgbTextureImageViews.size());
@@ -259,13 +250,12 @@ void RenderableResources::updateDescriptorSet(
     }
 
     descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{
-            descriptorSet,
-            kBindingImagesSrgb,
-            0,
-            vk::DescriptorType::eSampledImage,
-            srgbTextureImageViewInfos,
-        });
+        vk::WriteDescriptorSet{}
+            .setDstSet(descriptorSet)
+            .setDstBinding(kBindingImagesSrgb)
+            .setDstArrayElement(0)
+            .setDescriptorType(vk::DescriptorType::eSampledImage)
+            .setImageInfo(srgbTextureImageViewInfos));
 
     std::vector<vk::DescriptorImageInfo> linearTextureImageViewInfos;
     linearTextureImageViewInfos.reserve(linearTextureImageViews.size());
@@ -280,13 +270,12 @@ void RenderableResources::updateDescriptorSet(
     }
 
     descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{
-            descriptorSet,
-            kBindingImagesLinear,
-            0,
-            vk::DescriptorType::eSampledImage,
-            linearTextureImageViewInfos,
-        });
+        vk::WriteDescriptorSet{}
+            .setDstSet(descriptorSet)
+            .setDstBinding(kBindingImagesLinear)
+            .setDstArrayElement(0)
+            .setDescriptorType(vk::DescriptorType::eSampledImage)
+            .setImageInfo(linearTextureImageViewInfos));
 
     std::vector<vk::DescriptorImageInfo> samplerDescriptorInfos;
     samplerDescriptorInfos.reserve(samplerHandles.size());
@@ -301,13 +290,12 @@ void RenderableResources::updateDescriptorSet(
     }
 
     descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{
-            descriptorSet,
-            kBindingSamplers,
-            0,
-            vk::DescriptorType::eSampler,
-            samplerDescriptorInfos,
-        });
+        vk::WriteDescriptorSet{}
+            .setDstSet(descriptorSet)
+            .setDstBinding(kBindingSamplers)
+            .setDstArrayElement(0)
+            .setDescriptorType(vk::DescriptorType::eSampler)
+            .setImageInfo(samplerDescriptorInfos));
 
     device.handle.updateDescriptorSets(descriptorWrites, {});
 }

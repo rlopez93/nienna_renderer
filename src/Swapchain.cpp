@@ -129,23 +129,27 @@ auto Swapchain::createSwapchain(
     auto const queueFamilies =
         std::array{graphicsFamilyQueueIndex, presentFamilyQueueIndex};
 
-    vk::SwapchainCreateInfoKHR createInfo{
-        {},
-        surface.handle,
-        imageCount,
-        surfaceFormat.format,
-        surfaceFormat.colorSpace,
-        swapchainExtent,
-        1u,
-        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransferDst,
-        concurrent ? vk::SharingMode::eConcurrent : vk::SharingMode::eExclusive,
-        concurrent ? static_cast<uint32_t>(queueFamilies.size()) : 0u,
-        concurrent ? queueFamilies.data() : nullptr,
-        capabilities.currentTransform,
-        vk::CompositeAlphaFlagBitsKHR::eOpaque,
-        presentMode,
-        vk::True,
-        oldSwapchain};
+    auto const createInfo =
+        vk::SwapchainCreateInfoKHR{}
+            .setSurface(surface.handle)
+            .setMinImageCount(imageCount)
+            .setImageFormat(surfaceFormat.format)
+            .setImageColorSpace(surfaceFormat.colorSpace)
+            .setImageExtent(swapchainExtent)
+            .setImageArrayLayers(1u)
+            .setImageUsage(
+                vk::ImageUsageFlagBits::eColorAttachment
+                | vk::ImageUsageFlagBits::eTransferDst)
+            .setImageSharingMode(
+                concurrent ? vk::SharingMode::eConcurrent : vk::SharingMode::eExclusive)
+            .setQueueFamilyIndexCount(
+                concurrent ? static_cast<uint32_t>(queueFamilies.size()) : 0u)
+            .setPQueueFamilyIndices(concurrent ? queueFamilies.data() : nullptr)
+            .setPreTransform(capabilities.currentTransform)
+            .setCompositeAlpha(vk::CompositeAlphaFlagBitsKHR::eOpaque)
+            .setPresentMode(presentMode)
+            .setClipped(vk::True)
+            .setOldSwapchain(oldSwapchain);
 
     return vk::raii::SwapchainKHR(device.handle, createInfo);
 }
@@ -170,13 +174,11 @@ auto Swapchain::create(
     for (vk::Image image : images) {
         imageViews.emplace_back(
             device.handle,
-            vk::ImageViewCreateInfo{
-                {},
-                image,
-                vk::ImageViewType::e2D,
-                imageFormat,
-                {},
-                {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1}});
+            vk::ImageViewCreateInfo{}
+                .setImage(image)
+                .setViewType(vk::ImageViewType::e2D)
+                .setFormat(imageFormat)
+                .setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1}));
 
         renderFinishedSemaphores.emplace_back(device.handle, vk::SemaphoreCreateInfo{});
     }

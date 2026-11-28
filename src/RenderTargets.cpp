@@ -52,29 +52,26 @@ auto ColorTarget::recreate(
 {
     format = ldrFormatFromSwapchain(swapchainFormat);
 
-    vk::ImageCreateInfo const info{
-        {},
-        vk::ImageType::e2D,
-        format,
-        vk::Extent3D{extent.width, extent.height, 1},
-        1,
-        1,
-        vk::SampleCountFlagBits::e1,
-        vk::ImageTiling::eOptimal,
-        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled,
-    };
+    auto const info = vk::ImageCreateInfo{}
+                          .setImageType(vk::ImageType::e2D)
+                          .setFormat(format)
+                          .setExtent(vk::Extent3D{extent.width, extent.height, 1})
+                          .setMipLevels(1)
+                          .setArrayLayers(1)
+                          .setSamples(vk::SampleCountFlagBits::e1)
+                          .setTiling(vk::ImageTiling::eOptimal)
+                          .setUsage(
+                              vk::ImageUsageFlagBits::eColorAttachment
+                              | vk::ImageUsageFlagBits::eSampled);
 
     image = createImage(allocator, info);
 
     view = device.handle.createImageView(
-        vk::ImageViewCreateInfo{
-            {},
-            *image,
-            vk::ImageViewType::e2D,
-            format,
-            {},
-            range(),
-        });
+        vk::ImageViewCreateInfo{}
+            .setImage(*image)
+            .setViewType(vk::ImageViewType::e2D)
+            .setFormat(format)
+            .setSubresourceRange(range()));
 }
 
 auto ColorTarget::range() const -> vk::ImageSubresourceRange
@@ -96,30 +93,25 @@ auto DepthTarget::recreate(
 {
     format = depthFormat;
 
-    vk::ImageCreateInfo const info{
-        {},
-        vk::ImageType::e2D,
-        format,
-        vk::Extent3D{extent.width, extent.height, 1},
-        1,
-        1,
-        vk::SampleCountFlagBits::e1,
-        vk::ImageTiling::eOptimal,
-        vk::ImageUsageFlagBits::eDepthStencilAttachment,
-    };
+    auto const info = vk::ImageCreateInfo{}
+                          .setImageType(vk::ImageType::e2D)
+                          .setFormat(format)
+                          .setExtent(vk::Extent3D{extent.width, extent.height, 1})
+                          .setMipLevels(1)
+                          .setArrayLayers(1)
+                          .setSamples(vk::SampleCountFlagBits::e1)
+                          .setTiling(vk::ImageTiling::eOptimal)
+                          .setUsage(vk::ImageUsageFlagBits::eDepthStencilAttachment);
 
     image  = createImage(allocator, info);
     layout = vk::ImageLayout::eUndefined;
 
     view = device.handle.createImageView(
-        vk::ImageViewCreateInfo{
-            {},
-            *image,
-            vk::ImageViewType::e2D,
-            format,
-            {},
-            range(),
-        });
+        vk::ImageViewCreateInfo{}
+            .setImage(*image)
+            .setViewType(vk::ImageViewType::e2D)
+            .setFormat(format)
+            .setSubresourceRange(range()));
 }
 
 auto DepthTarget::range() const -> vk::ImageSubresourceRange
