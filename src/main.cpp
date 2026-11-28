@@ -15,6 +15,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -152,6 +153,13 @@ auto main(
         exitAfterFrames,
         "Exit after rendering this many frames");
 
+    auto windowSize = std::array{800, 600};
+
+    app.add_option("--size", windowSize, "Window size in pixels, WIDTHxHEIGHT")
+        ->delimiter('x')
+        ->check(CLI::PositiveNumber)
+        ->capture_default_str();
+
     CLI11_PARSE(app, argc, argv);
 
     if (enableValidationLayer && !Instance::isValidationLayerAvailable()) {
@@ -165,7 +173,7 @@ auto main(
 
     auto gltfDirectory = gltfPath.parent_path();
 
-    auto window             = createWindow(800, 600);
+    auto window             = createWindow(windowSize[0], windowSize[1]);
     auto requiredExtensions = std::vector{
         VK_KHR_SWAPCHAIN_EXTENSION_NAME,
         VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME,

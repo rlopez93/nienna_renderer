@@ -28,8 +28,8 @@ auto createWindow(
 
     auto window = SDL_CreateWindow(
         "Vulkan + SDL3",
-        800,
-        600,
+        width,
+        height,
         SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE);
     if (!window) {
         throw std::runtime_error{
