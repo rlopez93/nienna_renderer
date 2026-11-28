@@ -48,6 +48,7 @@ Assets from KhronosGroup/glTF-Sample-Assets:
 * texture loading with stb_image
 * glm for math, fmt for formatting
 * command-line parsing with CLI11
+* profiling with Tracy
 
 Tested on Manjaro KDE Linux 26.1.3 with:
 
@@ -95,3 +96,22 @@ From the repository root:
 ```
 
 With no arguments it loads the Duck from glTF-Sample-Assets and the default shader from `build/debug/_autogen/`. For a release build, pass the shader path, e.g. `build/release/_autogen/mesh_basepass.slang.spv`. Press `]` to cycle between the shaded, normals and wireframe views. Run with `--help` to list the arguments and their defaults.
+
+## Profile
+
+The `profile` preset builds with Tracy enabled (`RelWithDebInfo`, into `build/profile/`). Tracy runs on demand, so it records only while a viewer is connected.
+
+```bash
+cmake --preset profile && cmake --build --preset profile
+./build/profile/nienna path/to/model.gltf build/profile/_autogen/mesh_basepass.slang.spv
+```
+
+The viewer must be built from the same Tracy version as the client (the `third_party/tracy` submodule), since the network protocol changes between releases:
+
+```bash
+cmake -G Ninja -B build/tracy-tools/profiler -S third_party/tracy/profiler -DCMAKE_BUILD_TYPE=Release
+cmake --build build/tracy-tools/profiler
+./build/tracy-tools/profiler/tracy-profiler
+```
+
+The command-line tools in `third_party/tracy/capture` and `third_party/tracy/csvexport` build the same way.

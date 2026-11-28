@@ -9,13 +9,6 @@
 struct QueueFamilyIndices {
     uint32_t graphicsIndex = std::numeric_limits<uint32_t>::max();
     uint32_t presentIndex  = std::numeric_limits<uint32_t>::max();
-
-    auto complete() const -> bool
-    {
-        return graphicsIndex != std::numeric_limits<uint32_t>::max()
-            && presentIndex != std::numeric_limits<uint32_t>::max();
-        ;
-    }
 };
 
 struct Device {

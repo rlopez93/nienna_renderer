@@ -13,6 +13,10 @@ find_package(glm REQUIRED)
 add_subdirectory(third_party/fastgltf)
 add_subdirectory(third_party/CLI11)
 
+option(TRACY_ENABLE "" OFF)
+option(TRACY_ON_DEMAND "" ON)
+add_subdirectory(third_party/tracy)
+
 file(GLOB IMGUI_SOURCES third_party/imgui/*.cpp)
 
 add_executable(nienna
@@ -24,7 +28,6 @@ add_executable(nienna
     src/FrameContext.cpp
     src/GltfLoader.cpp
     src/ImGuiLayer.cpp
-    src/ImageLayoutState.cpp
     src/Instance.cpp
     src/MaterialPacking.cpp
     src/PhysicalDevice.cpp
@@ -39,7 +42,6 @@ add_executable(nienna
     src/ShaderInterface.cpp
     src/Surface.cpp
     src/Swapchain.cpp
-    src/Sync.cpp
     src/UniqueImage.cpp
     src/Utility.cpp
     src/Window.cpp
@@ -67,6 +69,7 @@ target_link_libraries(nienna PRIVATE
     fastgltf::fastgltf
     fmt::fmt
     CLI11::CLI11
+    Tracy::TracyClient
     glm::glm
     $ENV{VULKAN_SDK}/lib/libspirv-reflect-static.a
 )

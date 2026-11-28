@@ -144,6 +144,7 @@ auto Swapchain::create(
     handle = createSwapchain(device, physicalDevice, surface, oldSwapchain);
 
     images = handle.getImages();
+    imageLayouts.assign(images.size(), vk::ImageLayout::eUndefined);
     imageViews.clear();
     renderFinishedSemaphores.clear();
 
@@ -199,6 +200,11 @@ auto Swapchain::nextImage() -> vk::Image
 auto Swapchain::nextImageView() -> vk::raii::ImageView&
 {
     return imageViews[nextImageIndex];
+}
+
+auto Swapchain::nextImageLayout() -> vk::ImageLayout&
+{
+    return imageLayouts[nextImageIndex];
 }
 
 auto Swapchain::extent() const -> vk::Extent2D

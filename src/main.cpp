@@ -13,6 +13,8 @@
 #include <CLI/CLI.hpp>
 #include <SDL3/SDL_events.h>
 #include <imgui.h>
+#include <tracy/Tracy.hpp>
+#include <tracy/TracyVulkan.hpp>
 
 #include <algorithm>
 #include <array>
@@ -58,6 +60,8 @@ auto updatePerFrameUniformBuffers(
     FrameUniforms const&                 frame,
     std::vector<NodeInstanceData> const& nodeInstances) -> void
 {
+    ZoneScoped;
+
     VK_CHECK(vmaCopyMemoryToAllocation(
         allocator.handle(),
         &frame,
@@ -190,7 +194,33 @@ auto main(
         VK_EXT_MEMORY_BUDGET_EXTENSION_NAME,
         VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME};
 
+#ifdef TRACY_ENABLE
+    requiredExtensions.push_back(VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME);
+#endif
+
     auto context = RenderContext{window, requiredExtensions, enableValidationLayer};
+
+#ifdef TRACY_ENABLE
+    // Tracy's own check for this is an assert, compiled out in the profile preset.
+    if (!std::ranges::contains(
+            context.physicalDevice.handle.getCalibrateableTimeDomainsKHR(),
+            vk::TimeDomainKHR::eClockMonotonicRaw)) {
+        fmt::println(
+            stderr,
+            "error: Tracy GPU zones need the CLOCK_MONOTONIC_RAW calibrateable time "
+            "domain, which this device does not support");
+        return EXIT_FAILURE;
+    }
+#endif
+
+    [[maybe_unused]]
+    auto tracyContext = TracyVkContextHostCalibrated(
+        *context.physicalDevice.handle,
+        *context.device.handle,
+        context.device.handle.getDispatcher()->vkResetQueryPool,
+        context.physicalDevice.handle.getDispatcher()
+            ->vkGetPhysicalDeviceCalibrateableTimeDomainsKHR,
+        context.device.handle.getDispatcher()->vkGetCalibratedTimestampsKHR);
 
     auto const colorFormat = context.colorFormat();
     auto const depthFormat = context.depthFormat();
@@ -279,25 +309,31 @@ auto main(
             break;
         }
 
-        while (SDL_PollEvent(&e)) {
-            ui.processEvent(e);
+        {
+            ZoneScopedN("events");
 
-            if (e.type == SDL_EVENT_QUIT) {
-                running = false;
-            }
+            while (SDL_PollEvent(&e)) {
+                ui.processEvent(e);
 
-            if (ui.capturesEvent(e)) {
-                continue;
-            }
+                if (e.type == SDL_EVENT_QUIT) {
+                    running = false;
+                }
 
-            if (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_RIGHTBRACKET) {
-                renderer.cycleDebugView();
+                if (ui.capturesEvent(e)) {
+                    continue;
+                }
+
+                if (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_RIGHTBRACKET) {
+                    renderer.cycleDebugView();
+                }
             }
         }
 
         if (!renderer.beginFrame()) {
             continue;
         }
+
+        TracyVkCollect(tracyContext, *renderer.cmd());
 
         ui.beginFrame();
 
@@ -355,11 +391,25 @@ auto main(
             renderer.currentFrameUBO(),
             renderer.currentNodeInstancesSSBO());
 
-        renderer.render(renderableResources);
-        renderer.beginUiPass();
-        ui.record(renderer.cmd());
-        renderer.endUiPass();
+        {
+            renderer.cmd().beginDebugUtilsLabelEXT(
+                vk::DebugUtilsLabelEXT{"Scene pass"});
+            TracyVkZone(tracyContext, *renderer.cmd(), "Scene pass");
+            renderer.render(renderableResources);
+            renderer.cmd().endDebugUtilsLabelEXT();
+        }
+
+        {
+            renderer.cmd().beginDebugUtilsLabelEXT(vk::DebugUtilsLabelEXT{"UI pass"});
+            TracyVkZone(tracyContext, *renderer.cmd(), "UI pass");
+            renderer.beginUiPass();
+            ui.record(renderer.cmd());
+            renderer.endUiPass();
+            renderer.cmd().endDebugUtilsLabelEXT();
+        }
+
         renderer.endFrame();
+        FrameMark;
         ++totalFrameCount;
     }
 
@@ -377,4 +427,5 @@ auto main(
     }
 
     context.device.graphicsQueue.waitIdle();
+    TracyVkDestroy(tracyContext);
 }

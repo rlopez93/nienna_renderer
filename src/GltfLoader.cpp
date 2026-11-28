@@ -2,14 +2,15 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
+#include <span>
 #include <stdexcept>
-#include <string>
+#include <string_view>
 #include <vector>
 
 #include <fastgltf/core.hpp>
 #include <fastgltf/glm_element_traits.hpp>
 #include <fastgltf/tools.hpp>
+#include <fmt/format.h>
 
 #include <stb_image.h>
 
@@ -18,6 +19,12 @@ namespace
 
 template <class... Ts> struct overloads : Ts... {
     using Ts::operator()...;
+};
+
+template <typename T>
+concept HasBytes = requires(T const& source) {
+    source.bytes.data();
+    source.bytes.size();
 };
 
 auto toGlm(fastgltf::math::fvec3 const& vector) -> glm::vec3
@@ -57,14 +64,20 @@ auto parseGltfAsset(std::filesystem::path const& gltfPath) -> fastgltf::Asset
 
     auto gltfFile = fastgltf::GltfDataBuffer::FromPath(gltfPath);
 
-    if (!gltfFile) {
-        throw std::runtime_error("parseGltfAsset failed");
+    if (gltfFile.error() != fastgltf::Error::None) {
+        throw std::runtime_error{fmt::format(
+            "failed to read {}: {}",
+            gltfPath.string(),
+            fastgltf::getErrorMessage(gltfFile.error()))};
     }
 
     auto loaded = parser.loadGltf(gltfFile.get(), gltfPath.parent_path(), gltfOptions);
 
     if (loaded.error() != fastgltf::Error::None) {
-        throw std::runtime_error("parseGltfAsset failed");
+        throw std::runtime_error{fmt::format(
+            "failed to parse {}: {}",
+            gltfPath.string(),
+            fastgltf::getErrorMessage(loaded.error()))};
     }
 
     return std::move(loaded.get());
@@ -72,35 +85,11 @@ auto parseGltfAsset(std::filesystem::path const& gltfPath) -> fastgltf::Asset
 
 auto makeDefaultSamplerInfo() -> vk::SamplerCreateInfo
 {
-    auto samplerInfo = vk::SamplerCreateInfo{};
-
-    samplerInfo.pNext = nullptr;
-
-    samplerInfo.magFilter = vk::Filter::eLinear;
-    samplerInfo.minFilter = vk::Filter::eLinear;
-
-    samplerInfo.mipmapMode = vk::SamplerMipmapMode::eLinear;
-
-    samplerInfo.addressModeU = vk::SamplerAddressMode::eRepeat;
-    samplerInfo.addressModeV = vk::SamplerAddressMode::eRepeat;
-    samplerInfo.addressModeW = vk::SamplerAddressMode::eRepeat;
-
-    samplerInfo.mipLodBias = 0.0f;
-
-    samplerInfo.anisotropyEnable = vk::False;
-    samplerInfo.maxAnisotropy    = 1.0f;
-
-    samplerInfo.compareEnable = vk::False;
-    samplerInfo.compareOp     = vk::CompareOp::eNever;
-
-    samplerInfo.minLod = 0.0f;
-    samplerInfo.maxLod = VK_LOD_CLAMP_NONE;
-
-    samplerInfo.borderColor = vk::BorderColor::eFloatTransparentBlack;
-
-    samplerInfo.unnormalizedCoordinates = vk::False;
-
-    return samplerInfo;
+    return vk::SamplerCreateInfo{}
+        .setMagFilter(vk::Filter::eLinear)
+        .setMinFilter(vk::Filter::eLinear)
+        .setMipmapMode(vk::SamplerMipmapMode::eLinear)
+        .setMaxLod(VK_LOD_CLAMP_NONE);
 }
 
 auto mapWrap(fastgltf::Wrap wrap) -> vk::SamplerAddressMode
@@ -111,90 +100,58 @@ auto mapWrap(fastgltf::Wrap wrap) -> vk::SamplerAddressMode
     case fastgltf::Wrap::MirroredRepeat:
         return vk::SamplerAddressMode::eMirroredRepeat;
     case fastgltf::Wrap::Repeat:
-    default:
         return vk::SamplerAddressMode::eRepeat;
     }
-}
 
-auto mapFilter(fastgltf::Filter filter) -> vk::Filter
-{
-    switch (filter) {
-    case fastgltf::Filter::Nearest:
-    case fastgltf::Filter::NearestMipMapNearest:
-    case fastgltf::Filter::NearestMipMapLinear:
-        return vk::Filter::eNearest;
-    case fastgltf::Filter::Linear:
-    case fastgltf::Filter::LinearMipMapNearest:
-    case fastgltf::Filter::LinearMipMapLinear:
-    default:
-        return vk::Filter::eLinear;
-    }
+    // fastgltf casts the JSON number without validating it
+    return vk::SamplerAddressMode::eRepeat;
 }
 
 auto mapMagFilter(fastgltf::Optional<fastgltf::Filter> const& magFilter) -> vk::Filter
 {
-    if (!magFilter.has_value()) {
-        return vk::Filter::eLinear;
-    }
-
-    switch (*magFilter) {
-    case fastgltf::Filter::Nearest:
-        return vk::Filter::eNearest;
-    case fastgltf::Filter::Linear:
-        return vk::Filter::eLinear;
-
-    default:
-        return vk::Filter::eLinear;
-    }
+    return magFilter.has_value() && *magFilter == fastgltf::Filter::Nearest
+             ? vk::Filter::eNearest
+             : vk::Filter::eLinear;
 }
 
-auto mapMinFilter(
-    fastgltf::Optional<fastgltf::Filter> const& minFilter,
-    vk::Filter&                                 outMinFilter,
-    vk::SamplerMipmapMode&                      outMipmapMode) -> void
+struct MinFilter {
+    vk::Filter            filter;
+    vk::SamplerMipmapMode mipmapMode;
+};
+
+auto mapMinFilter(fastgltf::Optional<fastgltf::Filter> const& minFilter) -> MinFilter
 {
     if (!minFilter.has_value()) {
-        outMinFilter  = vk::Filter::eLinear;
-        outMipmapMode = vk::SamplerMipmapMode::eLinear;
-        return;
+        return {
+            .filter     = vk::Filter::eLinear,
+            .mipmapMode = vk::SamplerMipmapMode::eLinear};
     }
 
     switch (*minFilter) {
     case fastgltf::Filter::Nearest:
-        outMinFilter  = vk::Filter::eNearest;
-        outMipmapMode = vk::SamplerMipmapMode::eNearest;
-        return;
-
-    case fastgltf::Filter::Linear:
-        outMinFilter  = vk::Filter::eLinear;
-        outMipmapMode = vk::SamplerMipmapMode::eNearest;
-        return;
-
     case fastgltf::Filter::NearestMipMapNearest:
-        outMinFilter  = vk::Filter::eNearest;
-        outMipmapMode = vk::SamplerMipmapMode::eNearest;
-        return;
-
+        return {
+            .filter     = vk::Filter::eNearest,
+            .mipmapMode = vk::SamplerMipmapMode::eNearest};
+    case fastgltf::Filter::Linear:
     case fastgltf::Filter::LinearMipMapNearest:
-        outMinFilter  = vk::Filter::eLinear;
-        outMipmapMode = vk::SamplerMipmapMode::eNearest;
-        return;
-
+        return {
+            .filter     = vk::Filter::eLinear,
+            .mipmapMode = vk::SamplerMipmapMode::eNearest};
     case fastgltf::Filter::NearestMipMapLinear:
-        outMinFilter  = vk::Filter::eNearest;
-        outMipmapMode = vk::SamplerMipmapMode::eLinear;
-        return;
-
+        return {
+            .filter     = vk::Filter::eNearest,
+            .mipmapMode = vk::SamplerMipmapMode::eLinear};
     case fastgltf::Filter::LinearMipMapLinear:
-        outMinFilter  = vk::Filter::eLinear;
-        outMipmapMode = vk::SamplerMipmapMode::eLinear;
-        return;
-
-    default:
-        outMinFilter  = vk::Filter::eLinear;
-        outMipmapMode = vk::SamplerMipmapMode::eLinear;
-        return;
+        return {
+            .filter     = vk::Filter::eLinear,
+            .mipmapMode = vk::SamplerMipmapMode::eLinear};
     }
+
+    // fastgltf casts the JSON number without validating it
+    return {
+        .filter     = vk::Filter::eLinear,
+        .mipmapMode = vk::SamplerMipmapMode::eLinear};
 }
 
 auto makeSamplerInfo(
@@ -215,118 +172,93 @@ auto makeSamplerInfo(
 
     samplerInfo.magFilter = mapMagFilter(sampler.magFilter);
 
-    mapMinFilter(sampler.minFilter, samplerInfo.minFilter, samplerInfo.mipmapMode);
+    auto const minFilter   = mapMinFilter(sampler.minFilter);
+    samplerInfo.minFilter  = minFilter.filter;
+    samplerInfo.mipmapMode = minFilter.mipmapMode;
 
     return samplerInfo;
 }
 
-struct DecodedImage {
-    std::vector<std::byte> rgba8;
-    vk::Extent2D           extent{0u, 0u};
-};
-
-auto decodeImageData(
-    int            width,
-    int            height,
-    unsigned char* stbiData) -> DecodedImage
+auto textureFromStbi(
+    stbi_uc*         pixels,
+    int              width,
+    int              height,
+    std::string_view source) -> Texture
 {
-    auto const byteCount =
+    if (pixels == nullptr) {
+        throw std::runtime_error{
+            fmt::format("failed to decode {}: {}", source, stbi_failure_reason())};
+    }
+
+    auto const* bytes = reinterpret_cast<std::byte const*>(pixels);
+    auto const  byteCount =
         static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4u;
 
-    auto decoded = DecodedImage{};
-
-    decoded.rgba8.resize(byteCount);
-
-    decoded.extent = vk::Extent2D{
-        static_cast<std::uint32_t>(width),
-        static_cast<std::uint32_t>(height),
+    auto texture = Texture{
+        .rgba8 = std::vector(bytes, bytes + byteCount),
+        .extent =
+            vk::Extent2D{
+                static_cast<std::uint32_t>(width),
+                static_cast<std::uint32_t>(height),
+            },
     };
 
-    std::memcpy(decoded.rgba8.data(), stbiData, byteCount);
+    stbi_image_free(pixels);
 
-    stbi_image_free(stbiData);
-
-    return decoded;
+    return texture;
 }
 
-auto decodeImageFromFile(std::filesystem::path const& path) -> DecodedImage
+auto decodeImageFromFile(std::filesystem::path const& path) -> Texture
 {
     auto width    = 0;
     auto height   = 0;
     auto channels = 0;
 
-    auto* stbiData = stbi_load(path.string().c_str(), &width, &height, &channels, 4);
+    auto* pixels = stbi_load(path.string().c_str(), &width, &height, &channels, 4);
 
-    if (stbiData == nullptr) {
-        throw std::runtime_error("decodeImage failed");
-    }
-
-    return decodeImageData(width, height, stbiData);
+    return textureFromStbi(pixels, width, height, path.string());
 }
 
-auto decodeImageFromMemory(
-    unsigned char const* data,
-    int                  dataSize) -> DecodedImage
+auto decodeImageFromMemory(std::span<std::byte const> bytes) -> Texture
 {
     auto width    = 0;
     auto height   = 0;
     auto channels = 0;
 
-    auto* stbiData =
-        stbi_load_from_memory(data, dataSize, &width, &height, &channels, 4);
+    auto* pixels = stbi_load_from_memory(
+        reinterpret_cast<stbi_uc const*>(bytes.data()),
+        static_cast<int>(bytes.size()),
+        &width,
+        &height,
+        &channels,
+        4);
 
-    if (stbiData == nullptr) {
-        throw std::runtime_error("decodeImage failed");
-    }
-
-    return decodeImageData(width, height, stbiData);
+    return textureFromStbi(pixels, width, height, "embedded image");
 }
-
-struct BytesView {
-    std::byte const* data = nullptr;
-    std::size_t      size = 0u;
-};
 
 auto getBufferBytes(
     fastgltf::Asset const& gltfAsset,
-    std::size_t            bufferIndex) -> BytesView
+    std::size_t            bufferIndex) -> std::span<std::byte const>
 {
-    auto const& buffer = gltfAsset.buffers[bufferIndex];
-
     auto const visitor = overloads{
-        [&](fastgltf::sources::Vector const& vector) -> BytesView {
-            return {
-                vector.bytes.data(),
-                vector.bytes.size(),
-            };
+        [](HasBytes auto const& source) -> std::span<std::byte const> {
+            return {source.bytes.data(), source.bytes.size()};
         },
-        [&](fastgltf::sources::ByteView const& byteView) -> BytesView {
-            return {
-                byteView.bytes.data(),
-                byteView.bytes.size(),
-            };
-        },
-        [&](fastgltf::sources::Array const& array) -> BytesView {
-            return {
-                array.bytes.data(),
-                array.bytes.size(),
-            };
-        },
-        [&](auto const&) -> BytesView {
+        [](auto const&) -> std::span<std::byte const> {
             throw std::runtime_error("buffer bytes unsupported");
         },
     };
 
-    return buffer.data.visit(visitor);
+    return gltfAsset.buffers[bufferIndex].data.visit(visitor);
 }
 
 auto decodeImage(
     fastgltf::Asset const&       gltfAsset,
     fastgltf::Image const&       image,
-    std::filesystem::path const& directory) -> DecodedImage
+    std::filesystem::path const& directory) -> Texture
 {
     auto const visitor = overloads{
-        [&](fastgltf::sources::URI const& uri) -> DecodedImage {
+        [&](fastgltf::sources::URI const& uri) -> Texture {
             if (!uri.uri.isLocalPath()) {
                 throw std::runtime_error("image URI unsupported");
             }
@@ -335,36 +267,19 @@ auto decodeImage(
                 throw std::runtime_error("image URI offset");
             }
 
-            auto const path = directory / uri.uri.fspath();
-            return decodeImageFromFile(path);
+            return decodeImageFromFile(directory / uri.uri.fspath());
         },
-        [&](fastgltf::sources::Vector const& vector) -> DecodedImage {
-            auto const* data =
-                reinterpret_cast<unsigned char const*>(vector.bytes.data());
-            auto const size = static_cast<int>(vector.bytes.size());
-
-            return decodeImageFromMemory(data, size);
+        [](HasBytes auto const& source) -> Texture {
+            return decodeImageFromMemory({source.bytes.data(), source.bytes.size()});
         },
-        [&](fastgltf::sources::ByteView const& byteView) -> DecodedImage {
-            auto const* data =
-                reinterpret_cast<unsigned char const*>(byteView.bytes.data());
-            auto const size = static_cast<int>(byteView.bytes.size());
-
-            return decodeImageFromMemory(data, size);
-        },
-        [&](fastgltf::sources::BufferView const& view) -> DecodedImage {
+        [&](fastgltf::sources::BufferView const& view) -> Texture {
             auto const& bufferView  = gltfAsset.bufferViews[view.bufferViewIndex];
             auto const  bufferBytes = getBufferBytes(gltfAsset, bufferView.bufferIndex);
-            auto const  offset      = bufferView.byteOffset;
-            auto const  length      = bufferView.byteLength;
 
-            auto const* data =
-                reinterpret_cast<unsigned char const*>(bufferBytes.data + offset);
-            auto const size = static_cast<int>(length);
-
-            return decodeImageFromMemory(data, size);
+            return decodeImageFromMemory(
+                bufferBytes.subspan(bufferView.byteOffset, bufferView.byteLength));
         },
-        [&](auto const&) -> DecodedImage {
+        [](auto const&) -> Texture {
             throw std::runtime_error("image source unsupported");
         },
     };
@@ -374,43 +289,31 @@ auto decodeImage(
 
 auto makeDefaultTextures(RenderAsset& asset) -> void
 {
-    auto const defaultSamplerInfo = makeDefaultSamplerInfo();
+    auto const samplerInfo = makeDefaultSamplerInfo();
 
-    {
-        auto texture   = Texture{};
-        texture.extent = vk::Extent2D{1u, 1u};
-        texture.rgba8  = std::vector{
-            std::byte{255u},
-            std::byte{255u},
-            std::byte{255u},
-            std::byte{255u}};
-        texture.samplerInfo = defaultSamplerInfo;
-        asset.textures.push_back(std::move(texture));
-    }
+    asset.textures.push_back(
+        Texture{
+            .rgba8 =
+                {std::byte{255u}, std::byte{255u}, std::byte{255u}, std::byte{255u}},
+            .extent      = {1u, 1u},
+            .samplerInfo = samplerInfo,
+        });
 
-    {
-        auto texture   = Texture{};
-        texture.extent = vk::Extent2D{1u, 1u};
-        texture.rgba8  = std::vector{
-            std::byte{255u},
-            std::byte{255u},
-            std::byte{255u},
-            std::byte{255u}};
-        texture.samplerInfo = defaultSamplerInfo;
-        asset.textures.push_back(std::move(texture));
-    }
+    asset.textures.push_back(
+        Texture{
+            .rgba8 =
+                {std::byte{255u}, std::byte{255u}, std::byte{255u}, std::byte{255u}},
+            .extent      = {1u, 1u},
+            .samplerInfo = samplerInfo,
+        });
 
-    {
-        auto texture   = Texture{};
-        texture.extent = vk::Extent2D{1u, 1u};
-        texture.rgba8  = std::vector{
-            std::byte{128u},
-            std::byte{128u},
-            std::byte{255u},
-            std::byte{255u}};
-        texture.samplerInfo = defaultSamplerInfo;
-        asset.textures.push_back(std::move(texture));
-    }
+    asset.textures.push_back(
+        Texture{
+            .rgba8 =
+                {std::byte{128u}, std::byte{128u}, std::byte{255u}, std::byte{255u}},
+            .extent      = {1u, 1u},
+            .samplerInfo = samplerInfo,
+        });
 }
 
 auto makeTextureRef(
@@ -420,7 +323,6 @@ auto makeTextureRef(
     auto textureRef         = TextureRef{};
     textureRef.textureIndex = texRemap[textureInfo.textureIndex];
     textureRef.texCoord     = static_cast<std::uint32_t>(textureInfo.texCoordIndex);
-    textureRef.uvTransform.enabled = vk::False;
 
     return textureRef;
 }
@@ -428,11 +330,9 @@ auto makeTextureRef(
 auto loadTextures(
     RenderAsset&                 asset,
     fastgltf::Asset const&       gltfAsset,
-    std::filesystem::path const& directory,
-    std::vector<std::uint32_t>&  texRemap) -> void
+    std::filesystem::path const& directory) -> std::vector<std::uint32_t>
 {
-    texRemap.clear();
-    texRemap.resize(gltfAsset.textures.size(), 0u);
+    auto texRemap = std::vector<std::uint32_t>(gltfAsset.textures.size());
 
     for (std::size_t textureIndex = 0u; textureIndex < gltfAsset.textures.size();
          ++textureIndex) {
@@ -445,30 +345,25 @@ auto loadTextures(
 
         auto const& image = gltfAsset.images[*gltfTexture.imageIndex];
 
-        auto decoded = decodeImage(gltfAsset, image, directory);
-
-        auto texture        = Texture{};
-        texture.rgba8       = std::move(decoded.rgba8);
-        texture.extent      = decoded.extent;
+        auto texture        = decodeImage(gltfAsset, image, directory);
         texture.samplerInfo = makeSamplerInfo(gltfTexture.samplerIndex, gltfAsset);
 
         texRemap[textureIndex] = static_cast<std::uint32_t>(asset.textures.size());
 
         asset.textures.push_back(std::move(texture));
     }
+
+    return texRemap;
 }
 
 auto loadMaterials(
     RenderAsset&                      asset,
     fastgltf::Asset const&            gltfAsset,
-    std::vector<std::uint32_t> const& texRemap,
-    std::vector<std::uint32_t>&       matRemap) -> void
+    std::vector<std::uint32_t> const& texRemap) -> std::vector<std::uint32_t>
 {
-    asset.materials.clear();
     asset.materials.emplace_back(); // default material
 
-    matRemap.clear();
-    matRemap.resize(gltfAsset.materials.size(), 0u);
+    auto matRemap = std::vector<std::uint32_t>(gltfAsset.materials.size());
 
     for (std::size_t materialIndex = 0u; materialIndex < gltfAsset.materials.size();
          ++materialIndex) {
@@ -493,17 +388,13 @@ auto loadMaterials(
 
         if (gltfMaterial.normalTexture.has_value()) {
             auto const& info            = *gltfMaterial.normalTexture;
-            material.core.normalTexture = makeTextureRef(
-                fastgltf::TextureInfo{info.textureIndex, info.texCoordIndex},
-                texRemap);
-            material.core.normalScale = info.scale;
+            material.core.normalTexture = makeTextureRef(info, texRemap);
+            material.core.normalScale   = info.scale;
         }
 
         if (gltfMaterial.occlusionTexture.has_value()) {
-            auto const& info               = *gltfMaterial.occlusionTexture;
-            material.core.occlusionTexture = makeTextureRef(
-                fastgltf::TextureInfo{info.textureIndex, info.texCoordIndex},
-                texRemap);
+            auto const& info                = *gltfMaterial.occlusionTexture;
+            material.core.occlusionTexture  = makeTextureRef(info, texRemap);
             material.core.occlusionStrength = info.strength;
         }
         if (gltfMaterial.emissiveTexture.has_value()) {
@@ -514,8 +405,6 @@ auto loadMaterials(
         material.core.emissiveFactor = toGlm(gltfMaterial.emissiveFactor);
         switch (gltfMaterial.alphaMode) {
         case fastgltf::AlphaMode::Opaque:
-            material.core.alphaMaskEnable  = vk::False;
-            material.core.alphaBlendEnable = vk::False;
             break;
         case fastgltf::AlphaMode::Mask:
             material.core.alphaMaskEnable  = vk::True;
@@ -539,6 +428,8 @@ auto loadMaterials(
 
         asset.materials.push_back(std::move(material));
     }
+
+    return matRemap;
 }
 
 auto loadMeshes(
@@ -546,14 +437,12 @@ auto loadMeshes(
     fastgltf::Asset const&            gltfAsset,
     std::vector<std::uint32_t> const& matRemap) -> void
 {
-    asset.meshes.clear();
     asset.meshes.resize(gltfAsset.meshes.size());
 
     for (std::size_t meshIndex = 0u; meshIndex < gltfAsset.meshes.size(); ++meshIndex) {
         auto const& gltfMesh = gltfAsset.meshes[meshIndex];
         auto&       mesh     = asset.meshes[meshIndex];
 
-        mesh.submeshes.clear();
         mesh.submeshes.reserve(gltfMesh.primitives.size());
 
         for (fastgltf::Primitive const& gltfPrimitive : gltfMesh.primitives) {
@@ -561,17 +450,20 @@ auto loadMeshes(
                 throw std::runtime_error("primitive type not TRIANGLES");
             }
 
+            auto const positionAttribute = gltfPrimitive.findAttribute("POSITION");
+
+            if (positionAttribute == gltfPrimitive.attributes.end()) {
+                continue;
+            }
+
             auto submesh = Submesh{};
 
             if (gltfPrimitive.materialIndex.has_value()) {
                 submesh.materialIndex = matRemap[*gltfPrimitive.materialIndex];
-            } else {
-                submesh.materialIndex = 0u;
             }
 
             auto const& positionAccessor =
-                gltfAsset
-                    .accessors[gltfPrimitive.findAttribute("POSITION")->accessorIndex];
+                gltfAsset.accessors[positionAttribute->accessorIndex];
             submesh.vertices.resize(positionAccessor.count);
 
             fastgltf::iterateAccessorWithIndex<glm::vec3>(
@@ -665,7 +557,6 @@ auto loadCameras(
     RenderAsset&           asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    asset.cameras.clear();
     asset.cameras.resize(gltfAsset.cameras.size());
 
     auto const cameraVisitor = overloads{
@@ -705,7 +596,6 @@ auto loadNodes(
     RenderAsset&           asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    asset.nodes.clear();
     asset.nodes.resize(gltfAsset.nodes.size());
 
     for (std::size_t nodeIndex = 0u; nodeIndex < gltfAsset.nodes.size(); ++nodeIndex) {
@@ -749,7 +639,6 @@ auto loadScenes(
     RenderAsset&           asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    asset.scenes.clear();
     asset.scenes.resize(gltfAsset.scenes.size());
 
     for (std::size_t sceneIndex = 0u; sceneIndex < gltfAsset.scenes.size();
@@ -767,11 +656,7 @@ auto loadScenes(
         asset.scenes[sceneIndex] = std::move(sceneRoots);
     }
 
-    if (gltfAsset.defaultScene.has_value()) {
-        asset.activeScene = static_cast<std::uint32_t>(*gltfAsset.defaultScene);
-    } else {
-        asset.activeScene = 0u;
-    }
+    asset.activeScene = static_cast<std::uint32_t>(gltfAsset.defaultScene.value_or(0u));
 }
 
 auto extractAsset(
@@ -782,11 +667,8 @@ auto extractAsset(
 
     makeDefaultTextures(asset);
 
-    auto texRemap = std::vector<std::uint32_t>{};
-    loadTextures(asset, gltfAsset, directory, texRemap);
-
-    auto matRemap = std::vector<std::uint32_t>{};
-    loadMaterials(asset, gltfAsset, texRemap, matRemap);
+    auto const texRemap = loadTextures(asset, gltfAsset, directory);
+    auto const matRemap = loadMaterials(asset, gltfAsset, texRemap);
 
     loadMeshes(asset, gltfAsset, matRemap);
     loadCameras(asset, gltfAsset);

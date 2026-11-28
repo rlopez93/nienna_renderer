@@ -3,7 +3,9 @@
 #include "MaterialPacking.hpp"
 #include "RenderAsset.hpp"
 #include "SceneView.hpp"
+
 #include "ShaderInterfaceTypes.hpp"
+#include <tracy/Tracy.hpp>
 
 #include <cstdint>
 #include <ranges>
@@ -146,11 +148,8 @@ auto RenderableResources::create(
 
         imageInfo.usage = vk::ImageUsageFlagBits::eSampled;
 
-        Image image = allocator.createImageAndUploadData(
-            command,
-            texture.rgba8,
-            imageInfo,
-            vk::ImageLayout::eShaderReadOnlyOptimal);
+        Image image =
+            allocator.createImageAndUploadData(command, texture.rgba8, imageInfo);
 
         textureImages.push_back(image);
 
@@ -201,6 +200,8 @@ void RenderableResources::updateDescriptorSet(
     Buffer const&     frameUBO,
     Buffer const&     nodeInstancesSSBO) const
 {
+    ZoneScoped;
+
     auto descriptorWrites = std::vector<vk::WriteDescriptorSet>{};
 
     auto const frameBufferInfo =

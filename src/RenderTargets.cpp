@@ -1,7 +1,5 @@
 #include "RenderTargets.hpp"
 
-#include <cassert>
-
 #include "Device.hpp"
 #include "Utility.hpp"
 
@@ -33,92 +31,32 @@ auto depthAspectMask(vk::Format fmt) -> vk::ImageAspectFlags
     }
 }
 
+[[nodiscard]]
+auto createImage(
+    VmaAllocator               allocator,
+    vk::ImageCreateInfo const& info) -> UniqueImage
+{
+    auto const allocationInfo = VmaAllocationCreateInfo{
+        .flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT,
+        .usage = VMA_MEMORY_USAGE_AUTO,
+    };
+
+    auto image      = VkImage{};
+    auto allocation = VmaAllocation{};
+
+    VK_CHECK(
+        vmaCreateImage(allocator, info, &allocationInfo, &image, &allocation, nullptr));
+
+    return makeUniqueImage(allocator, image, allocation);
+}
+
 } // namespace
 
-RenderTargetAllocator::RenderTargetAllocator(VmaAllocator vma)
-    : vmaAllocator{vma},
-      colorPool{
-          nullptr,
-          VmaPoolDeleter(vma)},
-      depthPool{
-          nullptr,
-          VmaPoolDeleter(vma)}
-{
-}
-
-[[nodiscard]]
-auto RenderTargetAllocator::handle() const -> VmaAllocator
-{
-    return vmaAllocator;
-}
-
-auto RenderTargetAllocator::ensurePool(
-    PoolKind                   kind,
-    vk::ImageCreateInfo const& info) -> VmaPool
-{
-    assert(vmaAllocator != nullptr);
-
-    auto& pool = (kind == PoolKind::kColor) ? colorPool : depthPool;
-
-    if (pool) {
-        return pool.get();
-    }
-
-    VkImageCreateInfo const vkInfo = *info;
-
-    VmaAllocationCreateInfo allocInfo{};
-    allocInfo.usage = VMA_MEMORY_USAGE_GPU_ONLY;
-
-    std::uint32_t memType = 0u;
-    VK_CHECK(vmaFindMemoryTypeIndexForImageInfo(
-        vmaAllocator,
-        &vkInfo,
-        &allocInfo,
-        &memType));
-
-    VmaPoolCreateInfo poolInfo{};
-    poolInfo.memoryTypeIndex = memType;
-
-    VmaPool vmaPool;
-    VK_CHECK(vmaCreatePool(vmaAllocator, &poolInfo, &vmaPool));
-
-    pool = UniqueVmaPool{vmaPool, VmaPoolDeleter{vmaAllocator}};
-
-    return vmaPool;
-}
-
-auto RenderTargetAllocator::createImage(
-    vk::ImageCreateInfo const& info,
-    PoolKind                   kind) -> UniqueImage
-{
-    assert(vmaAllocator != nullptr);
-
-    VmaAllocationCreateInfo allocInfo{};
-    allocInfo.usage = VMA_MEMORY_USAGE_GPU_ONLY;
-    allocInfo.pool  = ensurePool(kind, info);
-
-    VkImage           vkImg = VK_NULL_HANDLE;
-    VmaAllocation     vmaAlloc{};
-    VmaAllocationInfo vmaAllocInfo{};
-
-    VkImageCreateInfo const vkInfo = *info;
-
-    VK_CHECK(vmaCreateImage(
-        vmaAllocator,
-        &vkInfo,
-        &allocInfo,
-        &vkImg,
-        &vmaAlloc,
-        &vmaAllocInfo));
-
-    return makeUniqueImage(vmaAllocator, vkImg, vmaAlloc);
-}
-
 auto ColorTarget::recreate(
-    Device&                device,
-    RenderTargetAllocator& alloc,
-    vk::Extent2D           extent,
-    vk::Format             swapchainFormat) -> void
+    Device&      device,
+    VmaAllocator allocator,
+    vk::Extent2D extent,
+    vk::Format   swapchainFormat) -> void
 {
     format = ldrFormatFromSwapchain(swapchainFormat);
 
@@ -134,7 +72,7 @@ auto ColorTarget::recreate(
         vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled,
     };
 
-    image = alloc.createImage(info, RenderTargetAllocator::PoolKind::kColor);
+    image = createImage(allocator, info);
 
     view = device.handle.createImageView(
         vk::ImageViewCreateInfo{
@@ -159,10 +97,10 @@ auto ColorTarget::range() const -> vk::ImageSubresourceRange
 }
 
 auto DepthTarget::recreate(
-    Device&                device,
-    RenderTargetAllocator& alloc,
-    vk::Extent2D           extent,
-    vk::Format             depthFormat) -> void
+    Device&      device,
+    VmaAllocator allocator,
+    vk::Extent2D extent,
+    vk::Format   depthFormat) -> void
 {
     format = depthFormat;
 
@@ -178,7 +116,8 @@ auto DepthTarget::recreate(
         vk::ImageUsageFlagBits::eDepthStencilAttachment,
     };
 
-    image = alloc.createImage(info, RenderTargetAllocator::PoolKind::kDepth);
+    image  = createImage(allocator, info);
+    layout = vk::ImageLayout::eUndefined;
 
     view = device.handle.createImageView(
         vk::ImageViewCreateInfo{
@@ -207,28 +146,21 @@ auto DepthTarget::range() const -> vk::ImageSubresourceRange
 RenderTargets::RenderTargets(
     Device&      device,
     VmaAllocator vma,
-    vk::Extent2D extent_,
+    vk::Extent2D extent,
     vk::Format   swapchainFormat,
     vk::Format   depthFormat)
     : allocator{vma}
 {
-    recreate(device, extent_, swapchainFormat, depthFormat);
+    recreate(device, extent, swapchainFormat, depthFormat);
 }
 
 auto RenderTargets::recreate(
     Device&      device,
-    vk::Extent2D extent_,
+    vk::Extent2D extent,
     vk::Format   swapchainFormat,
     vk::Format   depthFormat) -> void
 {
-    extent = extent_;
+    sceneColorLdr.recreate(device, allocator, extent, swapchainFormat);
 
-    sceneColorLdr.recreate(device, allocator, extent_, swapchainFormat);
-
-    mainDepth.recreate(device, allocator, extent_, depthFormat);
-}
-
-auto RenderTargets::images() const -> std::vector<vk::Image>
-{
-    return std::vector<vk::Image>{sceneColorLdr.image.get(), mainDepth.image.get()};
+    mainDepth.recreate(device, allocator, extent, depthFormat);
 }
