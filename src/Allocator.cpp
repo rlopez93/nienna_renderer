@@ -18,10 +18,6 @@ auto Allocator::createUniqueVmaAllocator(
         .vulkanApiVersion = vk::ApiVersion14};
 
     allocatorCreateInfo.flags |=
-        VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT; // allow querying for the
-                                                        // GPU address of a buffer
-    allocatorCreateInfo.flags |= VMA_ALLOCATOR_CREATE_KHR_MAINTENANCE4_BIT;
-    allocatorCreateInfo.flags |=
         VMA_ALLOCATOR_CREATE_KHR_MAINTENANCE5_BIT; // allow using
                                                    // VkBufferUsageFlags2CreateInfoKHR
 
@@ -51,22 +47,6 @@ Allocator::Allocator(
 }
 
 /*-- Create a buffer -*/
-/*
- * UBO: VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT
- *        + VMA_MEMORY_USAGE_CPU_TO_GPU
- * SSBO: VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
- *        + VMA_MEMORY_USAGE_CPU_TO_GPU // Use this if the CPU will frequently
- * update the buffer
- *        + VMA_MEMORY_USAGE_GPU_ONLY // Use this if the CPU will rarely update the
- * buffer
- *        + VMA_MEMORY_USAGE_GPU_TO_CPU  // Use this when you need to read back data
- * from the SSBO to the CPU
- *      ----
- *        + VMA_ALLOCATION_CREATE_MAPPED_BIT // Automatically maps the buffer upon
- * creation
- *        + VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT // If the CPU
- * will sequentially write to the buffer's memory,
- */
 [[nodiscard]]
 auto Allocator::createBuffer(
     vk::DeviceSize           bufferSize,
@@ -85,18 +65,8 @@ auto Allocator::createBuffer(
     auto vmaAllocationCreateInfo =
         VmaAllocationCreateInfo{.flags = allocationFlags, .usage = memoryUsage};
 
-    // const VkDeviceSize dedicatedMemoryMinSize = 64ULL * 1024; // 64 KB
-    //
-    // if (bufferSize > dedicatedMemoryMinSize) {
-    //     vmaAllocationCreateInfo.flags |=
-    //         VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT; // use dedicated memory for
-    //                                                     // large buffers
-    // }
-
-    // VkBufferCreateInfo b_info         = *bufferCreateInfo;
     auto allocationInfo = VmaAllocationInfo{};
 
-    // fmt::print(stderr, "\n\ncalling vmaCreateBuffer()...\n\n");
     Buffer   buffer;
     VkBuffer vk_buffer;
     VK_CHECK(vmaCreateBuffer(

@@ -26,12 +26,6 @@ struct Allocator {
     }
 
     [[nodiscard]]
-    auto handle() -> VmaAllocator
-    {
-        return allocator.get();
-    }
-
-    [[nodiscard]]
     auto createBuffer(
         vk::DeviceSize           deviceSize,
         vk::BufferUsageFlags2    usage,
@@ -62,8 +56,7 @@ struct Allocator {
     auto createImageAndUploadData(
         Command&              cmd,
         std::vector<T> const& vectorData,
-        vk::ImageCreateInfo   imageInfo,
-        vk::ImageLayout       finalLayout) -> Image;
+        vk::ImageCreateInfo   imageInfo) -> Image;
 
     void freeStagingBuffers();
     void freeBuffers();
@@ -97,11 +90,8 @@ template <typename T>
 auto Allocator::createImageAndUploadData(
     Command&              cmd,
     std::vector<T> const& vectorData,
-    vk::ImageCreateInfo   imageInfo,
-    vk::ImageLayout       finalLayout) -> Image
+    vk::ImageCreateInfo   imageInfo) -> Image
 {
-    assert(finalLayout == vk::ImageLayout::eShaderReadOnlyOptimal);
-
     auto staging = createStagingBuffer(vectorData);
 
     imageInfo.setUsage(imageInfo.usage | vk::ImageUsageFlagBits::eTransferDst);
@@ -168,27 +158,23 @@ inline auto Allocator::createBufferAndUploadData(
     std::vector<T> const& vectorData,
     vk::BufferUsageFlags2 usageFlags) -> Buffer
 {
-    // fmt::print(stderr, "\n\ncalling createStagingBuffer()...\n\n");
     // Create staging buffer and upload data
     auto stagingBuffer = createStagingBuffer(vectorData);
 
     // Create the final buffer in GPU memory
     auto const bufferSize = static_cast<vk::DeviceSize>(sizeof(T) * vectorData.size());
 
-    // fmt::print(stderr, "\n\ncalling createBuffer()...\n\n");
     auto buffer = createBuffer(
         bufferSize,
         usageFlags | vk::BufferUsageFlagBits2::eTransferDst,
         false,
         VMA_MEMORY_USAGE_AUTO);
 
-    // fmt::print(stderr, "\n\ncalling cmd.copyBuffer()...\n\n");
     cmd.buffer.copyBuffer(
         stagingBuffer.buffer,
         buffer.buffer,
         vk::BufferCopy{}.setSize(bufferSize));
 
-    // fmt::print(stderr, "\n\nexiting...\n\n");
     return buffer;
 }
 
@@ -197,9 +183,6 @@ inline auto Allocator::createStagingBuffer(std::vector<T> const& vectorData) -> 
 {
     auto const bufferSize = static_cast<vk::DeviceSize>(sizeof(T) * vectorData.size());
 
-    // fmt::println(stderr, "size {}", vectorData.size() * sizeof(T));
-
-    // fmt::println(stderr, "calling createBuffer()...");
     // Create a staging buffer
     auto stagingBuffer = createBuffer(
         bufferSize,
@@ -209,7 +192,6 @@ inline auto Allocator::createStagingBuffer(std::vector<T> const& vectorData) -> 
         VMA_ALLOCATION_CREATE_MAPPED_BIT
             | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT);
 
-    // fmt::print(stderr, "\n\ncalling vmaCopyMemoryToAllocation()...\n\n");
     vmaCopyMemoryToAllocation(
         allocator.get(),
         vectorData.data(),

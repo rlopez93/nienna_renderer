@@ -148,11 +148,8 @@ auto RenderableResources::create(
 
         imageInfo.usage = vk::ImageUsageFlagBits::eSampled;
 
-        Image image = allocator.createImageAndUploadData(
-            command,
-            texture.rgba8,
-            imageInfo,
-            vk::ImageLayout::eShaderReadOnlyOptimal);
+        Image image =
+            allocator.createImageAndUploadData(command, texture.rgba8, imageInfo);
 
         textureImages.push_back(image);
 
