@@ -46,7 +46,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\"; [ -n \"$VULKAN_SDK\" ] || echo 'WARNING: VULKAN_SDK is not set; source the Vulkan SDK setup-env.sh before building.'; [ -f third_party/fastgltf/CMakeLists.txt ] || echo 'WARNING: submodules are not initialized; run git submodule update --init --recursive.'; exit 0"
+            "command": "cd \"$CLAUDE_PROJECT_DIR\"; [ -n \"$VULKAN_SDK\" ] || echo 'WARNING: VULKAN_SDK is not set; source the Vulkan SDK setup-env.sh before building.'; { [ -f third_party/fastgltf/CMakeLists.txt ] && [ -f third_party/CLI11/CMakeLists.txt ]; } || echo 'WARNING: submodules are not initialized; run git submodule update --init --recursive.'; exit 0"
           }
         ]
       }
