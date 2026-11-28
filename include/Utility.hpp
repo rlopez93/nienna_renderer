@@ -4,7 +4,9 @@
 
 #ifdef NDEBUG
 #define VK_CHECK(vkFnc) vkFnc
+#define DEBUG_PRINTLN(...) static_cast<void>(0)
 #else
+#define DEBUG_PRINTLN(...) fmt::println(stderr, __VA_ARGS__)
 #include <cassert>
 #include <fmt/base.h>
 #include <vulkan/vk_enum_string_helper.h>

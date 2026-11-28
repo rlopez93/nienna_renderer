@@ -1,4 +1,5 @@
 #include "Swapchain.hpp"
+#include "Utility.hpp"
 
 #include <algorithm>
 #include <array>
@@ -93,9 +94,22 @@ auto Swapchain::createSwapchain(
     }
 
     auto const surfaceFormat = chooseSurfaceFormat(formats);
-    auto const presentMode   = choosePresentMode(presentModes);
+    DEBUG_PRINTLN(
+        "swapchain format: {}, {}",
+        vk::to_string(surfaceFormat.format),
+        vk::to_string(surfaceFormat.colorSpace));
+
+    auto const presentMode = choosePresentMode(presentModes);
+    DEBUG_PRINTLN("swapchain present mode: {}", vk::to_string(presentMode));
+
     auto const desiredExtent = getFramebufferExtent(device.window.get());
     swapchainExtent          = chooseExtent(capabilities, desiredExtent);
+    DEBUG_PRINTLN(
+        "swapchain extent: {}x{} (framebuffer {}x{})",
+        swapchainExtent.width,
+        swapchainExtent.height,
+        desiredExtent.width,
+        desiredExtent.height);
 
     if (swapchainExtent.width == 0 || swapchainExtent.height == 0) {
         throw std::runtime_error("Cannot create swapchain with zero extent");
@@ -105,6 +119,7 @@ auto Swapchain::createSwapchain(
         3u,
         capabilities.minImageCount,
         capabilities.maxImageCount > 0 ? capabilities.maxImageCount : UINT32_MAX);
+    DEBUG_PRINTLN("swapchain min image count requested: {}", imageCount);
 
     auto const graphicsFamilyQueueIndex = device.queueFamilyIndices.graphicsIndex;
     auto const presentFamilyQueueIndex  = device.queueFamilyIndices.presentIndex;
@@ -144,6 +159,7 @@ auto Swapchain::create(
     handle = createSwapchain(device, physicalDevice, surface, oldSwapchain);
 
     images = handle.getImages();
+    DEBUG_PRINTLN("swapchain images created: {}", images.size());
     imageLayouts.assign(images.size(), vk::ImageLayout::eUndefined);
     imageViews.clear();
     renderFinishedSemaphores.clear();
