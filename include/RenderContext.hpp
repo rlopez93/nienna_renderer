@@ -24,7 +24,8 @@ struct RenderContext {
 
     RenderContext(
         Window&                         window,
-        std::vector<char const*> const& requiredExtensions);
+        std::vector<char const*> const& requiredExtensions,
+        bool                            enableValidationLayer);
 
     void recreateRenderTargets();
 

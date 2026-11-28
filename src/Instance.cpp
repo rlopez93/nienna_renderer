@@ -12,9 +12,11 @@
 #include <string>
 #include <vector>
 
-Instance::Instance()
+Instance::Instance(bool enableValidationLayer)
     : context{},
-      handle{createInstance(context)},
+      handle{createInstance(
+          context,
+          enableValidationLayer)},
       debugUtils{createDebugUtilsMessenger(handle)}
 {
 }
@@ -96,17 +98,13 @@ auto Instance::createDebugUtilsMessenger(vk::raii::Instance const& instance)
     return {instance, debugUtilsMessengerCreateInfoEXT};
 }
 
-auto Instance::createInstance(vk::raii::Context const& context) -> vk::raii::Instance
+auto Instance::createInstance(
+    vk::raii::Context const& context,
+    bool                     enableValidationLayer) -> vk::raii::Instance
 {
-#ifdef NDEBUG
-    constexpr auto enableValidationLayer = false;
-#else
-    constexpr auto enableValidationLayer = true;
-#endif
-
     auto instanceLayers = std::vector<char const*>{};
 
-    if constexpr (enableValidationLayer) {
+    if (enableValidationLayer) {
         auto availableLayers =
             context.enumerateInstanceLayerProperties()
             | std::views::transform(

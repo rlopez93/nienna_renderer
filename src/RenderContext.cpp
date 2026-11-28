@@ -4,8 +4,9 @@
 
 RenderContext::RenderContext(
     Window&                         window,
-    std::vector<char const*> const& requiredExtensions)
-    : instance{},
+    std::vector<char const*> const& requiredExtensions,
+    bool                            enableValidationLayer)
+    : instance{enableValidationLayer},
       surface{
           instance,
           window},

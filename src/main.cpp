@@ -133,6 +133,12 @@ auto main(
 
     CLI11_PARSE(app, argc, argv);
 
+#ifdef NDEBUG
+    auto const enableValidationLayer = false;
+#else
+    auto const enableValidationLayer = true;
+#endif
+
     auto gltfDirectory = gltfPath.parent_path();
 
     auto window             = createWindow(800, 600);
@@ -151,7 +157,7 @@ auto main(
         VK_EXT_MEMORY_BUDGET_EXTENSION_NAME,
         VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME};
 
-    auto context = RenderContext{window, requiredExtensions};
+    auto context = RenderContext{window, requiredExtensions, enableValidationLayer};
 
     auto const colorFormat = context.colorFormat();
     auto const depthFormat = context.depthFormat();
