@@ -8,7 +8,7 @@
 struct Texture {
     std::vector<std::byte> rgba8;
 
-    vk::Extent2D extent{0u, 0u};
+    vk::Extent2D extent{.width = 0u, .height = 0u};
 
     vk::SamplerCreateInfo samplerInfo{};
 

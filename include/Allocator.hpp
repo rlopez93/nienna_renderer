@@ -75,11 +75,11 @@ auto Allocator::createImageAndUploadData(
     auto image = createImage(imageInfo);
 
     vk::ImageSubresourceRange range{
-        vk::ImageAspectFlagBits::eColor,
-        0,
-        imageInfo.mipLevels,
-        0,
-        imageInfo.arrayLayers};
+        .aspectMask     = vk::ImageAspectFlagBits::eColor,
+        .baseMipLevel   = 0,
+        .levelCount     = imageInfo.mipLevels,
+        .baseArrayLayer = 0,
+        .layerCount     = imageInfo.arrayLayers};
 
     auto const preCopyBarrier =
         vk::ImageMemoryBarrier2{}
@@ -102,12 +102,13 @@ auto Allocator::createImageAndUploadData(
         *image,
         vk::ImageLayout::eTransferDstOptimal,
         vk::BufferImageCopy{
-            {},
-            {},
-            {},
-            vk::ImageSubresourceLayers{vk::ImageAspectFlagBits::eColor, 0, 0, 1},
-            {},
-            imageInfo.extent});
+            .imageSubresource =
+                vk::ImageSubresourceLayers{
+                    .aspectMask     = vk::ImageAspectFlagBits::eColor,
+                    .mipLevel       = 0,
+                    .baseArrayLayer = 0,
+                    .layerCount     = 1},
+            .imageExtent = imageInfo.extent});
 
     auto const postCopyBarrier =
         vk::ImageMemoryBarrier2{}

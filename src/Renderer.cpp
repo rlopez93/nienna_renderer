@@ -20,14 +20,17 @@ auto Renderer::createDescriptorPool(
 
     for (auto const& binding : shaderInterfaceDescription.bindings) {
 
-        poolSizes.emplace_back(binding.type, binding.count * maxFramesInFlight);
+        poolSizes.push_back({
+            .type            = binding.type,
+            .descriptorCount = binding.count * maxFramesInFlight,
+        });
     }
 
     return vk::raii::DescriptorPool{
         device.handle,
-        vk::DescriptorPoolCreateInfo{}
-            .setFlags(vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet)
-            .setMaxSets(maxSets)
+        vk::DescriptorPoolCreateInfo{
+            .flags   = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
+            .maxSets = maxSets}
             .setPoolSizes(poolSizes)};
 }
 
@@ -40,10 +43,10 @@ auto Renderer::allocateFrameDescriptorSets() -> void
         frames.maxFrames(),
         *shaderInterface.handle);
 
-    auto const allocInfo = vk::DescriptorSetAllocateInfo{}
-                               .setDescriptorPool(*descriptorPool)
-                               .setSetLayouts(layouts);
-    auto       sets      = context.device.handle.allocateDescriptorSets(allocInfo);
+    auto const allocInfo =
+        vk::DescriptorSetAllocateInfo{.descriptorPool = *descriptorPool}.setSetLayouts(
+            layouts);
+    auto sets = context.device.handle.allocateDescriptorSets(allocInfo);
 
     for (auto& set : sets) {
         frames.descriptorSets.emplace_back(std::move(set));
@@ -131,71 +134,68 @@ auto Renderer::render(RenderableResources const& renderableResources) -> void
 {
     ZoneScoped;
 
-    auto renderingColorAttachmentInfo =
-        vk::RenderingAttachmentInfo{}
-            .setImageView(context.swapchain.nextImageView())
-            .setImageLayout(vk::ImageLayout::eColorAttachmentOptimal)
-            .setLoadOp(vk::AttachmentLoadOp::eClear)
-            .setStoreOp(vk::AttachmentStoreOp::eStore)
-            .setClearValue(vk::ClearColorValue{std::array{0.2f, 0.5f, 1.0f, 1.0f}});
+    auto renderingColorAttachmentInfo = vk::RenderingAttachmentInfo{
+        .imageView   = context.swapchain.nextImageView(),
+        .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        .loadOp      = vk::AttachmentLoadOp::eClear,
+        .storeOp     = vk::AttachmentStoreOp::eStore,
+        .clearValue  = vk::ClearColorValue{std::array{0.2f, 0.5f, 1.0f, 1.0f}}};
 
     auto& depth = context.renderTargets.mainDepth;
 
-    auto renderingDepthAttachmentInfo =
-        vk::RenderingAttachmentInfo{}
-            .setImageView(depth.view)
-            .setImageLayout(vk::ImageLayout::eDepthAttachmentOptimal)
-            .setLoadOp(vk::AttachmentLoadOp::eClear)
-            .setStoreOp(vk::AttachmentStoreOp::eDontCare)
-            .setClearValue(vk::ClearDepthStencilValue{1.0f, 0});
+    auto renderingDepthAttachmentInfo = vk::RenderingAttachmentInfo{
+        .imageView   = depth.view,
+        .imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
+        .loadOp      = vk::AttachmentLoadOp::eClear,
+        .storeOp     = vk::AttachmentStoreOp::eDontCare,
+        .clearValue  = vk::ClearDepthStencilValue{.depth = 1.0f, .stencil = 0}};
 
-    auto renderingInfo = vk::RenderingInfo{}
-                             .setRenderArea(vk::Rect2D{{}, context.extent()})
-                             .setLayerCount(1)
-                             .setColorAttachments(renderingColorAttachmentInfo)
-                             .setPDepthAttachment(&renderingDepthAttachmentInfo);
+    auto renderingInfo =
+        vk::RenderingInfo{
+            .renderArea       = vk::Rect2D{.extent = context.extent()},
+            .layerCount       = 1,
+            .pDepthAttachment = &renderingDepthAttachmentInfo}
+            .setColorAttachments(renderingColorAttachmentInfo);
 
     auto& swapchainLayout = context.swapchain.nextImageLayout();
 
-    auto const swapchainBarrier =
-        vk::ImageMemoryBarrier2{}
-            .setSrcStageMask(vk::PipelineStageFlagBits2::eColorAttachmentOutput)
-            .setSrcAccessMask(vk::AccessFlagBits2::eNone)
-            .setDstStageMask(vk::PipelineStageFlagBits2::eColorAttachmentOutput)
-            .setDstAccessMask(
-                vk::AccessFlagBits2::eColorAttachmentWrite
-                | vk::AccessFlagBits2::eColorAttachmentRead)
-            .setOldLayout(swapchainLayout)
-            .setNewLayout(vk::ImageLayout::eColorAttachmentOptimal)
-            .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setImage(context.swapchain.nextImage())
-            .setSubresourceRange(
-                vk::ImageSubresourceRange{vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1});
+    auto const swapchainBarrier = vk::ImageMemoryBarrier2{
+        .srcStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+        .srcAccessMask       = vk::AccessFlagBits2::eNone,
+        .dstStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+        .dstAccessMask       = vk::AccessFlagBits2::eColorAttachmentWrite
+                             | vk::AccessFlagBits2::eColorAttachmentRead,
+        .oldLayout           = swapchainLayout,
+        .newLayout           = vk::ImageLayout::eColorAttachmentOptimal,
+        .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .image               = context.swapchain.nextImage(),
+        .subresourceRange    = vk::ImageSubresourceRange{
+            .aspectMask     = vk::ImageAspectFlagBits::eColor,
+            .baseMipLevel   = 0,
+            .levelCount     = 1,
+            .baseArrayLayer = 0,
+            .layerCount     = 1}};
 
     frames.cmd().pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(swapchainBarrier));
 
     swapchainLayout = vk::ImageLayout::eColorAttachmentOptimal;
 
-    auto const depthBarrier =
-        vk::ImageMemoryBarrier2{}
-            .setSrcStageMask(
-                vk::PipelineStageFlagBits2::eEarlyFragmentTests
-                | vk::PipelineStageFlagBits2::eLateFragmentTests)
-            .setSrcAccessMask(vk::AccessFlagBits2::eDepthStencilAttachmentWrite)
-            .setDstStageMask(
-                vk::PipelineStageFlagBits2::eEarlyFragmentTests
-                | vk::PipelineStageFlagBits2::eLateFragmentTests)
-            .setDstAccessMask(
-                vk::AccessFlagBits2::eDepthStencilAttachmentWrite
-                | vk::AccessFlagBits2::eDepthStencilAttachmentRead)
-            .setOldLayout(depth.layout)
-            .setNewLayout(vk::ImageLayout::eDepthAttachmentOptimal)
-            .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setImage(*depth.image)
-            .setSubresourceRange(depth.range());
+    auto const depthBarrier = vk::ImageMemoryBarrier2{
+        .srcStageMask        = vk::PipelineStageFlagBits2::eEarlyFragmentTests
+                             | vk::PipelineStageFlagBits2::eLateFragmentTests,
+        .srcAccessMask       = vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
+        .dstStageMask        = vk::PipelineStageFlagBits2::eEarlyFragmentTests
+                             | vk::PipelineStageFlagBits2::eLateFragmentTests,
+        .dstAccessMask       = vk::AccessFlagBits2::eDepthStencilAttachmentWrite
+                             | vk::AccessFlagBits2::eDepthStencilAttachmentRead,
+        .oldLayout           = depth.layout,
+        .newLayout           = vk::ImageLayout::eDepthAttachmentOptimal,
+        .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .image               = *depth.image,
+        .subresourceRange    = depth.range()};
 
     frames.cmd().pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(depthBarrier));
@@ -204,14 +204,15 @@ auto Renderer::render(RenderableResources const& renderableResources) -> void
 
     frames.cmd().beginRendering(renderingInfo);
     frames.cmd().setViewportWithCount(
-        vk::Viewport(
-            0.0f,
-            0.0f,
-            context.extent().width,
-            context.extent().height,
-            0.0f,
-            1.0f));
-    frames.cmd().setScissorWithCount(vk::Rect2D{vk::Offset2D(0, 0), context.extent()});
+        vk::Viewport{
+            .x        = 0.0f,
+            .y        = 0.0f,
+            .width    = static_cast<float>(context.extent().width),
+            .height   = static_cast<float>(context.extent().height),
+            .minDepth = 0.0f,
+            .maxDepth = 1.0f});
+    frames.cmd().setScissorWithCount(
+        vk::Rect2D{.offset = vk::Offset2D{.x = 0, .y = 0}, .extent = context.extent()});
 
     if (debugView == DebugView::Wireframe) {
         frames.cmd().setPolygonModeEXT(vk::PolygonMode::eLine);
@@ -248,14 +249,13 @@ auto Renderer::render(RenderableResources const& renderableResources) -> void
             .debugView         = static_cast<uint32_t>(debugView)};
 
         frames.cmd().pushConstants2(
-            vk::PushConstantsInfo{}
-                .setLayout(*pipelineLayout)
-                .setStageFlags(
-                    vk::ShaderStageFlagBits::eVertex
-                    | vk::ShaderStageFlagBits::eFragment)
-                .setOffset(0)
-                .setSize(sizeof(PushConstants))
-                .setPValues(&pushConstant));
+            vk::PushConstantsInfo{
+                .layout     = *pipelineLayout,
+                .stageFlags = vk::ShaderStageFlagBits::eVertex
+                            | vk::ShaderStageFlagBits::eFragment,
+                .offset     = 0,
+                .size       = sizeof(PushConstants),
+                .pValues    = &pushConstant});
 
         frames.cmd()
             .drawIndexed(draw.indexCount, 1, draw.firstIndex, draw.vertexOffset, 0);
@@ -269,36 +269,38 @@ auto Renderer::beginUiPass() -> void
     ZoneScoped;
 
     // No implicit ordering between render passes (spec: note under vkCmdEndRendering)
-    auto const uiPassBarrier =
-        vk::ImageMemoryBarrier2{}
-            .setSrcStageMask(vk::PipelineStageFlagBits2::eColorAttachmentOutput)
-            .setSrcAccessMask(vk::AccessFlagBits2::eColorAttachmentWrite)
-            .setDstStageMask(vk::PipelineStageFlagBits2::eColorAttachmentOutput)
-            .setDstAccessMask(
-                vk::AccessFlagBits2::eColorAttachmentRead
-                | vk::AccessFlagBits2::eColorAttachmentWrite)
-            .setOldLayout(vk::ImageLayout::eColorAttachmentOptimal)
-            .setNewLayout(vk::ImageLayout::eColorAttachmentOptimal)
-            .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setImage(context.swapchain.nextImage())
-            .setSubresourceRange(
-                vk::ImageSubresourceRange{vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1});
+    auto const uiPassBarrier = vk::ImageMemoryBarrier2{
+        .srcStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+        .srcAccessMask       = vk::AccessFlagBits2::eColorAttachmentWrite,
+        .dstStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+        .dstAccessMask       = vk::AccessFlagBits2::eColorAttachmentRead
+                             | vk::AccessFlagBits2::eColorAttachmentWrite,
+        .oldLayout           = vk::ImageLayout::eColorAttachmentOptimal,
+        .newLayout           = vk::ImageLayout::eColorAttachmentOptimal,
+        .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .image               = context.swapchain.nextImage(),
+        .subresourceRange    = vk::ImageSubresourceRange{
+            .aspectMask     = vk::ImageAspectFlagBits::eColor,
+            .baseMipLevel   = 0,
+            .levelCount     = 1,
+            .baseArrayLayer = 0,
+            .layerCount     = 1}};
 
     frames.cmd().pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(uiPassBarrier));
 
-    auto const colorAttachmentInfo =
-        vk::RenderingAttachmentInfo{}
-            .setImageView(context.swapchain.nextImageView())
-            .setImageLayout(vk::ImageLayout::eColorAttachmentOptimal)
-            .setLoadOp(vk::AttachmentLoadOp::eLoad)
-            .setStoreOp(vk::AttachmentStoreOp::eStore);
+    auto const colorAttachmentInfo = vk::RenderingAttachmentInfo{
+        .imageView   = context.swapchain.nextImageView(),
+        .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        .loadOp      = vk::AttachmentLoadOp::eLoad,
+        .storeOp     = vk::AttachmentStoreOp::eStore};
 
-    auto const renderingInfo = vk::RenderingInfo{}
-                                   .setRenderArea(vk::Rect2D{{}, context.extent()})
-                                   .setLayerCount(1)
-                                   .setColorAttachments(colorAttachmentInfo);
+    auto const renderingInfo =
+        vk::RenderingInfo{
+            .renderArea = vk::Rect2D{.extent = context.extent()},
+            .layerCount = 1}
+            .setColorAttachments(colorAttachmentInfo);
 
     frames.cmd().beginRendering(renderingInfo);
 }
@@ -319,21 +321,23 @@ auto Renderer::submit() -> void
 {
     ZoneScoped;
 
-    auto const presentBarrier =
-        vk::ImageMemoryBarrier2{}
-            .setSrcStageMask(vk::PipelineStageFlagBits2::eColorAttachmentOutput)
-            .setSrcAccessMask(
-                vk::AccessFlagBits2::eColorAttachmentWrite
-                | vk::AccessFlagBits2::eColorAttachmentRead)
-            .setDstStageMask(vk::PipelineStageFlagBits2::eNone)
-            .setDstAccessMask(vk::AccessFlagBits2::eNone)
-            .setOldLayout(vk::ImageLayout::eColorAttachmentOptimal)
-            .setNewLayout(vk::ImageLayout::ePresentSrcKHR)
-            .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setImage(context.swapchain.nextImage())
-            .setSubresourceRange(
-                vk::ImageSubresourceRange{vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1});
+    auto const presentBarrier = vk::ImageMemoryBarrier2{
+        .srcStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+        .srcAccessMask       = vk::AccessFlagBits2::eColorAttachmentWrite
+                             | vk::AccessFlagBits2::eColorAttachmentRead,
+        .dstStageMask        = vk::PipelineStageFlagBits2::eNone,
+        .dstAccessMask       = vk::AccessFlagBits2::eNone,
+        .oldLayout           = vk::ImageLayout::eColorAttachmentOptimal,
+        .newLayout           = vk::ImageLayout::ePresentSrcKHR,
+        .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .image               = context.swapchain.nextImage(),
+        .subresourceRange    = vk::ImageSubresourceRange{
+            .aspectMask     = vk::ImageAspectFlagBits::eColor,
+            .baseMipLevel   = 0,
+            .levelCount     = 1,
+            .baseArrayLayer = 0,
+            .layerCount     = 1}};
 
     frames.cmd().pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(presentBarrier));
@@ -345,22 +349,21 @@ auto Renderer::submit() -> void
     uint64_t signalFrameValue = frames.timelineValue() + frames.maxFrames();
     frames.timelineValue()    = signalFrameValue;
 
-    auto waitSemaphoreSubmitInfo =
-        vk::SemaphoreSubmitInfo{}
-            .setSemaphore(frames.imageAvailableSemaphore())
-            .setStageMask(vk::PipelineStageFlagBits2::eAllCommands);
+    auto waitSemaphoreSubmitInfo = vk::SemaphoreSubmitInfo{
+        .semaphore = frames.imageAvailableSemaphore(),
+        .stageMask = vk::PipelineStageFlagBits2::eAllCommands};
 
     auto signalSemaphoreSubmitInfos = std::array{
-        vk::SemaphoreSubmitInfo{}
-            .setSemaphore(context.swapchain.renderFinishedSemaphore())
-            .setStageMask(vk::PipelineStageFlagBits2::eAllCommands),
-        vk::SemaphoreSubmitInfo{}
-            .setSemaphore(frames.timelineSemaphore())
-            .setValue(signalFrameValue)
-            .setStageMask(vk::PipelineStageFlagBits2::eAllCommands)};
+        vk::SemaphoreSubmitInfo{
+            .semaphore = context.swapchain.renderFinishedSemaphore(),
+            .stageMask = vk::PipelineStageFlagBits2::eAllCommands},
+        vk::SemaphoreSubmitInfo{
+            .semaphore = frames.timelineSemaphore(),
+            .value     = signalFrameValue,
+            .stageMask = vk::PipelineStageFlagBits2::eAllCommands}};
 
     auto commandBufferSubmitInfo =
-        vk::CommandBufferSubmitInfo{}.setCommandBuffer(frames.cmd());
+        vk::CommandBufferSubmitInfo{.commandBuffer = frames.cmd()};
 
     context.device.graphicsQueue.submit2(
         vk::SubmitInfo2{}
