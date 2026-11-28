@@ -11,3 +11,6 @@
 [submodule "third_party/MikkTSpace"]
 	path = third_party/MikkTSpace
 	url = https://github.com/mmikk/MikkTSpace
+[submodule "third_party/CLI11"]
+	path = third_party/CLI11
+	url = https://github.com/CLIUtils/CLI11.git

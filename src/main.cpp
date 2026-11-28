@@ -10,6 +10,7 @@
 #include "Utility.hpp"
 #include "Window.hpp"
 
+#include <CLI/CLI.hpp>
 #include <SDL3/SDL_events.h>
 #include <imgui.h>
 
@@ -116,22 +117,23 @@ auto main(
     int   argc,
     char* argv[]) -> int
 {
-    auto gltfPath = [&] -> std::filesystem::path {
-        if (argc < 2) {
-            return "third_party/glTF-Sample-Assets/Models/Duck/glTF/Duck.gltf";
-        } else {
-            return argv[1];
-        }
-    }();
+    auto app = CLI::App{"Vulkan 1.4 glTF viewer"};
+
+    auto gltfPath = std::filesystem::path{
+        "third_party/glTF-Sample-Assets/Models/Duck/glTF/Duck.gltf"};
+    auto shaderPath =
+        std::filesystem::path{"build/debug/_autogen/mesh_basepass.slang.spv"};
+
+    app.add_option("model", gltfPath, "glTF file to load")
+        ->check(CLI::ExistingFile)
+        ->capture_default_str();
+    app.add_option("shader", shaderPath, "SPIR-V shader")
+        ->check(CLI::ExistingFile)
+        ->capture_default_str();
+
+    CLI11_PARSE(app, argc, argv);
 
     auto gltfDirectory = gltfPath.parent_path();
-    auto shaderPath    = [&] -> std::filesystem::path {
-        if (argc < 3) {
-            return "build/debug/_autogen/mesh_basepass.slang.spv";
-        } else {
-            return std::string{argv[2]};
-        }
-    }();
 
     auto window             = createWindow(800, 600);
     auto requiredExtensions = std::vector{

@@ -11,6 +11,7 @@ find_package(SDL3 REQUIRED)
 find_package(fmt REQUIRED)
 find_package(glm REQUIRED)
 add_subdirectory(third_party/fastgltf)
+add_subdirectory(third_party/CLI11)
 
 file(GLOB IMGUI_SOURCES third_party/imgui/*.cpp)
 
@@ -65,6 +66,7 @@ target_link_libraries(nienna PRIVATE
     SDL3::SDL3
     fastgltf::fastgltf
     fmt::fmt
+    CLI11::CLI11
     glm::glm
     $ENV{VULKAN_SDK}/lib/libspirv-reflect-static.a
 )

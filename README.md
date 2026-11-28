@@ -47,6 +47,7 @@ Assets from KhronosGroup/glTF-Sample-Assets:
 * VulkanMemoryAllocator
 * texture loading with stb_image
 * glm for math, fmt for formatting
+* command-line parsing with CLI11
 
 Tested on Manjaro KDE Linux 26.1.3 with:
 
@@ -93,4 +94,4 @@ From the repository root:
 ./build/debug/nienna [path/to/model.gltf] [path/to/shader.spv]
 ```
 
-With no arguments it loads the Duck from glTF-Sample-Assets and the default shader from `build/debug/_autogen/`. For a release build, pass the shader path, e.g. `build/release/_autogen/mesh_basepass.slang.spv`. Press `]` to cycle between the shaded, normals and wireframe views.
+With no arguments it loads the Duck from glTF-Sample-Assets and the default shader from `build/debug/_autogen/`. For a release build, pass the shader path, e.g. `build/release/_autogen/mesh_basepass.slang.spv`. Press `]` to cycle between the shaded, normals and wireframe views. Run with `--help` to list the arguments and their defaults.
