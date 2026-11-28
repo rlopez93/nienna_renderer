@@ -21,6 +21,12 @@ template <class... Ts> struct overloads : Ts... {
     using Ts::operator()...;
 };
 
+template <typename T>
+concept HasBytes = requires(T const& source) {
+    source.bytes.data();
+    source.bytes.size();
+};
+
 auto toGlm(fastgltf::math::fvec3 const& vector) -> glm::vec3
 {
     return {vector.x(), vector.y(), vector.z()};
@@ -235,13 +241,13 @@ auto getBufferBytes(
     std::size_t            bufferIndex) -> std::span<std::byte const>
 {
     auto const visitor = overloads{
-        [](auto const& source) -> std::span<std::byte const>
-            requires requires { source.bytes; }
-        { return {source.bytes.data(), source.bytes.size()}; },
+        [](HasBytes auto const& source) -> std::span<std::byte const> {
+            return {source.bytes.data(), source.bytes.size()};
+        },
         [](auto const&) -> std::span<std::byte const> {
             throw std::runtime_error("buffer bytes unsupported");
         },
-        };
+    };
 
     return gltfAsset.buffers[bufferIndex].data.visit(visitor);
 }
@@ -263,12 +269,12 @@ auto decodeImage(
 
             return decodeImageFromFile(directory / uri.uri.fspath());
         },
-        [](auto const& source) -> Texture
-            requires requires { source.bytes; }
-        { return decodeImageFromMemory({source.bytes.data(), source.bytes.size()}); },
+        [](HasBytes auto const& source) -> Texture {
+            return decodeImageFromMemory({source.bytes.data(), source.bytes.size()});
+        },
         [&](fastgltf::sources::BufferView const& view) -> Texture {
-            auto const& bufferView = gltfAsset.bufferViews[view.bufferViewIndex];
-            auto const bufferBytes = getBufferBytes(gltfAsset, bufferView.bufferIndex);
+            auto const& bufferView  = gltfAsset.bufferViews[view.bufferViewIndex];
+            auto const  bufferBytes = getBufferBytes(gltfAsset, bufferView.bufferIndex);
 
             return decodeImageFromMemory(
                 bufferBytes.subspan(bufferView.byteOffset, bufferView.byteLength));
@@ -276,7 +282,7 @@ auto decodeImage(
         [](auto const&) -> Texture {
             throw std::runtime_error("image source unsupported");
         },
-        };
+    };
 
     return image.data.visit(visitor);
 }
