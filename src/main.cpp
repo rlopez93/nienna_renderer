@@ -319,6 +319,11 @@ auto main(
                     running = false;
                 }
 
+                if (e.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED && e.window.data1 > 0
+                    && e.window.data2 > 0) {
+                    context.swapchain.needRecreate = true;
+                }
+
                 if (ui.capturesEvent(e)) {
                     continue;
                 }

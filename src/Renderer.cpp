@@ -4,6 +4,7 @@
 #include "PipelineLayout.hpp"
 #include "RenderableResources.hpp"
 #include "ShaderInterfaceTypes.hpp"
+#include "Utility.hpp"
 
 #include <tracy/Tracy.hpp>
 
@@ -105,11 +106,17 @@ auto Renderer::beginFrame() -> bool
 
     if (acquireResult == vk::Result::eErrorOutOfDateKHR
         || acquireResult == vk::Result::eSuboptimalKHR) {
+        DEBUG_PRINTLN(
+            "swapchain needs recreation (acquire: {})",
+            vk::to_string(acquireResult));
         context.swapchain.needRecreate = true;
         return false;
     }
 
     if (acquireResult != vk::Result::eSuccess) {
+        DEBUG_PRINTLN(
+            "swapchain needs recreation (acquire failed: {})",
+            vk::to_string(acquireResult));
         context.swapchain.needRecreate = true;
         return false;
     }
@@ -379,6 +386,9 @@ auto Renderer::present() -> void
 
     if (presentResult == vk::Result::eErrorOutOfDateKHR
         || presentResult == vk::Result::eSuboptimalKHR) {
+        DEBUG_PRINTLN(
+            "swapchain needs recreation (present: {})",
+            vk::to_string(presentResult));
         context.swapchain.needRecreate = true;
     }
 }
