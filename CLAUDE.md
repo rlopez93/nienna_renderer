@@ -32,7 +32,7 @@ cmake --preset debug && cmake --build --preset debug   # or the release preset
 - One branch per topic. Don't merge or push; the user does that.
 - Base non-obvious code (math, API integration, synchronization) on a readable, non-LLM reference: official examples (`third_party/imgui/examples/`), maintained libraries (nvpro_core2, thsvs), the Vulkan spec or the Khronos Vulkan Guide. Cite file:line in the plan or conversation, not in code, and point out deviations.
 - Use local docs from the Vulkan SDK (`$VULKAN_SDK/../source/`): validation layer docs in `Vulkan-ValidationLayers/docs/`, VMA docs in `VulkanMemoryAllocator/docs/`. The SDK doesn't ship the spec; it's at `/usr/share/doc/vulkan/vkspec.html` (same version), with reference pages in `/usr/share/doc/vulkan/man/html/`. Prefer local docs over the web.
-- Validation layer settings come from Vulkan Configurator (synchronization validation is on); environment-variable overrides are ignored. A clean syncval run doesn't prove there is no hazard (see Known issues); check the spec.
+- Validation layer settings come from Vulkan Configurator (synchronization validation is on); environment-variable overrides are ignored. Only debug builds request `VK_LAYER_KHRONOS_validation`; to validate a release build, set the layer to On (not Auto) in Vulkan Configurator. A clean syncval run doesn't prove there is no hazard (see Known issues); check the spec.
 - Smoke test: `timeout --preserve-status 5 ./build/debug/nienna [model]` should exit 0, with no `Validation Error` or `SYNC-HAZARD` in the output. The user checks visuals.
 - Synchronization: write barriers inline for now; don't add new synchronization abstractions. `ImageLayoutState` and `Sync.hpp/.cpp` are holdovers slated for replacement.
 

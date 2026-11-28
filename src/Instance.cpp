@@ -98,23 +98,32 @@ auto Instance::createDebugUtilsMessenger(vk::raii::Instance const& instance)
 
 auto Instance::createInstance(vk::raii::Context const& context) -> vk::raii::Instance
 {
-    auto instanceLayers = std::vector{"VK_LAYER_KHRONOS_validation"};
+#ifdef NDEBUG
+    constexpr auto enableValidationLayer = false;
+#else
+    constexpr auto enableValidationLayer = true;
+#endif
 
-    auto availableLayers =
-        context.enumerateInstanceLayerProperties()
-        | std::views::transform(
-            [](vk::LayerProperties const& properties) -> std::string {
-                return properties.layerName;
-            })
-        | std::ranges::to<std::vector>();
+    auto instanceLayers = std::vector<char const*>{};
 
-    if (!std::ranges::contains(
-            availableLayers,
-            std::string{"VK_LAYER_KHRONOS_validation"})) {
-        fmt::print(
-            stderr,
-            "Warning: Validation layer not found — continuing without it.\n");
-        instanceLayers.clear();
+    if constexpr (enableValidationLayer) {
+        auto availableLayers =
+            context.enumerateInstanceLayerProperties()
+            | std::views::transform(
+                [](vk::LayerProperties const& properties) -> std::string {
+                    return properties.layerName;
+                })
+            | std::ranges::to<std::vector>();
+
+        if (std::ranges::contains(
+                availableLayers,
+                std::string{"VK_LAYER_KHRONOS_validation"})) {
+            instanceLayers.push_back("VK_LAYER_KHRONOS_validation");
+        } else {
+            fmt::print(
+                stderr,
+                "Warning: Validation layer not found — continuing without it.\n");
+        }
     }
 
     auto instanceExtensions = std::vector{
