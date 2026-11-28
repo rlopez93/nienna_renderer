@@ -132,18 +132,24 @@ auto main(
         ->check(CLI::ExistingFile)
         ->capture_default_str();
 
-    CLI11_PARSE(app, argc, argv);
-
 #ifdef NDEBUG
-    auto const enableValidationLayer = false;
+    auto enableValidationLayer = false;
 #else
-    auto const enableValidationLayer = true;
+    auto enableValidationLayer = true;
 #endif
+
+    app.add_flag(
+        "--validation,!--no-validation",
+        enableValidationLayer,
+        "Request VK_LAYER_KHRONOS_validation (default: on in debug builds)");
+
+    CLI11_PARSE(app, argc, argv);
 
     if (enableValidationLayer && !Instance::isValidationLayerAvailable()) {
         fmt::println(
             stderr,
-            "error: validation layer {} is not available",
+            "error: validation layer {} is not available; run with --no-validation "
+            "to continue without it",
             Instance::kValidationLayerName);
         return EXIT_FAILURE;
     }
