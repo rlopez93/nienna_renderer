@@ -546,6 +546,12 @@ auto loadMeshes(
                 throw std::runtime_error("primitive type not TRIANGLES");
             }
 
+            auto const positionAttribute = gltfPrimitive.findAttribute("POSITION");
+
+            if (positionAttribute == gltfPrimitive.attributes.end()) {
+                continue;
+            }
+
             auto submesh = Submesh{};
 
             if (gltfPrimitive.materialIndex.has_value()) {
@@ -555,8 +561,7 @@ auto loadMeshes(
             }
 
             auto const& positionAccessor =
-                gltfAsset
-                    .accessors[gltfPrimitive.findAttribute("POSITION")->accessorIndex];
+                gltfAsset.accessors[positionAttribute->accessorIndex];
             submesh.vertices.resize(positionAccessor.count);
 
             fastgltf::iterateAccessorWithIndex<glm::vec3>(
