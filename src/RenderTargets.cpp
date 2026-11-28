@@ -146,23 +146,21 @@ auto DepthTarget::range() const -> vk::ImageSubresourceRange
 RenderTargets::RenderTargets(
     Device&      device,
     VmaAllocator vma,
-    vk::Extent2D extent_,
+    vk::Extent2D extent,
     vk::Format   swapchainFormat,
     vk::Format   depthFormat)
     : allocator{vma}
 {
-    recreate(device, extent_, swapchainFormat, depthFormat);
+    recreate(device, extent, swapchainFormat, depthFormat);
 }
 
 auto RenderTargets::recreate(
     Device&      device,
-    vk::Extent2D extent_,
+    vk::Extent2D extent,
     vk::Format   swapchainFormat,
     vk::Format   depthFormat) -> void
 {
-    extent = extent_;
+    sceneColorLdr.recreate(device, allocator, extent, swapchainFormat);
 
-    sceneColorLdr.recreate(device, allocator, extent_, swapchainFormat);
-
-    mainDepth.recreate(device, allocator, extent_, depthFormat);
+    mainDepth.recreate(device, allocator, extent, depthFormat);
 }

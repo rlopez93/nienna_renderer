@@ -42,18 +42,17 @@ struct RenderTargets {
     VmaAllocator allocator;
     ColorTarget  sceneColorLdr{};
     DepthTarget  mainDepth{};
-    vk::Extent2D extent{};
 
     RenderTargets(
         Device&      device,
         VmaAllocator vma,
-        vk::Extent2D extent_,
+        vk::Extent2D extent,
         vk::Format   swapchainFormat,
         vk::Format   depthFormat);
 
     auto recreate(
         Device&      device,
-        vk::Extent2D extent_,
+        vk::Extent2D extent,
         vk::Format   swapchainFormat,
         vk::Format   depthFormat) -> void;
 };
