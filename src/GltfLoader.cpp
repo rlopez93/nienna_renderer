@@ -10,6 +10,7 @@
 #include <fastgltf/core.hpp>
 #include <fastgltf/glm_element_traits.hpp>
 #include <fastgltf/tools.hpp>
+#include <fmt/format.h>
 
 #include <stb_image.h>
 
@@ -57,14 +58,20 @@ auto parseGltfAsset(std::filesystem::path const& gltfPath) -> fastgltf::Asset
 
     auto gltfFile = fastgltf::GltfDataBuffer::FromPath(gltfPath);
 
-    if (!gltfFile) {
-        throw std::runtime_error("parseGltfAsset failed");
+    if (gltfFile.error() != fastgltf::Error::None) {
+        throw std::runtime_error{fmt::format(
+            "failed to read {}: {}",
+            gltfPath.string(),
+            fastgltf::getErrorMessage(gltfFile.error()))};
     }
 
     auto loaded = parser.loadGltf(gltfFile.get(), gltfPath.parent_path(), gltfOptions);
 
     if (loaded.error() != fastgltf::Error::None) {
-        throw std::runtime_error("parseGltfAsset failed");
+        throw std::runtime_error{fmt::format(
+            "failed to parse {}: {}",
+            gltfPath.string(),
+            fastgltf::getErrorMessage(loaded.error()))};
     }
 
     return std::move(loaded.get());
@@ -243,7 +250,10 @@ auto decodeImageFromFile(std::filesystem::path const& path) -> DecodedImage
     auto* stbiData = stbi_load(path.string().c_str(), &width, &height, &channels, 4);
 
     if (stbiData == nullptr) {
-        throw std::runtime_error("decodeImage failed");
+        throw std::runtime_error{fmt::format(
+            "failed to decode {}: {}",
+            path.string(),
+            stbi_failure_reason())};
     }
 
     return decodeImageData(width, height, stbiData);
@@ -261,7 +271,8 @@ auto decodeImageFromMemory(
         stbi_load_from_memory(data, dataSize, &width, &height, &channels, 4);
 
     if (stbiData == nullptr) {
-        throw std::runtime_error("decodeImage failed");
+        throw std::runtime_error{
+            fmt::format("failed to decode embedded image: {}", stbi_failure_reason())};
     }
 
     return decodeImageData(width, height, stbiData);
