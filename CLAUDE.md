@@ -15,6 +15,7 @@ cmake --preset debug && cmake --build --preset debug   # or the release preset
 
 - There are no tests. There is no lint target either, but `.clang-tidy` and `.clang-format` are configured, and `compile_commands.json` is written to the build dir. For example, run `clang-tidy -p build/debug src/Foo.cpp`.
 - Source files are listed explicitly in `CMakeLists.txt`, so new `.cpp` files must be added there. Shaders are globbed: every `shaders/*.slang` is compiled to `build/<preset>/_autogen/<name>.slang.spv`, so a broken experimental shader breaks the build.
+- The `profile` preset (`build/profile/`) is `RelWithDebInfo` with Tracy enabled, on demand. Pass it the shader path (`build/profile/_autogen/mesh_basepass.slang.spv`). Without the GUI, start `build/tracy-tools/capture/tracy-capture -o out.tracy` before the app, then summarize with `build/tracy-tools/csvexport/tracy-csvexport` (`-F` frames, `-g` GPU zones). The tools are built from `third_party/tracy` as described in README.md.
 
 ## Code style
 
