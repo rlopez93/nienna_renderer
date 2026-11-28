@@ -3,7 +3,9 @@
 #include "MaterialPacking.hpp"
 #include "RenderAsset.hpp"
 #include "SceneView.hpp"
+
 #include "ShaderInterfaceTypes.hpp"
+#include <tracy/Tracy.hpp>
 
 #include <cstdint>
 #include <ranges>
@@ -201,6 +203,8 @@ void RenderableResources::updateDescriptorSet(
     Buffer const&     frameUBO,
     Buffer const&     nodeInstancesSSBO) const
 {
+    ZoneScoped;
+
     auto descriptorWrites = std::vector<vk::WriteDescriptorSet>{};
 
     auto const frameBufferInfo =

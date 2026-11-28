@@ -58,6 +58,8 @@ auto updatePerFrameUniformBuffers(
     FrameUniforms const&                 frame,
     std::vector<NodeInstanceData> const& nodeInstances) -> void
 {
+    ZoneScoped;
+
     VK_CHECK(vmaCopyMemoryToAllocation(
         allocator.handle(),
         &frame,
@@ -275,19 +277,23 @@ auto main(
             break;
         }
 
-        while (SDL_PollEvent(&e)) {
-            ui.processEvent(e);
+        {
+            ZoneScopedN("events");
 
-            if (e.type == SDL_EVENT_QUIT) {
-                running = false;
-            }
+            while (SDL_PollEvent(&e)) {
+                ui.processEvent(e);
 
-            if (ui.capturesEvent(e)) {
-                continue;
-            }
+                if (e.type == SDL_EVENT_QUIT) {
+                    running = false;
+                }
 
-            if (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_RIGHTBRACKET) {
-                renderer.cycleDebugView();
+                if (ui.capturesEvent(e)) {
+                    continue;
+                }
+
+                if (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_RIGHTBRACKET) {
+                    renderer.cycleDebugView();
+                }
             }
         }
 

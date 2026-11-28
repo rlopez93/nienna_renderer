@@ -5,6 +5,8 @@
 #include "RenderableResources.hpp"
 #include "ShaderInterfaceTypes.hpp"
 
+#include <tracy/Tracy.hpp>
+
 auto Renderer::createDescriptorPool(
     Device&                           device,
     ShaderInterfaceDescription const& shaderInterfaceDescription,
@@ -82,6 +84,8 @@ Renderer::Renderer(
 
 auto Renderer::beginFrame() -> bool
 {
+    ZoneScoped;
+
     if (context.swapchain.needRecreate) {
         auto const oldSwapImgs = context.swapchain.images;
         auto const oldRtImgs   = context.renderTargets.images();
@@ -121,6 +125,8 @@ auto Renderer::beginFrame() -> bool
 
 auto Renderer::render(RenderableResources const& renderableResources) -> void
 {
+    ZoneScoped;
+
     auto renderingColorAttachmentInfo = vk::RenderingAttachmentInfo{
         context.swapchain.nextImageView(),
         vk::ImageLayout::eColorAttachmentOptimal,
@@ -236,6 +242,8 @@ auto Renderer::render(RenderableResources const& renderableResources) -> void
 
 auto Renderer::beginUiPass() -> void
 {
+    ZoneScoped;
+
     // No implicit ordering between render passes (spec: note under vkCmdEndRendering)
     auto const uiPassBarrier = vk::ImageMemoryBarrier2{
         vk::PipelineStageFlagBits2::eColorAttachmentOutput,
@@ -277,6 +285,8 @@ auto Renderer::beginUiPass() -> void
 
 auto Renderer::endUiPass() -> void
 {
+    ZoneScoped;
+
     frames.cmd().endRendering();
 }
 
@@ -287,6 +297,8 @@ auto Renderer::cmd() -> vk::raii::CommandBuffer&
 
 auto Renderer::submit() -> void
 {
+    ZoneScoped;
+
     imageLayoutState.transition(
         frames.cmd(),
         context.swapchain.nextImage(),
@@ -325,6 +337,8 @@ auto Renderer::submit() -> void
 
 auto Renderer::present() -> void
 {
+    ZoneScoped;
+
     auto renderFinishedSemaphore = context.swapchain.renderFinishedSemaphore();
     auto presentResult           = context.device.presentQueue.presentKHR(
         vk::PresentInfoKHR{

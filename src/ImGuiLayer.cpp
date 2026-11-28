@@ -5,6 +5,7 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_vulkan.h>
+#include <tracy/Tracy.hpp>
 
 #include <fmt/format.h>
 
@@ -107,6 +108,8 @@ auto ImGuiLayer::capturesEvent(SDL_Event const& event) const -> bool
 
 auto ImGuiLayer::beginFrame() -> void
 {
+    ZoneScopedN("ImGuiLayer::beginFrame");
+
     ImGui_ImplVulkan_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
@@ -114,6 +117,8 @@ auto ImGuiLayer::beginFrame() -> void
 
 auto ImGuiLayer::record(vk::raii::CommandBuffer& cmd) -> void
 {
+    ZoneScopedN("ImGuiLayer::record");
+
     ImGui::Render();
     ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), *cmd);
 }
