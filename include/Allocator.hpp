@@ -74,7 +74,6 @@ struct Allocator {
         PhysicalDevice& physicalDevice,
         Device&         device) -> vma::raii::Allocator;
 
-    // Declared first so the vectors below are destroyed before it.
     vma::raii::Allocator allocator;
     vk::Device           device;
     std::vector<Buffer>  stagingBuffers;

@@ -7,7 +7,6 @@ auto Allocator::createAllocator(
     Device&         device) -> vma::raii::Allocator
 {
     // #TODO : VK_EXT_memory_priority ? VMA_ALLOCATOR_CREATE_EXT_MEMORY_PRIORITY_BIT
-    // KHR_MAINTENANCE5 allows VkBufferUsageFlags2CreateInfoKHR in createBuffer.
     return vma::raii::Allocator{
         instance.handle,
         device.handle,
