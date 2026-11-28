@@ -14,6 +14,7 @@
 #include <SDL3/SDL_events.h>
 #include <imgui.h>
 #include <tracy/Tracy.hpp>
+#include <tracy/TracyVulkan.hpp>
 
 #include <algorithm>
 #include <array>
@@ -192,7 +193,33 @@ auto main(
         VK_EXT_MEMORY_BUDGET_EXTENSION_NAME,
         VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME};
 
+#ifdef TRACY_ENABLE
+    requiredExtensions.push_back(VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME);
+#endif
+
     auto context = RenderContext{window, requiredExtensions, enableValidationLayer};
+
+#ifdef TRACY_ENABLE
+    // Tracy's own check for this is an assert, compiled out in the profile preset.
+    if (!std::ranges::contains(
+            context.physicalDevice.handle.getCalibrateableTimeDomainsKHR(),
+            vk::TimeDomainKHR::eClockMonotonicRaw)) {
+        fmt::println(
+            stderr,
+            "error: Tracy GPU zones need the CLOCK_MONOTONIC_RAW calibrateable time "
+            "domain, which this device does not support");
+        return EXIT_FAILURE;
+    }
+#endif
+
+    [[maybe_unused]]
+    auto tracyContext = TracyVkContextHostCalibrated(
+        *context.physicalDevice.handle,
+        *context.device.handle,
+        context.device.handle.getDispatcher()->vkResetQueryPool,
+        context.physicalDevice.handle.getDispatcher()
+            ->vkGetPhysicalDeviceCalibrateableTimeDomainsKHR,
+        context.device.handle.getDispatcher()->vkGetCalibratedTimestampsKHR);
 
     auto const colorFormat = context.colorFormat();
     auto const depthFormat = context.depthFormat();
@@ -301,6 +328,8 @@ auto main(
             continue;
         }
 
+        TracyVkCollect(tracyContext, *renderer.cmd());
+
         ui.beginFrame();
 
         auto const& io = ImGui::GetIO();
@@ -353,12 +382,14 @@ auto main(
         {
             renderer.cmd().beginDebugUtilsLabelEXT(
                 vk::DebugUtilsLabelEXT{"Scene pass"});
+            TracyVkZone(tracyContext, *renderer.cmd(), "Scene pass");
             renderer.render(renderableResources);
             renderer.cmd().endDebugUtilsLabelEXT();
         }
 
         {
             renderer.cmd().beginDebugUtilsLabelEXT(vk::DebugUtilsLabelEXT{"UI pass"});
+            TracyVkZone(tracyContext, *renderer.cmd(), "UI pass");
             renderer.beginUiPass();
             ui.record(renderer.cmd());
             renderer.endUiPass();
@@ -371,4 +402,5 @@ auto main(
     }
 
     context.device.graphicsQueue.waitIdle();
+    TracyVkDestroy(tracyContext);
 }
