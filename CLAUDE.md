@@ -63,7 +63,6 @@ When changing these structs or bindings, keep the following in sync:
 
 ## Known issues
 
-- The shader's missing-normal fallback (`dot(N, N) < 1e-5`) runs after `normalize()`, which gives NaN for a zero normal, so it never fires; models without `NORMAL` get NaN lighting.
 - `Swapchain::createSwapchain` throws on a zero extent, and nothing catches it. Minimizing (on Windows) or resizing to zero height crashes when the swapchain is recreated.
 - `Renderer::beginFrame` treats `eSuboptimalKHR` from acquire as failure and returns without waiting on the acquire semaphore, leaving it pending; the next acquire reuses it.
 - Transparent draws aren't sorted back to front, so overlapping blended surfaces can composite in the wrong order, and a double-sided blended material can blend its back faces over its front faces.
