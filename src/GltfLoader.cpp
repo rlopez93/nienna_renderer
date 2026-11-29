@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <numeric>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string_view>
@@ -432,6 +434,32 @@ auto loadMaterials(
     return matRemap;
 }
 
+auto generateFlatNormals(Submesh& submesh) -> void
+{
+    auto vertices = std::vector<MeshVertex>{};
+    vertices.reserve(submesh.indices.size());
+
+    for (auto const index : submesh.indices) {
+        vertices.push_back(submesh.vertices[index]);
+    }
+
+    for (auto const triangle : std::views::iota(0uz, vertices.size() / 3u)) {
+        auto const  first  = 3u * triangle;
+        auto const& p0     = vertices[first].position;
+        auto const& p1     = vertices[first + 1u].position;
+        auto const& p2     = vertices[first + 2u].position;
+        auto const  normal = glm::normalize(glm::cross(p1 - p0, p2 - p0));
+
+        vertices[first].normal      = normal;
+        vertices[first + 1u].normal = normal;
+        vertices[first + 2u].normal = normal;
+    }
+
+    submesh.vertices = std::move(vertices);
+    submesh.indices.resize(submesh.vertices.size());
+    std::iota(submesh.indices.begin(), submesh.indices.end(), 0u);
+}
+
 auto loadMeshes(
     RenderAsset&                      asset,
     fastgltf::Asset const&            gltfAsset,
@@ -545,6 +573,10 @@ auto loadMeshes(
                             });
                     }
                 }
+            }
+
+            if (!hasNormals) {
+                generateFlatNormals(submesh);
             }
 
             submesh.tangentsValid = hasNormals && hasTangents;
@@ -681,7 +713,6 @@ auto extractAsset(
 auto postProcessAsset(RenderAsset&) -> void
 {
     // TODO:
-    // - Generate flat normals when missing.
     // - Generate tangents (MikkTSpace) when needed.
 }
 
