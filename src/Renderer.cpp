@@ -233,6 +233,8 @@ auto Renderer::render(RenderableResources const& renderableResources) -> void
 
     for (auto const& draw : renderableResources.draws) {
 
+        frames.cmd().setCullMode(draw.cullMode);
+
         frames.cmd().bindVertexBuffers(
             0,
             *renderableResources.vertexBuffers[draw.geometryIndex],

@@ -117,6 +117,7 @@ auto createPipeline(
         vk::DynamicState::eViewportWithCount,
         vk::DynamicState::eScissorWithCount,
         vk::DynamicState::ePolygonModeEXT,
+        vk::DynamicState::eCullMode,
     };
 
     auto const pipelineDynamicStateCreateInfo =
