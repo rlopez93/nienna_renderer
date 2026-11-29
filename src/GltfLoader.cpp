@@ -109,11 +109,10 @@ auto mapWrap(fastgltf::Wrap wrap) -> vk::SamplerAddressMode
     return vk::SamplerAddressMode::eRepeat;
 }
 
-auto mapMagFilter(fastgltf::Optional<fastgltf::Filter> const& magFilter) -> vk::Filter
+auto mapMagFilter(fastgltf::Filter magFilter) -> vk::Filter
 {
-    return magFilter.has_value() && *magFilter == fastgltf::Filter::Nearest
-             ? vk::Filter::eNearest
-             : vk::Filter::eLinear;
+    return magFilter == fastgltf::Filter::Nearest ? vk::Filter::eNearest
+                                                  : vk::Filter::eLinear;
 }
 
 struct MinFilter {
@@ -121,15 +120,9 @@ struct MinFilter {
     vk::SamplerMipmapMode mipmapMode;
 };
 
-auto mapMinFilter(fastgltf::Optional<fastgltf::Filter> const& minFilter) -> MinFilter
+auto mapMinFilter(fastgltf::Filter minFilter) -> MinFilter
 {
-    if (!minFilter.has_value()) {
-        return {
-            .filter     = vk::Filter::eLinear,
-            .mipmapMode = vk::SamplerMipmapMode::eLinear};
-    }
-
-    switch (*minFilter) {
+    switch (minFilter) {
     case fastgltf::Filter::Nearest:
     case fastgltf::Filter::NearestMipMapNearest:
         return {
@@ -162,7 +155,7 @@ auto makeSamplerInfo(
 {
     auto samplerInfo = makeDefaultSamplerInfo();
 
-    if (!samplerIndex.has_value()) {
+    if (!samplerIndex) {
         return samplerInfo;
     }
 
@@ -170,13 +163,16 @@ auto makeSamplerInfo(
 
     samplerInfo.addressModeU = mapWrap(sampler.wrapS);
     samplerInfo.addressModeV = mapWrap(sampler.wrapT);
-    samplerInfo.addressModeW = samplerInfo.addressModeU;
 
-    samplerInfo.magFilter = mapMagFilter(sampler.magFilter);
+    if (sampler.magFilter) {
+        samplerInfo.magFilter = mapMagFilter(*sampler.magFilter);
+    }
 
-    auto const minFilter   = mapMinFilter(sampler.minFilter);
-    samplerInfo.minFilter  = minFilter.filter;
-    samplerInfo.mipmapMode = minFilter.mipmapMode;
+    if (sampler.minFilter) {
+        auto const minFilter   = mapMinFilter(*sampler.minFilter);
+        samplerInfo.minFilter  = minFilter.filter;
+        samplerInfo.mipmapMode = minFilter.mipmapMode;
+    }
 
     return samplerInfo;
 }
@@ -187,7 +183,7 @@ auto textureFromStbi(
     int              height,
     std::string_view source) -> Texture
 {
-    if (pixels == nullptr) {
+    if (!pixels) {
         throw std::runtime_error{
             fmt::format("failed to decode {}: {}", source, stbi_failure_reason())};
     }
@@ -247,7 +243,7 @@ auto getBufferBytes(
             return {source.bytes.data(), source.bytes.size()};
         },
         [](auto const&) -> std::span<std::byte const> {
-            throw std::runtime_error("buffer bytes unsupported");
+            throw std::runtime_error{"buffer bytes unsupported"};
         },
     };
 
@@ -262,11 +258,11 @@ auto decodeImage(
     auto const visitor = overloads{
         [&](fastgltf::sources::URI const& uri) -> Texture {
             if (!uri.uri.isLocalPath()) {
-                throw std::runtime_error("image URI unsupported");
+                throw std::runtime_error{"image URI unsupported"};
             }
 
             if (uri.fileByteOffset != 0u) {
-                throw std::runtime_error("image URI offset");
+                throw std::runtime_error{"image URI offset"};
             }
 
             return decodeImageFromFile(directory / uri.uri.fspath());
@@ -282,7 +278,7 @@ auto decodeImage(
                 bufferBytes.subspan(bufferView.byteOffset, bufferView.byteLength));
         },
         [](auto const&) -> Texture {
-            throw std::runtime_error("image source unsupported");
+            throw std::runtime_error{"image source unsupported"};
         },
     };
 
@@ -291,42 +287,26 @@ auto decodeImage(
 
 auto makeDefaultTextures(RenderAsset& asset) -> void
 {
-    auto const samplerInfo = makeDefaultSamplerInfo();
-
-    asset.textures.push_back(
-        Texture{
-            .rgba8 =
-                {std::byte{255u}, std::byte{255u}, std::byte{255u}, std::byte{255u}},
+    auto const solid = [](std::uint8_t r, std::uint8_t g, std::uint8_t b) -> Texture {
+        return Texture{
+            .rgba8       = {std::byte{r}, std::byte{g}, std::byte{b}, std::byte{255u}},
             .extent      = {.width = 1u, .height = 1u},
-            .samplerInfo = samplerInfo,
-        });
+            .samplerInfo = makeDefaultSamplerInfo(),
+        };
+    };
 
-    asset.textures.push_back(
-        Texture{
-            .rgba8 =
-                {std::byte{255u}, std::byte{255u}, std::byte{255u}, std::byte{255u}},
-            .extent      = {.width = 1u, .height = 1u},
-            .samplerInfo = samplerInfo,
-        });
-
-    asset.textures.push_back(
-        Texture{
-            .rgba8 =
-                {std::byte{128u}, std::byte{128u}, std::byte{255u}, std::byte{255u}},
-            .extent      = {.width = 1u, .height = 1u},
-            .samplerInfo = samplerInfo,
-        });
+    asset.textures.push_back(solid(255u, 255u, 255u));
+    asset.textures.push_back(solid(255u, 255u, 255u));
+    asset.textures.push_back(solid(128u, 128u, 255u));
 }
 
 auto makeTextureRef(
     fastgltf::TextureInfo const&      textureInfo,
     std::vector<std::uint32_t> const& texRemap) -> TextureRef
 {
-    auto textureRef         = TextureRef{};
-    textureRef.textureIndex = texRemap[textureInfo.textureIndex];
-    textureRef.texCoord     = static_cast<std::uint32_t>(textureInfo.texCoordIndex);
-
-    return textureRef;
+    return TextureRef{
+        .textureIndex = texRemap[textureInfo.textureIndex],
+        .texCoord     = static_cast<std::uint32_t>(textureInfo.texCoordIndex)};
 }
 
 auto loadTextures(
@@ -334,15 +314,12 @@ auto loadTextures(
     fastgltf::Asset const&       gltfAsset,
     std::filesystem::path const& directory) -> std::vector<std::uint32_t>
 {
-    auto texRemap = std::vector<std::uint32_t>(gltfAsset.textures.size());
+    auto texRemap = std::vector<std::uint32_t>{};
+    texRemap.reserve(gltfAsset.textures.size());
 
-    for (std::size_t textureIndex = 0u; textureIndex < gltfAsset.textures.size();
-         ++textureIndex) {
-
-        auto const& gltfTexture = gltfAsset.textures[textureIndex];
-
-        if (!gltfTexture.imageIndex.has_value()) {
-            throw std::runtime_error("texture missing image");
+    for (auto const& gltfTexture : gltfAsset.textures) {
+        if (!gltfTexture.imageIndex) {
+            throw std::runtime_error{"texture missing image"};
         }
 
         auto const& image = gltfAsset.images[*gltfTexture.imageIndex];
@@ -350,7 +327,7 @@ auto loadTextures(
         auto texture        = decodeImage(gltfAsset, image, directory);
         texture.samplerInfo = makeSamplerInfo(gltfTexture.samplerIndex, gltfAsset);
 
-        texRemap[textureIndex] = static_cast<std::uint32_t>(asset.textures.size());
+        texRemap.push_back(static_cast<std::uint32_t>(asset.textures.size()));
 
         asset.textures.push_back(std::move(texture));
     }
@@ -363,58 +340,55 @@ auto loadMaterials(
     fastgltf::Asset const&            gltfAsset,
     std::vector<std::uint32_t> const& texRemap) -> std::vector<std::uint32_t>
 {
-    asset.materials.emplace_back(); // default material
+    asset.materials.emplace_back();
 
-    auto matRemap = std::vector<std::uint32_t>(gltfAsset.materials.size());
+    auto matRemap = std::vector<std::uint32_t>{};
+    matRemap.reserve(gltfAsset.materials.size());
 
-    for (std::size_t materialIndex = 0u; materialIndex < gltfAsset.materials.size();
-         ++materialIndex) {
-
-        auto const& gltfMaterial = gltfAsset.materials[materialIndex];
-
+    for (auto const& gltfMaterial : gltfAsset.materials) {
         auto material                 = Material{};
         material.core.baseColorFactor = toGlm(gltfMaterial.pbrData.baseColorFactor);
         material.core.metallicFactor  = gltfMaterial.pbrData.metallicFactor;
         material.core.roughnessFactor = gltfMaterial.pbrData.roughnessFactor;
 
-        if (gltfMaterial.pbrData.baseColorTexture.has_value()) {
+        if (gltfMaterial.pbrData.baseColorTexture) {
             material.core.baseColorTexture =
                 makeTextureRef(*gltfMaterial.pbrData.baseColorTexture, texRemap);
         }
 
-        if (gltfMaterial.pbrData.metallicRoughnessTexture.has_value()) {
+        if (gltfMaterial.pbrData.metallicRoughnessTexture) {
             material.core.metallicRoughnessTexture = makeTextureRef(
                 *gltfMaterial.pbrData.metallicRoughnessTexture,
                 texRemap);
         }
 
-        if (gltfMaterial.normalTexture.has_value()) {
+        if (gltfMaterial.normalTexture) {
             auto const& info            = *gltfMaterial.normalTexture;
             material.core.normalTexture = makeTextureRef(info, texRemap);
             material.core.normalScale   = info.scale;
         }
 
-        if (gltfMaterial.occlusionTexture.has_value()) {
+        if (gltfMaterial.occlusionTexture) {
             auto const& info                = *gltfMaterial.occlusionTexture;
             material.core.occlusionTexture  = makeTextureRef(info, texRemap);
             material.core.occlusionStrength = info.strength;
         }
-        if (gltfMaterial.emissiveTexture.has_value()) {
+
+        if (gltfMaterial.emissiveTexture) {
             material.core.emissiveTexture =
                 makeTextureRef(*gltfMaterial.emissiveTexture, texRemap);
         }
 
         material.core.emissiveFactor = toGlm(gltfMaterial.emissiveFactor);
+
         switch (gltfMaterial.alphaMode) {
         case fastgltf::AlphaMode::Opaque:
             break;
         case fastgltf::AlphaMode::Mask:
-            material.core.alphaMaskEnable  = vk::True;
-            material.core.alphaBlendEnable = vk::False;
-            material.core.alphaCutoff      = gltfMaterial.alphaCutoff;
+            material.core.alphaMaskEnable = vk::True;
+            material.core.alphaCutoff     = gltfMaterial.alphaCutoff;
             break;
         case fastgltf::AlphaMode::Blend:
-            material.core.alphaMaskEnable  = vk::False;
             material.core.alphaBlendEnable = vk::True;
             break;
         }
@@ -426,7 +400,7 @@ auto loadMaterials(
 
         material.unlit.enabled = gltfMaterial.unlit ? vk::True : vk::False;
 
-        matRemap[materialIndex] = static_cast<std::uint32_t>(asset.materials.size());
+        matRemap.push_back(static_cast<std::uint32_t>(asset.materials.size()));
 
         asset.materials.push_back(std::move(material));
     }
@@ -465,17 +439,15 @@ auto loadMeshes(
     fastgltf::Asset const&            gltfAsset,
     std::vector<std::uint32_t> const& matRemap) -> void
 {
-    asset.meshes.resize(gltfAsset.meshes.size());
+    asset.meshes.reserve(gltfAsset.meshes.size());
 
-    for (std::size_t meshIndex = 0u; meshIndex < gltfAsset.meshes.size(); ++meshIndex) {
-        auto const& gltfMesh = gltfAsset.meshes[meshIndex];
-        auto&       mesh     = asset.meshes[meshIndex];
-
+    for (auto const& gltfMesh : gltfAsset.meshes) {
+        auto mesh = Mesh{};
         mesh.submeshes.reserve(gltfMesh.primitives.size());
 
-        for (fastgltf::Primitive const& gltfPrimitive : gltfMesh.primitives) {
+        for (auto const& gltfPrimitive : gltfMesh.primitives) {
             if (gltfPrimitive.type != fastgltf::PrimitiveType::Triangles) {
-                throw std::runtime_error("primitive type not TRIANGLES");
+                throw std::runtime_error{"primitive type not TRIANGLES"};
             }
 
             auto const positionAttribute = gltfPrimitive.findAttribute("POSITION");
@@ -486,91 +458,65 @@ auto loadMeshes(
 
             auto submesh = Submesh{};
 
-            if (gltfPrimitive.materialIndex.has_value()) {
+            if (gltfPrimitive.materialIndex) {
                 submesh.materialIndex = matRemap[*gltfPrimitive.materialIndex];
             }
+
+            auto const copyAttribute = [&]<typename T>(
+                                           fastgltf::Accessor const& accessor,
+                                           T MeshVertex::* field) -> void {
+                fastgltf::iterateAccessorWithIndex<T>(
+                    gltfAsset,
+                    accessor,
+                    [&](T const value, std::size_t element) -> void {
+                        submesh.vertices[element].*field = value;
+                    });
+            };
 
             auto const& positionAccessor =
                 gltfAsset.accessors[positionAttribute->accessorIndex];
             submesh.vertices.resize(positionAccessor.count);
 
-            fastgltf::iterateAccessorWithIndex<glm::vec3>(
-                gltfAsset,
-                positionAccessor,
-                [&](glm::vec3 const position, std::size_t idx) -> void {
-                    submesh.vertices[idx].position = position;
-                });
+            copyAttribute(positionAccessor, &MeshVertex::position);
 
             // indices assumed present (GenerateMeshIndices)
             auto const& indexAccessor =
-                gltfAsset.accessors[gltfPrimitive.indicesAccessor.value()];
+                gltfAsset.accessors[*gltfPrimitive.indicesAccessor];
             submesh.indices.resize(indexAccessor.count);
 
             fastgltf::iterateAccessorWithIndex<std::uint32_t>(
                 gltfAsset,
                 indexAccessor,
-                [&](std::uint32_t index, std::size_t idx) -> void {
-                    submesh.indices[idx] = index;
+                [&](std::uint32_t const index, std::size_t element) -> void {
+                    submesh.indices[element] = index;
                 });
 
             auto hasNormals  = false;
             auto hasTangents = false;
-            for (auto& attribute : gltfPrimitive.attributes) {
-                auto& accessor = gltfAsset.accessors[attribute.accessorIndex];
+            for (auto const& attribute : gltfPrimitive.attributes) {
+                auto const& accessor = gltfAsset.accessors[attribute.accessorIndex];
 
                 if (attribute.name == "NORMAL") {
                     hasNormals = true;
-                    fastgltf::iterateAccessorWithIndex<glm::vec3>(
-                        gltfAsset,
-                        accessor,
-                        [&](glm::vec3 normal, std::size_t idx) -> void {
-                            submesh.vertices[idx].normal = normal;
-                        });
-                }
-
-                else if (attribute.name == "TANGENT") {
+                    copyAttribute(accessor, &MeshVertex::normal);
+                } else if (attribute.name == "TANGENT") {
                     hasTangents = true;
-                    fastgltf::iterateAccessorWithIndex<glm::vec4>(
-                        gltfAsset,
-                        accessor,
-                        [&](glm::vec4 tangent, std::size_t idx) -> void {
-                            submesh.vertices[idx].tangent = tangent;
-                        });
-                }
-
-                else if (attribute.name == "TEXCOORD_0") {
-                    fastgltf::iterateAccessorWithIndex<glm::vec2>(
-                        gltfAsset,
-                        accessor,
-                        [&](glm::vec2 uv, std::size_t idx) -> void {
-                            submesh.vertices[idx].uv0 = uv;
-                        });
-                }
-
-                else if (attribute.name == "TEXCOORD_1") {
-                    fastgltf::iterateAccessorWithIndex<glm::vec2>(
-                        gltfAsset,
-                        accessor,
-                        [&](glm::vec2 uv, std::size_t idx) -> void {
-                            submesh.vertices[idx].uv1 = uv;
-                        });
-                }
-
-                else if (attribute.name == "COLOR_0") {
+                    copyAttribute(accessor, &MeshVertex::tangent);
+                } else if (attribute.name == "TEXCOORD_0") {
+                    copyAttribute(accessor, &MeshVertex::uv0);
+                } else if (attribute.name == "TEXCOORD_1") {
+                    copyAttribute(accessor, &MeshVertex::uv1);
+                } else if (attribute.name == "COLOR_0") {
                     if (accessor.type == fastgltf::AccessorType::Vec3) {
                         fastgltf::iterateAccessorWithIndex<glm::vec3>(
                             gltfAsset,
                             accessor,
-                            [&](glm::vec3 color, std::size_t idx) -> void {
-                                submesh.vertices[idx].color = glm::vec4(color, 1.0f);
+                            [&](glm::vec3 const color, std::size_t element) -> void {
+                                submesh.vertices[element].color =
+                                    glm::vec4(color, 1.0f);
                             });
                     } else if (accessor.type == fastgltf::AccessorType::Vec4) {
-                        fastgltf::iterateAccessorWithIndex<glm::vec4>(
-                            gltfAsset,
-                            accessor,
-                            [&](glm::vec4 color, std::size_t idx) -> void {
-                                submesh.vertices[idx].color = color;
-                            });
+                        copyAttribute(accessor, &MeshVertex::color);
                     }
                 }
             }
@@ -583,6 +529,8 @@ auto loadMeshes(
             submesh.tangentsValid = hasNormals && hasTangents;
             mesh.submeshes.push_back(std::move(submesh));
         }
+
+        asset.meshes.push_back(std::move(mesh));
     }
 }
 
@@ -590,38 +538,30 @@ auto loadCameras(
     RenderAsset&           asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    asset.cameras.resize(gltfAsset.cameras.size());
+    asset.cameras.reserve(gltfAsset.cameras.size() + 1u);
 
     auto const cameraVisitor = overloads{
-        [&](fastgltf::Camera::Perspective const& p) -> CameraModel {
-            PerspectiveCamera perspectiveCamera{};
-            perspectiveCamera.yfov        = p.yfov;
-            perspectiveCamera.aspectRatio = p.aspectRatio;
-            perspectiveCamera.znear       = p.znear;
-            perspectiveCamera.zfar        = p.zfar;
-
-            return perspectiveCamera;
+        [](fastgltf::Camera::Perspective const& p) -> CameraModel {
+            return PerspectiveCamera{
+                .yfov        = p.yfov,
+                .aspectRatio = p.aspectRatio,
+                .znear       = p.znear,
+                .zfar        = p.zfar};
         },
-        [&](fastgltf::Camera::Orthographic const& o) -> CameraModel {
-            OrthographicCamera orthographicCamera{};
-            orthographicCamera.xmag  = o.xmag;
-            orthographicCamera.ymag  = o.ymag;
-            orthographicCamera.znear = o.znear;
-            orthographicCamera.zfar  = o.zfar;
-            return orthographicCamera;
+        [](fastgltf::Camera::Orthographic const& o) -> CameraModel {
+            return OrthographicCamera{
+                .xmag  = o.xmag,
+                .ymag  = o.ymag,
+                .znear = o.znear,
+                .zfar  = o.zfar};
         },
     };
 
-    for (std::size_t cameraIndex = 0u; cameraIndex < gltfAsset.cameras.size();
-         ++cameraIndex) {
-
-        auto const& gltfCamera = gltfAsset.cameras[cameraIndex];
-
-        asset.cameras[cameraIndex] =
-            Camera{.model = gltfCamera.camera.visit(cameraVisitor)};
+    for (auto const& gltfCamera : gltfAsset.cameras) {
+        asset.cameras.push_back(
+            Camera{.model = gltfCamera.camera.visit(cameraVisitor)});
     }
 
-    // final default camera
     asset.cameras.push_back(Camera{.model = PerspectiveCamera{}});
 }
 
@@ -629,17 +569,14 @@ auto loadNodes(
     RenderAsset&           asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    asset.nodes.resize(gltfAsset.nodes.size());
+    asset.nodes.reserve(gltfAsset.nodes.size());
 
-    for (std::size_t nodeIndex = 0u; nodeIndex < gltfAsset.nodes.size(); ++nodeIndex) {
-
-        auto const& gltfNode = gltfAsset.nodes[nodeIndex];
-
+    for (auto const& gltfNode : gltfAsset.nodes) {
         auto node = SceneNode{};
 
         node.childNodeIndices.reserve(gltfNode.children.size());
 
-        for (std::size_t const childIndex : gltfNode.children) {
+        for (auto const childIndex : gltfNode.children) {
             node.childNodeIndices.push_back(static_cast<std::uint32_t>(childIndex));
         }
 
@@ -650,21 +587,21 @@ auto loadNodes(
                 node.scale       = toGlm(trs.scale);
             },
             [&](fastgltf::math::fmat4x4 const&) -> void {
-                throw std::runtime_error("node transform not TRS");
+                throw std::runtime_error{"node transform not TRS"};
             },
         };
 
         gltfNode.transform.visit(visitor);
 
-        if (gltfNode.meshIndex.has_value()) {
+        if (gltfNode.meshIndex) {
             node.meshIndex = static_cast<std::uint32_t>(*gltfNode.meshIndex);
         }
 
-        if (gltfNode.cameraIndex.has_value()) {
+        if (gltfNode.cameraIndex) {
             node.cameraIndex = static_cast<std::uint32_t>(*gltfNode.cameraIndex);
         }
 
-        asset.nodes[nodeIndex] = std::move(node);
+        asset.nodes.push_back(std::move(node));
     }
 }
 
@@ -672,21 +609,17 @@ auto loadScenes(
     RenderAsset&           asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    asset.scenes.resize(gltfAsset.scenes.size());
+    asset.scenes.reserve(gltfAsset.scenes.size());
 
-    for (std::size_t sceneIndex = 0u; sceneIndex < gltfAsset.scenes.size();
-         ++sceneIndex) {
-
-        auto const& gltfScene = gltfAsset.scenes[sceneIndex];
-
+    for (auto const& gltfScene : gltfAsset.scenes) {
         auto sceneRoots = SceneRoots{};
         sceneRoots.rootNodeIndices.reserve(gltfScene.nodeIndices.size());
 
-        for (std::size_t const nodeIndex : gltfScene.nodeIndices) {
+        for (auto const nodeIndex : gltfScene.nodeIndices) {
             sceneRoots.rootNodeIndices.push_back(static_cast<std::uint32_t>(nodeIndex));
         }
 
-        asset.scenes[sceneIndex] = std::move(sceneRoots);
+        asset.scenes.push_back(std::move(sceneRoots));
     }
 
     asset.activeScene = static_cast<std::uint32_t>(gltfAsset.defaultScene.value_or(0u));
