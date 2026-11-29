@@ -101,7 +101,13 @@ auto createPipeline(
             .depthCompareOp   = vk::CompareOp::eLessOrEqual};
 
     auto const colorBlendAttachmentState = vk::PipelineColorBlendAttachmentState{
-        .blendEnable = false,
+        .blendEnable         = false,
+        .srcColorBlendFactor = vk::BlendFactor::eSrcAlpha,
+        .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+        .colorBlendOp        = vk::BlendOp::eAdd,
+        .srcAlphaBlendFactor = vk::BlendFactor::eOne,
+        .dstAlphaBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+        .alphaBlendOp        = vk::BlendOp::eAdd,
         .colorWriteMask =
             vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG
             | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
@@ -119,6 +125,8 @@ auto createPipeline(
         vk::DynamicState::ePolygonModeEXT,
         vk::DynamicState::eCullMode,
         vk::DynamicState::eFrontFace,
+        vk::DynamicState::eDepthWriteEnable,
+        vk::DynamicState::eColorBlendEnableEXT,
     };
 
     auto const pipelineDynamicStateCreateInfo =

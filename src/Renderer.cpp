@@ -231,7 +231,14 @@ auto Renderer::render(RenderableResources const& renderableResources) -> void
         frames.currentDescriptorSet(),
         {});
 
+    frames.cmd().setColorBlendEnableEXT(0, vk::False);
+    frames.cmd().setDepthWriteEnable(vk::True);
+
     recordDraws(renderableResources.opaqueDraws, renderableResources);
+
+    frames.cmd().setColorBlendEnableEXT(0, vk::True);
+    frames.cmd().setDepthWriteEnable(vk::False);
+
     recordDraws(renderableResources.transparentDraws, renderableResources);
 
     frames.cmd().endRendering();
