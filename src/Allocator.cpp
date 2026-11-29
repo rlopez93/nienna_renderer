@@ -1,6 +1,14 @@
 #include "Allocator.hpp"
 
-auto Allocator::createAllocator(
+#include "Command.hpp"
+#include "Device.hpp"
+#include "Instance.hpp"
+#include "PhysicalDevice.hpp"
+
+namespace
+{
+
+auto createAllocator(
     Instance&       instance,
     PhysicalDevice& physicalDevice,
     Device&         device) -> vma::raii::Allocator
@@ -17,6 +25,8 @@ auto Allocator::createAllocator(
             .vulkanApiVersion = vk::ApiVersion14}};
 }
 
+} // namespace
+
 Allocator::Allocator(
     Instance&       instance,
     PhysicalDevice& physicalDevice,
@@ -28,8 +38,6 @@ Allocator::Allocator(
 {
 }
 
-/*-- Create a buffer -*/
-[[nodiscard]]
 auto Allocator::createBuffer(
     vk::DeviceSize             bufferSize,
     vk::BufferUsageFlags2      usageFlags,
@@ -44,18 +52,96 @@ auto Allocator::createBuffer(
         vma::AllocationCreateInfo{.flags = allocationFlags, .usage = memoryUsage});
 }
 
-/*--
- * Create an image in GPU memory. This does not adding data to the image.
- * This is only creating the image in GPU memory.
- * See createImageAndUploadData for creating an image and uploading data.
--*/
-[[nodiscard]]
 auto Allocator::createImage(vk::ImageCreateInfo const& imageInfo) const
     -> vma::raii::Image
 {
     return allocator.createImage(
         imageInfo,
         vma::AllocationCreateInfo{.usage = vma::MemoryUsage::eGpuOnly});
+}
+
+auto Allocator::createStagingBuffer(std::span<std::byte const> data) -> vk::Buffer
+{
+    auto const bufferSize = static_cast<vk::DeviceSize>(data.size_bytes());
+
+    auto const& stagingBuffer = stagingBuffers.emplace_back(createBuffer(
+        bufferSize,
+        vk::BufferUsageFlagBits2::eTransferSrc,
+        vma::MemoryUsage::eCpuToGpu,
+        vma::AllocationCreateFlagBits::eMapped
+            | vma::AllocationCreateFlagBits::eHostAccessSequentialWrite));
+
+    stagingBuffer.getAllocation().copyFromMemory(data.data(), 0, bufferSize);
+
+    return *stagingBuffer;
+}
+
+auto Allocator::uploadBuffer(
+    Command&                   cmd,
+    std::span<std::byte const> data,
+    vk::BufferUsageFlags2      usageFlags) -> vma::raii::Buffer
+{
+    auto const stagingBuffer = createStagingBuffer(data);
+
+    auto const bufferSize = static_cast<vk::DeviceSize>(data.size_bytes());
+
+    auto buffer = createBuffer(
+        bufferSize,
+        usageFlags | vk::BufferUsageFlagBits2::eTransferDst,
+        vma::MemoryUsage::eAuto);
+
+    cmd.buffer.copyBuffer(stagingBuffer, *buffer, vk::BufferCopy{.size = bufferSize});
+
+    return buffer;
+}
+
+auto Allocator::uploadImage(
+    Command&                   cmd,
+    std::span<std::byte const> data,
+    vk::ImageCreateInfo        imageInfo) -> vma::raii::Image
+{
+    auto staging = createStagingBuffer(data);
+
+    imageInfo.usage |= vk::ImageUsageFlagBits::eTransferDst;
+
+    auto image = createImage(imageInfo);
+
+    vk::ImageSubresourceRange range{
+        .aspectMask     = vk::ImageAspectFlagBits::eColor,
+        .baseMipLevel   = 0,
+        .levelCount     = imageInfo.mipLevels,
+        .baseArrayLayer = 0,
+        .layerCount     = imageInfo.arrayLayers};
+
+    auto const preCopyBarrier = vk::ImageMemoryBarrier2{
+        .srcStageMask        = vk::PipelineStageFlagBits2::eNone,
+        .srcAccessMask       = vk::AccessFlagBits2::eNone,
+        .dstStageMask        = vk::PipelineStageFlagBits2::eTransfer,
+        .dstAccessMask       = vk::AccessFlagBits2::eTransferWrite,
+        .oldLayout           = vk::ImageLayout::eUndefined,
+        .newLayout           = vk::ImageLayout::eTransferDstOptimal,
+        .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .image               = *image,
+        .subresourceRange    = range};
+
+    cmd.buffer.pipelineBarrier2(
+        vk::DependencyInfo{}.setImageMemoryBarriers(preCopyBarrier));
+
+    cmd.buffer.copyBufferToImage(
+        staging,
+        *image,
+        vk::ImageLayout::eTransferDstOptimal,
+        vk::BufferImageCopy{
+            .imageSubresource =
+                vk::ImageSubresourceLayers{
+                    .aspectMask     = vk::ImageAspectFlagBits::eColor,
+                    .mipLevel       = 0,
+                    .baseArrayLayer = 0,
+                    .layerCount     = 1},
+            .imageExtent = imageInfo.extent});
+
+    return image;
 }
 
 /*--
