@@ -68,7 +68,6 @@ When changing these structs or bindings, keep the following in sync:
 - Transparent draws aren't sorted back to front, so overlapping blended surfaces can composite in the wrong order, and a double-sided blended material can blend its back faces over its front faces.
 - The shader transforms normals by the plain model matrix (wrong under non-uniform scale).
 - `findDepthFormat` prefers D16.
-- Textures are uploaded without mipmaps.
 - `sceneColorLdr` is allocated and recreated but never rendered to; `reflectShader`'s result is discarded; `processEvents` and `chooseSurfaceFormat` in `main.cpp` are unused.
 - Device creation requires unused extensions (e.g. `VK_EXT_host_image_copy`) and enables every supported feature.
 - The glTF parser declares IOR, specular and clearcoat but the loader never reads them; `KHR_texture_transform` isn't parsed.
