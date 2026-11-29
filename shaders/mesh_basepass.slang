@@ -130,7 +130,15 @@ PSOutput fragmentMain(VSOutput input) : SV_TARGET
         * g_frame.directionalLight.intensity
         * NdotL;
 
-    output.color = float4(lit, baseColor.a);
+    if ((mat.flags & kMaterialFlagAlphaMask) != 0u && baseColor.a < mat.alphaCutoff)
+    {
+        discard;
+    }
+
+    float alpha =
+        ((mat.flags & kMaterialFlagAlphaBlend) != 0u) ? baseColor.a : 1.0;
+
+    output.color = float4(lit, alpha);
     return output;
 }
 
