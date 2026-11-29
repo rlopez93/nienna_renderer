@@ -85,7 +85,7 @@ VSOutput vertexMain(VSInput input)
 }
 
 [shader("fragment")]
-PSOutput fragmentMain(VSOutput input) : SV_TARGET
+PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TARGET
 {
     PSOutput output;
 
@@ -95,6 +95,11 @@ PSOutput fragmentMain(VSOutput input) : SV_TARGET
     {
         output.color = input.color;
         return output;
+    }
+
+    if (!isFrontFace)
+    {
+        N = -N;
     }
 
     if (g_pc.debugView == 1u)
