@@ -8,6 +8,7 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include <glm/matrix.hpp>
 
 #include "RenderAsset.hpp"
 
@@ -93,6 +94,10 @@ auto visitNode(
                 .nodeIndex   = nodeIndex,
             });
 
+        auto const frontFace = glm::determinant(worldTransform) < 0.0f
+                                 ? vk::FrontFace::eClockwise
+                                 : vk::FrontFace::eCounterClockwise;
+
         for (auto const& [submeshIndex, submesh] :
              std::views::enumerate(asset.meshes[meshIndex].submeshes)) {
 
@@ -106,7 +111,8 @@ auto visitNode(
                     .geometryIndex = 0u,
                     .nodeInstanceIndex = nodeInstanceIndex,
                     .materialIndex     = submesh.materialIndex,
-                    .cullMode = asset.materials[submesh.materialIndex].core.cullMode,
+                    .cullMode  = asset.materials[submesh.materialIndex].core.cullMode,
+                    .frontFace = frontFace,
                 });
         }
     }
