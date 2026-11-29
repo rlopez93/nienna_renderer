@@ -28,7 +28,8 @@ struct RenderableResources {
         vma::raii::Buffer const& frameUBO,
         vma::raii::Buffer const& nodeInstancesSSBO) const;
 
-    std::vector<DrawItem> draws;
+    std::vector<DrawItem> opaqueDraws;
+    std::vector<DrawItem> transparentDraws;
 
     std::vector<vma::raii::Buffer> indexBuffers;
     std::vector<vma::raii::Buffer> vertexBuffers;

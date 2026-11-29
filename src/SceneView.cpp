@@ -101,19 +101,26 @@ auto visitNode(
         for (auto const& [submeshIndex, submesh] :
              std::views::enumerate(asset.meshes[meshIndex].submeshes)) {
 
-            sceneView.draws.push_back(
-                DrawItem{
-                    .indexCount    = static_cast<std::uint32_t>(submesh.indices.size()),
-                    .firstIndex    = 0u,
-                    .vertexOffset  = 0,
-                    .meshIndex     = meshIndex,
-                    .submeshIndex  = static_cast<std::uint32_t>(submeshIndex),
-                    .geometryIndex = 0u,
-                    .nodeInstanceIndex = nodeInstanceIndex,
-                    .materialIndex     = submesh.materialIndex,
-                    .cullMode  = asset.materials[submesh.materialIndex].core.cullMode,
-                    .frontFace = frontFace,
-                });
+            auto const& material = asset.materials[submesh.materialIndex];
+
+            auto const draw = DrawItem{
+                .indexCount        = static_cast<std::uint32_t>(submesh.indices.size()),
+                .firstIndex        = 0u,
+                .vertexOffset      = 0,
+                .meshIndex         = meshIndex,
+                .submeshIndex      = static_cast<std::uint32_t>(submeshIndex),
+                .geometryIndex     = 0u,
+                .nodeInstanceIndex = nodeInstanceIndex,
+                .materialIndex     = submesh.materialIndex,
+                .cullMode          = material.core.cullMode,
+                .frontFace         = frontFace,
+            };
+
+            if (material.core.alphaBlendEnable) {
+                sceneView.transparentDraws.push_back(draw);
+            } else {
+                sceneView.opaqueDraws.push_back(draw);
+            }
         }
     }
 
@@ -151,7 +158,8 @@ auto buildSceneView(RenderAsset const& asset) -> SceneView
             return static_cast<std::uint32_t>(mesh.submeshes.size());
         });
 
-    for (auto& draw : sceneView.draws) {
+    for (auto& draw :
+         std::views::concat(sceneView.opaqueDraws, sceneView.transparentDraws)) {
         draw.geometryIndex = meshOffsets[draw.meshIndex] + draw.submeshIndex;
     }
 

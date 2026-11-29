@@ -1,8 +1,11 @@
 #pragma once
 
+#include <vector>
+
 #include <vulkan/vulkan_raii.hpp>
 
 #include "DebugView.hpp"
+#include "DrawItem.hpp"
 #include "FrameContext.hpp"
 #include "RenderContext.hpp"
 #include "RendererConfig.hpp"
@@ -49,6 +52,10 @@ struct Renderer {
     FrameContext frames;
 
     DebugView debugView = DebugView::Shaded;
+
+    auto recordDraws(
+        std::vector<DrawItem> const& draws,
+        RenderableResources const&   renderableResources) -> void;
 
     auto        submit() -> void;
     auto        present() -> void;

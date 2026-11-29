@@ -28,7 +28,8 @@ struct CameraInstance {
 struct SceneView {
     std::uint32_t             sceneIndex = 0u;
     std::vector<NodeInstance> nodeInstances;
-    std::vector<DrawItem>     draws;
+    std::vector<DrawItem>     opaqueDraws;
+    std::vector<DrawItem>     transparentDraws;
 
     std::vector<CameraInstance> cameraInstances;
 

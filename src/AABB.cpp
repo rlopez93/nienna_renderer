@@ -1,6 +1,7 @@
 #include "AABB.hpp"
 
 #include <initializer_list>
+#include <ranges>
 
 #include <glm/common.hpp>
 #include <glm/ext/vector_float4.hpp>
@@ -63,7 +64,8 @@ auto computeSceneAABB(
 {
     auto sceneAABB = AABB{};
 
-    for (auto const& draw : sceneView.draws) {
+    for (auto const& draw :
+         std::views::concat(sceneView.opaqueDraws, sceneView.transparentDraws)) {
         auto const& submesh = asset.meshes[draw.meshIndex].submeshes[draw.submeshIndex];
         auto const& modelMatrix =
             sceneView.nodeInstances[draw.nodeInstanceIndex].modelMatrix;

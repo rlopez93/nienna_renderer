@@ -70,7 +70,8 @@ auto RenderableResources::create(
     Command&           command,
     Allocator&         allocator) -> void
 {
-    draws = sceneView.draws;
+    opaqueDraws      = sceneView.opaqueDraws;
+    transparentDraws = sceneView.transparentDraws;
 
     vertexBuffers.clear();
     indexBuffers.clear();

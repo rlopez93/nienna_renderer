@@ -231,7 +231,17 @@ auto Renderer::render(RenderableResources const& renderableResources) -> void
         frames.currentDescriptorSet(),
         {});
 
-    for (auto const& draw : renderableResources.draws) {
+    recordDraws(renderableResources.opaqueDraws, renderableResources);
+    recordDraws(renderableResources.transparentDraws, renderableResources);
+
+    frames.cmd().endRendering();
+}
+
+auto Renderer::recordDraws(
+    std::vector<DrawItem> const& draws,
+    RenderableResources const&   renderableResources) -> void
+{
+    for (auto const& draw : draws) {
 
         frames.cmd().setCullMode(draw.cullMode);
         frames.cmd().setFrontFace(draw.frontFace);
@@ -263,8 +273,6 @@ auto Renderer::render(RenderableResources const& renderableResources) -> void
         frames.cmd()
             .drawIndexed(draw.indexCount, 1, draw.firstIndex, draw.vertexOffset, 0);
     }
-
-    frames.cmd().endRendering();
 }
 
 auto Renderer::beginUiPass() -> void
