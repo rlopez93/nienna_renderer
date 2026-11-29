@@ -91,12 +91,6 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
 
     float3 N = normalize(input.normal);
 
-    if (dot(N, N) < 1e-5)
-    {
-        output.color = input.color;
-        return output;
-    }
-
     if (!isFrontFace)
     {
         N = -N;
