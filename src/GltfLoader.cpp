@@ -692,15 +692,17 @@ auto loadScenes(
     asset.activeScene = static_cast<std::uint32_t>(gltfAsset.defaultScene.value_or(0u));
 }
 
-auto extractAsset(
-    fastgltf::Asset const&       gltfAsset,
-    std::filesystem::path const& directory) -> RenderAsset
+} // namespace
+
+auto getAsset(std::filesystem::path const& gltfPath) -> RenderAsset
 {
+    auto const gltfAsset = parseGltfAsset(gltfPath);
+
     auto asset = RenderAsset{};
 
     makeDefaultTextures(asset);
 
-    auto const texRemap = loadTextures(asset, gltfAsset, directory);
+    auto const texRemap = loadTextures(asset, gltfAsset, gltfPath.parent_path());
     auto const matRemap = loadMaterials(asset, gltfAsset, texRemap);
 
     loadMeshes(asset, gltfAsset, matRemap);
@@ -709,13 +711,4 @@ auto extractAsset(
     loadScenes(asset, gltfAsset);
 
     return asset;
-}
-
-} // namespace
-
-auto getAsset(std::filesystem::path const& gltfPath) -> RenderAsset
-{
-    auto const gltfAsset = parseGltfAsset(gltfPath);
-
-    return extractAsset(gltfAsset, gltfPath.parent_path());
 }
