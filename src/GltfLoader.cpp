@@ -579,6 +579,7 @@ auto loadMeshes(
                 generateFlatNormals(submesh);
             }
 
+            // TODO: generate tangents (MikkTSpace) when needed.
             submesh.tangentsValid = hasNormals && hasTangents;
             mesh.submeshes.push_back(std::move(submesh));
         }
@@ -710,21 +711,11 @@ auto extractAsset(
     return asset;
 }
 
-auto postProcessAsset(RenderAsset&) -> void
-{
-    // TODO:
-    // - Generate tangents (MikkTSpace) when needed.
-}
-
 } // namespace
 
 auto getAsset(std::filesystem::path const& gltfPath) -> RenderAsset
 {
     auto const gltfAsset = parseGltfAsset(gltfPath);
 
-    auto asset = extractAsset(gltfAsset, gltfPath.parent_path());
-
-    postProcessAsset(asset);
-
-    return asset;
+    return extractAsset(gltfAsset, gltfPath.parent_path());
 }
