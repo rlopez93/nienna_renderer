@@ -141,7 +141,7 @@ auto buildSceneView(RenderAsset const& asset) -> SceneView
         asset.meshes.end(),
         meshOffsets.begin() + 1,
         std::plus<>{},
-        [](Mesh const& mesh) {
+        [](Mesh const& mesh) -> std::uint32_t {
             return static_cast<std::uint32_t>(mesh.submeshes.size());
         });
 
