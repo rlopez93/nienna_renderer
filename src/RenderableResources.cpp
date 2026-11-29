@@ -7,6 +7,8 @@
 #include "ShaderInterfaceTypes.hpp"
 #include <tracy/Tracy.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <ranges>
 #include <vector>
@@ -130,38 +132,36 @@ auto RenderableResources::create(
         packedMaterials,
         vk::BufferUsageFlagBits2::eStorageBuffer);
 
-    for (Texture const& texture : asset.textures) {
+    for (auto const& texture : asset.textures) {
+        auto const mipLevels =
+            static_cast<std::uint32_t>(std::floor(
+                std::log2(std::max(texture.extent.width, texture.extent.height))))
+            + 1u;
 
-        vk::Extent3D const extent3D{
-            .width  = texture.extent.width,
-            .height = texture.extent.height,
-            .depth  = 1u};
-
-        vk::ImageCreateInfo imageInfo{};
-        imageInfo.flags = vk::ImageCreateFlagBits::eMutableFormat;
-
-        imageInfo.imageType = vk::ImageType::e2D;
-        imageInfo.format    = vk::Format::eR8G8B8A8Unorm;
-
-        imageInfo.extent      = extent3D;
-        imageInfo.mipLevels   = 1u;
-        imageInfo.arrayLayers = 1u;
-
-        imageInfo.samples = vk::SampleCountFlagBits::e1;
-        imageInfo.tiling  = vk::ImageTiling::eOptimal;
-
-        imageInfo.usage = vk::ImageUsageFlagBits::eSampled;
+        auto const imageInfo = vk::ImageCreateInfo{
+            .flags     = vk::ImageCreateFlagBits::eMutableFormat,
+            .imageType = vk::ImageType::e2D,
+            .format    = vk::Format::eR8G8B8A8Unorm,
+            .extent =
+                vk::Extent3D{
+                    .width  = texture.extent.width,
+                    .height = texture.extent.height,
+                    .depth  = 1u},
+            .mipLevels   = mipLevels,
+            .arrayLayers = 1u,
+            .samples     = vk::SampleCountFlagBits::e1,
+            .tiling      = vk::ImageTiling::eOptimal,
+            .usage       = vk::ImageUsageFlagBits::eSampled};
 
         textureImages.push_back(
             allocator.createImageAndUploadData(command, texture.rgba8, imageInfo));
 
-        vk::ImageSubresourceRange range{};
-        range.aspectMask = vk::ImageAspectFlagBits::eColor;
-
-        range.baseMipLevel   = 0u;
-        range.levelCount     = 1u;
-        range.baseArrayLayer = 0u;
-        range.layerCount     = 1u;
+        auto const range = vk::ImageSubresourceRange{
+            .aspectMask     = vk::ImageAspectFlagBits::eColor,
+            .baseMipLevel   = 0u,
+            .levelCount     = mipLevels,
+            .baseArrayLayer = 0u,
+            .layerCount     = 1u};
 
         srgbTextureImageViews.push_back(device.handle.createImageView(
             vk::ImageViewCreateInfo{

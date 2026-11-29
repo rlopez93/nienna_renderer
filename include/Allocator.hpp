@@ -1,5 +1,11 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <ranges>
+#include <vector>
+
 #include <vulkan/vulkan_raii.hpp>
 
 #include "Command.hpp"
@@ -70,7 +76,8 @@ auto Allocator::createImageAndUploadData(
 {
     auto staging = createStagingBuffer(vectorData);
 
-    imageInfo.setUsage(imageInfo.usage | vk::ImageUsageFlagBits::eTransferDst);
+    imageInfo.usage |=
+        vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eTransferSrc;
 
     auto image = createImage(imageInfo);
 
@@ -109,21 +116,98 @@ auto Allocator::createImageAndUploadData(
                     .layerCount     = 1},
             .imageExtent = imageInfo.extent});
 
-    auto const postCopyBarrier = vk::ImageMemoryBarrier2{
-        .srcStageMask        = vk::PipelineStageFlagBits2::eTransfer,
-        .srcAccessMask       = vk::AccessFlagBits2::eTransferWrite,
-        .dstStageMask        = vk::PipelineStageFlagBits2::eFragmentShader
-                             | vk::PipelineStageFlagBits2::eComputeShader,
-        .dstAccessMask       = vk::AccessFlagBits2::eShaderSampledRead,
-        .oldLayout           = vk::ImageLayout::eTransferDstOptimal,
-        .newLayout           = vk::ImageLayout::eShaderReadOnlyOptimal,
-        .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
-        .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
-        .image               = *image,
-        .subresourceRange    = range};
+    auto const mipRange = [](std::uint32_t baseLevel,
+                             std::uint32_t levelCount) -> vk::ImageSubresourceRange {
+        return vk::ImageSubresourceRange{
+            .aspectMask     = vk::ImageAspectFlagBits::eColor,
+            .baseMipLevel   = baseLevel,
+            .levelCount     = levelCount,
+            .baseArrayLayer = 0,
+            .layerCount     = 1};
+    };
+
+    auto const mipLayers = [](std::uint32_t level) -> vk::ImageSubresourceLayers {
+        return vk::ImageSubresourceLayers{
+            .aspectMask     = vk::ImageAspectFlagBits::eColor,
+            .mipLevel       = level,
+            .baseArrayLayer = 0,
+            .layerCount     = 1};
+    };
+
+    auto const mipExtent = [&imageInfo](std::uint32_t level) -> vk::Offset3D {
+        return vk::Offset3D{
+            .x = static_cast<std::int32_t>(
+                std::max(imageInfo.extent.width >> level, 1u)),
+            .y = static_cast<std::int32_t>(
+                std::max(imageInfo.extent.height >> level, 1u)),
+            .z = 1};
+    };
+
+    for (auto const level : std::views::iota(1u, imageInfo.mipLevels)) {
+        auto const blitSrcBarrier = vk::ImageMemoryBarrier2{
+            .srcStageMask        = vk::PipelineStageFlagBits2::eTransfer,
+            .srcAccessMask       = vk::AccessFlagBits2::eTransferWrite,
+            .dstStageMask        = vk::PipelineStageFlagBits2::eTransfer,
+            .dstAccessMask       = vk::AccessFlagBits2::eTransferRead,
+            .oldLayout           = vk::ImageLayout::eTransferDstOptimal,
+            .newLayout           = vk::ImageLayout::eTransferSrcOptimal,
+            .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+            .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+            .image               = *image,
+            .subresourceRange    = mipRange(level - 1u, 1u)};
+
+        cmd.buffer.pipelineBarrier2(
+            vk::DependencyInfo{}.setImageMemoryBarriers(blitSrcBarrier));
+
+        cmd.buffer.blitImage(
+            *image,
+            vk::ImageLayout::eTransferSrcOptimal,
+            *image,
+            vk::ImageLayout::eTransferDstOptimal,
+            vk::ImageBlit{
+                .srcSubresource = mipLayers(level - 1u),
+                .srcOffsets     = std::array{vk::Offset3D{}, mipExtent(level - 1u)},
+                .dstSubresource = mipLayers(level),
+                .dstOffsets     = std::array{vk::Offset3D{}, mipExtent(level)}},
+            vk::Filter::eLinear);
+    }
+
+    auto const lastLevel = imageInfo.mipLevels - 1u;
+
+    auto finalBarriers = std::vector<vk::ImageMemoryBarrier2>{};
+
+    if (lastLevel > 0u) {
+        finalBarriers.push_back(
+            vk::ImageMemoryBarrier2{
+                .srcStageMask        = vk::PipelineStageFlagBits2::eTransfer,
+                .srcAccessMask       = vk::AccessFlagBits2::eNone,
+                .dstStageMask        = vk::PipelineStageFlagBits2::eFragmentShader
+                                     | vk::PipelineStageFlagBits2::eComputeShader,
+                .dstAccessMask       = vk::AccessFlagBits2::eShaderSampledRead,
+                .oldLayout           = vk::ImageLayout::eTransferSrcOptimal,
+                .newLayout           = vk::ImageLayout::eShaderReadOnlyOptimal,
+                .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+                .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+                .image               = *image,
+                .subresourceRange    = mipRange(0u, lastLevel)});
+    }
+
+    finalBarriers.push_back(
+        vk::ImageMemoryBarrier2{
+            .srcStageMask        = vk::PipelineStageFlagBits2::eTransfer,
+            .srcAccessMask       = vk::AccessFlagBits2::eTransferWrite,
+            .dstStageMask        = vk::PipelineStageFlagBits2::eFragmentShader
+                                 | vk::PipelineStageFlagBits2::eComputeShader,
+            .dstAccessMask       = vk::AccessFlagBits2::eShaderSampledRead,
+            .oldLayout           = vk::ImageLayout::eTransferDstOptimal,
+            .newLayout           = vk::ImageLayout::eShaderReadOnlyOptimal,
+            .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+            .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+            .image               = *image,
+            .subresourceRange    = mipRange(lastLevel, 1u)});
 
     cmd.buffer.pipelineBarrier2(
-        vk::DependencyInfo{}.setImageMemoryBarriers(postCopyBarrier));
+        vk::DependencyInfo{}.setImageMemoryBarriers(finalBarriers));
 
     return image;
 }
