@@ -10,3 +10,4 @@ imgui.ini
 *.spv
 shaders/*.slang.vert
 shaders/*.slang.frag
+CLAUDE.local.md
