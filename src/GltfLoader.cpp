@@ -118,35 +118,49 @@ auto mapMagFilter(fastgltf::Filter magFilter) -> vk::Filter
 struct MinFilter {
     vk::Filter            filter;
     vk::SamplerMipmapMode mipmapMode;
+    float                 maxLod;
 };
 
 auto mapMinFilter(fastgltf::Filter minFilter) -> MinFilter
 {
     switch (minFilter) {
     case fastgltf::Filter::Nearest:
+        return {
+            .filter     = vk::Filter::eNearest,
+            .mipmapMode = vk::SamplerMipmapMode::eNearest,
+            .maxLod     = 0.25f};
     case fastgltf::Filter::NearestMipMapNearest:
         return {
             .filter     = vk::Filter::eNearest,
-            .mipmapMode = vk::SamplerMipmapMode::eNearest};
+            .mipmapMode = vk::SamplerMipmapMode::eNearest,
+            .maxLod     = VK_LOD_CLAMP_NONE};
     case fastgltf::Filter::Linear:
+        return {
+            .filter     = vk::Filter::eLinear,
+            .mipmapMode = vk::SamplerMipmapMode::eNearest,
+            .maxLod     = 0.25f};
     case fastgltf::Filter::LinearMipMapNearest:
         return {
             .filter     = vk::Filter::eLinear,
-            .mipmapMode = vk::SamplerMipmapMode::eNearest};
+            .mipmapMode = vk::SamplerMipmapMode::eNearest,
+            .maxLod     = VK_LOD_CLAMP_NONE};
     case fastgltf::Filter::NearestMipMapLinear:
         return {
             .filter     = vk::Filter::eNearest,
-            .mipmapMode = vk::SamplerMipmapMode::eLinear};
+            .mipmapMode = vk::SamplerMipmapMode::eLinear,
+            .maxLod     = VK_LOD_CLAMP_NONE};
     case fastgltf::Filter::LinearMipMapLinear:
         return {
             .filter     = vk::Filter::eLinear,
-            .mipmapMode = vk::SamplerMipmapMode::eLinear};
+            .mipmapMode = vk::SamplerMipmapMode::eLinear,
+            .maxLod     = VK_LOD_CLAMP_NONE};
     }
 
     // fastgltf casts the JSON number without validating it
     return {
         .filter     = vk::Filter::eLinear,
-        .mipmapMode = vk::SamplerMipmapMode::eLinear};
+        .mipmapMode = vk::SamplerMipmapMode::eLinear,
+        .maxLod     = VK_LOD_CLAMP_NONE};
 }
 
 auto makeSamplerInfo(
@@ -172,6 +186,7 @@ auto makeSamplerInfo(
         auto const minFilter   = mapMinFilter(*sampler.minFilter);
         samplerInfo.minFilter  = minFilter.filter;
         samplerInfo.mipmapMode = minFilter.mipmapMode;
+        samplerInfo.maxLod     = minFilter.maxLod;
     }
 
     return samplerInfo;
