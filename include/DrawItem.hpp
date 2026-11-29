@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <glm/vec4.hpp>
+#include <vulkan/vulkan.hpp>
 
 struct DrawItem {
     uint32_t indexCount   = 0u;
@@ -15,4 +16,6 @@ struct DrawItem {
 
     uint32_t nodeInstanceIndex = 0u;
     uint32_t materialIndex     = 0u;
+
+    vk::CullModeFlags cullMode = vk::CullModeFlagBits::eBack;
 };

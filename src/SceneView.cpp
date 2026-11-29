@@ -106,6 +106,7 @@ auto visitNode(
                     .geometryIndex = 0u,
                     .nodeInstanceIndex = nodeInstanceIndex,
                     .materialIndex     = submesh.materialIndex,
+                    .cullMode = asset.materials[submesh.materialIndex].core.cullMode,
                 });
         }
     }
