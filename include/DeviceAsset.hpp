@@ -5,10 +5,8 @@
 #include "Command.hpp"
 #include "Device.hpp"
 
-#include <unordered_map>
 #include <vector>
 
-#include <vulkan/vulkan_hash.hpp>
 #include <vulkan/vulkan_raii.hpp>
 
 struct DevicePrimitive {
@@ -19,6 +17,13 @@ struct DevicePrimitive {
 
 struct DeviceMesh {
     std::vector<DevicePrimitive> primitives;
+};
+
+struct DeviceTexture {
+    vma::raii::Image    image      = nullptr;
+    vk::raii::ImageView srgbView   = nullptr;
+    vk::raii::ImageView linearView = nullptr;
+    vk::Sampler         sampler;
 };
 
 struct DeviceAsset {
@@ -34,16 +39,10 @@ struct DeviceAsset {
         vma::raii::Buffer const& frameUBO,
         vma::raii::Buffer const& meshInstancesSSBO) const;
 
-    std::vector<DeviceMesh> meshes;
-
-    std::vector<vma::raii::Image>    textureImages;
-    std::vector<vk::raii::ImageView> srgbTextureImageViews;
-    std::vector<vk::raii::ImageView> linearTextureImageViews;
+    std::vector<DeviceMesh>    meshes;
+    std::vector<DeviceTexture> textures;
 
     vma::raii::Buffer materialsSSBO = nullptr;
 
-    std::vector<vk::Sampler>       samplerHandles;
     std::vector<vk::raii::Sampler> uniqueSamplers;
-
-    std::unordered_map<vk::SamplerCreateInfo, std::uint32_t> samplerCache;
 };

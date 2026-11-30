@@ -11,7 +11,10 @@
 #include <cmath>
 #include <cstdint>
 #include <ranges>
+#include <unordered_map>
 #include <vector>
+
+#include <vulkan/vulkan_hash.hpp>
 
 namespace
 {
@@ -172,19 +175,12 @@ auto DeviceAsset::create(
     meshes.clear();
     meshes.reserve(asset.meshes.size());
 
-    textureImages.clear();
-    srgbTextureImageViews.clear();
-    linearTextureImageViews.clear();
+    textures.clear();
+    textures.reserve(asset.textures.size());
 
-    textureImages.reserve(asset.textures.size());
-    srgbTextureImageViews.reserve(asset.textures.size());
-    linearTextureImageViews.reserve(asset.textures.size());
-
-    samplerHandles.clear();
     uniqueSamplers.clear();
-    samplerCache.clear();
 
-    samplerHandles.resize(asset.textures.size());
+    auto samplerCache = SamplerCache{};
 
     command.beginSingleTime();
 
@@ -253,8 +249,6 @@ auto DeviceAsset::create(
 
         generateMipmaps(command.buffer, *image, imageInfo);
 
-        textureImages.push_back(std::move(image));
-
         auto const range = vk::ImageSubresourceRange{
             .aspectMask     = vk::ImageAspectFlagBits::eColor,
             .baseMipLevel   = 0u,
@@ -262,34 +256,37 @@ auto DeviceAsset::create(
             .baseArrayLayer = 0u,
             .layerCount     = 1u};
 
-        srgbTextureImageViews.push_back(device.handle.createImageView(
+        auto srgbView = device.handle.createImageView(
             vk::ImageViewCreateInfo{
-                .image            = *textureImages.back(),
+                .image            = *image,
                 .viewType         = vk::ImageViewType::e2D,
                 .format           = vk::Format::eR8G8B8A8Srgb,
-                .subresourceRange = range}));
+                .subresourceRange = range});
 
-        linearTextureImageViews.push_back(device.handle.createImageView(
+        auto linearView = device.handle.createImageView(
             vk::ImageViewCreateInfo{
-                .image            = *textureImages.back(),
+                .image            = *image,
                 .viewType         = vk::ImageViewType::e2D,
                 .format           = vk::Format::eR8G8B8A8Unorm,
-                .subresourceRange = range}));
-    }
+                .subresourceRange = range});
 
-    command.endSingleTime(device);
-    allocator.freeStagingBuffers();
-
-    for (auto const& [textureIndex, texture] : std::views::enumerate(asset.textures)) {
-
-        std::uint32_t const uniqueSamplerIndex = getOrCreateSamplerIndex(
+        auto const uniqueSamplerIndex = getOrCreateSamplerIndex(
             device,
             texture.samplerInfo,
             samplerCache,
             uniqueSamplers);
 
-        samplerHandles[textureIndex] = *uniqueSamplers[uniqueSamplerIndex];
+        textures.push_back(
+            DeviceTexture{
+                .image      = std::move(image),
+                .srgbView   = std::move(srgbView),
+                .linearView = std::move(linearView),
+                .sampler    = *uniqueSamplers[uniqueSamplerIndex],
+            });
     }
+
+    command.endSingleTime(device);
+    allocator.freeStagingBuffers();
 }
 
 void DeviceAsset::updateDescriptorSet(
@@ -342,15 +339,34 @@ void DeviceAsset::updateDescriptorSet(
             .descriptorType  = vk::DescriptorType::eStorageBuffer}
             .setBufferInfo(materialsBufferInfo));
 
-    std::vector<vk::DescriptorImageInfo> srgbTextureImageViewInfos;
-    srgbTextureImageViewInfos.reserve(srgbTextureImageViews.size());
+    auto srgbTextureImageViewInfos   = std::vector<vk::DescriptorImageInfo>{};
+    auto linearTextureImageViewInfos = std::vector<vk::DescriptorImageInfo>{};
+    auto samplerDescriptorInfos      = std::vector<vk::DescriptorImageInfo>{};
 
-    for (auto const& srgbView : srgbTextureImageViews) {
-        srgbTextureImageViewInfos.emplace_back(
+    srgbTextureImageViewInfos.reserve(textures.size());
+    linearTextureImageViewInfos.reserve(textures.size());
+    samplerDescriptorInfos.reserve(textures.size());
+
+    for (auto const& texture : textures) {
+        srgbTextureImageViewInfos.push_back(
             vk::DescriptorImageInfo{
                 .sampler     = vk::Sampler{},
-                .imageView   = *srgbView,
+                .imageView   = *texture.srgbView,
                 .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+            });
+
+        linearTextureImageViewInfos.push_back(
+            vk::DescriptorImageInfo{
+                .sampler     = vk::Sampler{},
+                .imageView   = *texture.linearView,
+                .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+            });
+
+        samplerDescriptorInfos.push_back(
+            vk::DescriptorImageInfo{
+                .sampler     = texture.sampler,
+                .imageView   = vk::ImageView{},
+                .imageLayout = vk::ImageLayout{},
             });
     }
 
@@ -362,18 +378,6 @@ void DeviceAsset::updateDescriptorSet(
             .descriptorType  = vk::DescriptorType::eSampledImage}
             .setImageInfo(srgbTextureImageViewInfos));
 
-    std::vector<vk::DescriptorImageInfo> linearTextureImageViewInfos;
-    linearTextureImageViewInfos.reserve(linearTextureImageViews.size());
-
-    for (auto const& linearView : linearTextureImageViews) {
-        linearTextureImageViewInfos.emplace_back(
-            vk::DescriptorImageInfo{
-                .sampler     = vk::Sampler{},
-                .imageView   = *linearView,
-                .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
-            });
-    }
-
     descriptorWrites.emplace_back(
         vk::WriteDescriptorSet{
             .dstSet          = descriptorSet,
@@ -381,18 +385,6 @@ void DeviceAsset::updateDescriptorSet(
             .dstArrayElement = 0,
             .descriptorType  = vk::DescriptorType::eSampledImage}
             .setImageInfo(linearTextureImageViewInfos));
-
-    std::vector<vk::DescriptorImageInfo> samplerDescriptorInfos;
-    samplerDescriptorInfos.reserve(samplerHandles.size());
-
-    for (vk::Sampler sampler : samplerHandles) {
-        samplerDescriptorInfos.emplace_back(
-            vk::DescriptorImageInfo{
-                .sampler     = sampler,
-                .imageView   = vk::ImageView{},
-                .imageLayout = vk::ImageLayout{},
-            });
-    }
 
     descriptorWrites.emplace_back(
         vk::WriteDescriptorSet{
