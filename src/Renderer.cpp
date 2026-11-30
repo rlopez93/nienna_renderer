@@ -1,10 +1,10 @@
 #include "Renderer.hpp"
-#include "DebugView.hpp"
 #include "DeviceAsset.hpp"
 #include "Pipeline.hpp"
 #include "PipelineLayout.hpp"
 #include "ShaderInterfaceTypes.hpp"
 #include "Utility.hpp"
+#include "ViewMode.hpp"
 
 #include <tracy/Tracy.hpp>
 
@@ -214,7 +214,7 @@ auto Renderer::render(DeviceAsset const& deviceAsset) -> void
     frames.cmd().setScissorWithCount(
         vk::Rect2D{.offset = vk::Offset2D{.x = 0, .y = 0}, .extent = context.extent()});
 
-    if (debugView == DebugView::Wireframe) {
+    if (viewMode == ViewMode::Wireframe) {
         frames.cmd().setPolygonModeEXT(vk::PolygonMode::eLine);
     }
 
@@ -266,7 +266,7 @@ auto Renderer::recordDraws(
         auto pushConstant = PushConstants{
             .meshInstanceIndex = draw.meshInstanceIndex,
             .materialIndex     = draw.materialIndex,
-            .debugView         = static_cast<uint32_t>(debugView)};
+            .viewMode          = static_cast<uint32_t>(viewMode)};
 
         frames.cmd().pushConstants2(
             vk::PushConstantsInfo{
@@ -432,17 +432,17 @@ auto Renderer::currentMeshInstancesSSBO() -> vma::raii::Buffer&
     return frames.meshInstancesSSBO[frames.current()];
 }
 
-void Renderer::cycleDebugView()
+void Renderer::cycleViewMode()
 {
-    switch (debugView) {
-    case DebugView::Shaded:
-        debugView = DebugView::Normals;
+    switch (viewMode) {
+    case ViewMode::Shaded:
+        viewMode = ViewMode::Normals;
         break;
-    case DebugView::Normals:
-        debugView = DebugView::Wireframe;
+    case ViewMode::Normals:
+        viewMode = ViewMode::Wireframe;
         break;
-    case DebugView::Wireframe:
-        debugView = DebugView::Shaded;
+    case ViewMode::Wireframe:
+        viewMode = ViewMode::Shaded;
         break;
     }
 }

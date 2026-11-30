@@ -5,10 +5,9 @@ namespace
 {
 
 [[nodiscard]]
-auto packTextureTransform2DData(UVTransform2D const& transform)
-    -> TextureTransform2DData
+auto packTextureTransformData(TextureTransform const& transform) -> TextureTransformData
 {
-    TextureTransform2DData data{};
+    TextureTransformData data{};
 
     data.offset   = transform.offset;
     data.scale    = transform.scale;
@@ -19,13 +18,13 @@ auto packTextureTransform2DData(UVTransform2D const& transform)
 }
 
 [[nodiscard]]
-auto packTextureRefData(TextureRef const& textureRef) -> TextureRefData
+auto packTextureInfoData(TextureInfo const& textureInfo) -> TextureInfoData
 {
-    TextureRefData data{};
+    TextureInfoData data{};
 
-    data.textureIndex = textureRef.textureIndex;
-    data.texCoord     = textureRef.texCoord;
-    data.transform    = packTextureTransform2DData(textureRef.uvTransform);
+    data.textureIndex = textureInfo.textureIndex;
+    data.texCoord     = textureInfo.texCoord;
+    data.transform    = packTextureTransformData(textureInfo.uvTransform);
 
     return data;
 }
@@ -82,20 +81,20 @@ auto packMaterialData(Material const& material) -> MaterialData
         packed.flags |= kMaterialFlagClearcoat;
     }
 
-    packed.baseColorTexture = packTextureRefData(material.core.baseColorTexture);
+    packed.baseColorTexture = packTextureInfoData(material.core.baseColorTexture);
     packed.metallicRoughnessTexture =
-        packTextureRefData(material.core.metallicRoughnessTexture);
-    packed.normalTexture    = packTextureRefData(material.core.normalTexture);
-    packed.occlusionTexture = packTextureRefData(material.core.occlusionTexture);
-    packed.emissiveTexture  = packTextureRefData(material.core.emissiveTexture);
-    packed.specularTexture  = packTextureRefData(material.specular.specularTexture);
+        packTextureInfoData(material.core.metallicRoughnessTexture);
+    packed.normalTexture    = packTextureInfoData(material.core.normalTexture);
+    packed.occlusionTexture = packTextureInfoData(material.core.occlusionTexture);
+    packed.emissiveTexture  = packTextureInfoData(material.core.emissiveTexture);
+    packed.specularTexture  = packTextureInfoData(material.specular.specularTexture);
     packed.specularColorTexture =
-        packTextureRefData(material.specular.specularColorTexture);
-    packed.clearcoatTexture = packTextureRefData(material.clearcoat.clearcoatTexture);
+        packTextureInfoData(material.specular.specularColorTexture);
+    packed.clearcoatTexture = packTextureInfoData(material.clearcoat.clearcoatTexture);
     packed.clearcoatRoughnessTexture =
-        packTextureRefData(material.clearcoat.clearcoatRoughnessTexture);
+        packTextureInfoData(material.clearcoat.clearcoatRoughnessTexture);
     packed.clearcoatNormalTexture =
-        packTextureRefData(material.clearcoat.clearcoatNormalTexture);
+        packTextureInfoData(material.clearcoat.clearcoatNormalTexture);
 
     return packed;
 }

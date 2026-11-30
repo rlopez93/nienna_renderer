@@ -315,13 +315,13 @@ auto makeDefaultTextures(Asset& asset) -> void
     asset.textures.push_back(solid(128u, 128u, 255u));
 }
 
-auto makeTextureRef(
-    fastgltf::TextureInfo const&      textureInfo,
-    std::vector<std::uint32_t> const& texRemap) -> TextureRef
+auto makeTextureInfo(
+    fastgltf::TextureInfo const&      gltfTextureInfo,
+    std::vector<std::uint32_t> const& texRemap) -> TextureInfo
 {
-    return TextureRef{
-        .textureIndex = texRemap[textureInfo.textureIndex],
-        .texCoord     = static_cast<std::uint32_t>(textureInfo.texCoordIndex)};
+    return TextureInfo{
+        .textureIndex = texRemap[gltfTextureInfo.textureIndex],
+        .texCoord     = static_cast<std::uint32_t>(gltfTextureInfo.texCoordIndex)};
 }
 
 auto loadTextures(
@@ -368,30 +368,30 @@ auto loadMaterials(
 
         if (gltfMaterial.pbrData.baseColorTexture) {
             material.core.baseColorTexture =
-                makeTextureRef(*gltfMaterial.pbrData.baseColorTexture, texRemap);
+                makeTextureInfo(*gltfMaterial.pbrData.baseColorTexture, texRemap);
         }
 
         if (gltfMaterial.pbrData.metallicRoughnessTexture) {
-            material.core.metallicRoughnessTexture = makeTextureRef(
+            material.core.metallicRoughnessTexture = makeTextureInfo(
                 *gltfMaterial.pbrData.metallicRoughnessTexture,
                 texRemap);
         }
 
         if (gltfMaterial.normalTexture) {
             auto const& info            = *gltfMaterial.normalTexture;
-            material.core.normalTexture = makeTextureRef(info, texRemap);
+            material.core.normalTexture = makeTextureInfo(info, texRemap);
             material.core.normalScale   = info.scale;
         }
 
         if (gltfMaterial.occlusionTexture) {
             auto const& info                = *gltfMaterial.occlusionTexture;
-            material.core.occlusionTexture  = makeTextureRef(info, texRemap);
+            material.core.occlusionTexture  = makeTextureInfo(info, texRemap);
             material.core.occlusionStrength = info.strength;
         }
 
         if (gltfMaterial.emissiveTexture) {
             material.core.emissiveTexture =
-                makeTextureRef(*gltfMaterial.emissiveTexture, texRemap);
+                makeTextureInfo(*gltfMaterial.emissiveTexture, texRemap);
         }
 
         material.core.emissiveFactor = toGlm(gltfMaterial.emissiveFactor);
@@ -425,7 +425,7 @@ auto loadMaterials(
 
 auto generateFlatNormals(Primitive& primitive) -> void
 {
-    auto vertices = std::vector<MeshVertex>{};
+    auto vertices = std::vector<Vertex>{};
     vertices.reserve(primitive.indices.size());
 
     for (auto const index : primitive.indices) {
@@ -479,7 +479,7 @@ auto loadMeshes(
 
             auto const copyAttribute = [&]<typename T>(
                                            fastgltf::Accessor const& accessor,
-                                           T MeshVertex::* field) -> void {
+                                           T Vertex::* field) -> void {
                 fastgltf::iterateAccessorWithIndex<T>(
                     gltfAsset,
                     accessor,
@@ -492,7 +492,7 @@ auto loadMeshes(
                 gltfAsset.accessors[positionAttribute->accessorIndex];
             primitive.vertices.resize(positionAccessor.count);
 
-            copyAttribute(positionAccessor, &MeshVertex::position);
+            copyAttribute(positionAccessor, &Vertex::position);
 
             // indices assumed present (GenerateMeshIndices)
             auto const& indexAccessor =
@@ -513,14 +513,14 @@ auto loadMeshes(
 
                 if (attribute.name == "NORMAL") {
                     hasNormals = true;
-                    copyAttribute(accessor, &MeshVertex::normal);
+                    copyAttribute(accessor, &Vertex::normal);
                 } else if (attribute.name == "TANGENT") {
                     hasTangents = true;
-                    copyAttribute(accessor, &MeshVertex::tangent);
+                    copyAttribute(accessor, &Vertex::tangent);
                 } else if (attribute.name == "TEXCOORD_0") {
-                    copyAttribute(accessor, &MeshVertex::uv0);
+                    copyAttribute(accessor, &Vertex::uv0);
                 } else if (attribute.name == "TEXCOORD_1") {
-                    copyAttribute(accessor, &MeshVertex::uv1);
+                    copyAttribute(accessor, &Vertex::uv1);
                 } else if (attribute.name == "COLOR_0") {
                     if (accessor.type == fastgltf::AccessorType::Vec3) {
                         fastgltf::iterateAccessorWithIndex<glm::vec3>(
@@ -531,7 +531,7 @@ auto loadMeshes(
                                     glm::vec4(color, 1.0f);
                             });
                     } else if (accessor.type == fastgltf::AccessorType::Vec4) {
-                        copyAttribute(accessor, &MeshVertex::color);
+                        copyAttribute(accessor, &Vertex::color);
                     }
                 }
             }
@@ -556,15 +556,15 @@ auto loadCameras(
     asset.cameras.reserve(gltfAsset.cameras.size() + 1u);
 
     auto const cameraVisitor = overloads{
-        [](fastgltf::Camera::Perspective const& p) -> CameraModel {
-            return PerspectiveCamera{
+        [](fastgltf::Camera::Perspective const& p) -> Projection {
+            return PerspectiveProjection{
                 .yfov        = p.yfov,
                 .aspectRatio = p.aspectRatio,
                 .znear       = p.znear,
                 .zfar        = p.zfar};
         },
-        [](fastgltf::Camera::Orthographic const& o) -> CameraModel {
-            return OrthographicCamera{
+        [](fastgltf::Camera::Orthographic const& o) -> Projection {
+            return OrthographicProjection{
                 .xmag  = o.xmag,
                 .ymag  = o.ymag,
                 .znear = o.znear,
@@ -574,10 +574,10 @@ auto loadCameras(
 
     for (auto const& gltfCamera : gltfAsset.cameras) {
         asset.cameras.push_back(
-            Camera{.model = gltfCamera.camera.visit(cameraVisitor)});
+            Camera{.projection = gltfCamera.camera.visit(cameraVisitor)});
     }
 
-    asset.cameras.push_back(Camera{.model = PerspectiveCamera{}});
+    asset.cameras.push_back(Camera{.projection = PerspectiveProjection{}});
 }
 
 auto loadNodes(
@@ -587,7 +587,7 @@ auto loadNodes(
     asset.nodes.reserve(gltfAsset.nodes.size());
 
     for (auto const& gltfNode : gltfAsset.nodes) {
-        auto node = SceneNode{};
+        auto node = Node{};
 
         node.childNodeIndices.reserve(gltfNode.children.size());
 

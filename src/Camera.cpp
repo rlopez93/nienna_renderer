@@ -26,7 +26,7 @@ auto Camera::getViewMatrix(
 auto Camera::getProjectionMatrix(float viewportAspect) const -> glm::mat4
 {
     auto const visitor = overloads{
-        [&](PerspectiveCamera const& p) -> glm::mat4 {
+        [&](PerspectiveProjection const& p) -> glm::mat4 {
             auto const a = p.aspectRatio.has_value() ? *p.aspectRatio : viewportAspect;
 
             auto proj = glm::mat4{1.0f};
@@ -40,7 +40,7 @@ auto Camera::getProjectionMatrix(float viewportAspect) const -> glm::mat4
             proj[1][1] *= -1.0f;
             return proj;
         },
-        [&](OrthographicCamera const& o) -> glm::mat4 {
+        [&](OrthographicProjection const& o) -> glm::mat4 {
             auto const l = -o.xmag;
             auto const r = o.xmag;
             auto const b = -o.ymag;
@@ -53,5 +53,5 @@ auto Camera::getProjectionMatrix(float viewportAspect) const -> glm::mat4
         },
     };
 
-    return std::visit(visitor, model);
+    return std::visit(visitor, projection);
 }

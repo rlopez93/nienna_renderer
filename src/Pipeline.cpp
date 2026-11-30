@@ -24,7 +24,7 @@ auto createPipeline(
 
     auto const vertexBindingDescriptions = std::array{vk::VertexInputBindingDescription{
         .binding   = 0u,
-        .stride    = static_cast<std::uint32_t>(sizeof(MeshVertex)),
+        .stride    = static_cast<std::uint32_t>(sizeof(Vertex)),
         .inputRate = vk::VertexInputRate::eVertex,
     }};
 
@@ -33,37 +33,37 @@ auto createPipeline(
             .location = 0u,
             .binding  = 0u,
             .format   = vk::Format::eR32G32B32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(MeshVertex, position)),
+            .offset   = static_cast<std::uint32_t>(offsetof(Vertex, position)),
         },
         vk::VertexInputAttributeDescription{
             .location = 1u,
             .binding  = 0u,
             .format   = vk::Format::eR32G32B32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(MeshVertex, normal)),
+            .offset   = static_cast<std::uint32_t>(offsetof(Vertex, normal)),
         },
         vk::VertexInputAttributeDescription{
             .location = 2u,
             .binding  = 0u,
             .format   = vk::Format::eR32G32B32A32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(MeshVertex, tangent)),
+            .offset   = static_cast<std::uint32_t>(offsetof(Vertex, tangent)),
         },
         vk::VertexInputAttributeDescription{
             .location = 3u,
             .binding  = 0u,
             .format   = vk::Format::eR32G32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(MeshVertex, uv0)),
+            .offset   = static_cast<std::uint32_t>(offsetof(Vertex, uv0)),
         },
         vk::VertexInputAttributeDescription{
             .location = 4u,
             .binding  = 0u,
             .format   = vk::Format::eR32G32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(MeshVertex, uv1)),
+            .offset   = static_cast<std::uint32_t>(offsetof(Vertex, uv1)),
         },
         vk::VertexInputAttributeDescription{
             .location = 5u,
             .binding  = 0u,
             .format   = vk::Format::eR32G32B32A32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(MeshVertex, color)),
+            .offset   = static_cast<std::uint32_t>(offsetof(Vertex, color)),
         },
     };
 

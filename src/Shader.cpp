@@ -23,7 +23,7 @@ auto readShaders(std::string const& filename) -> std::vector<char>
     return buffer;
 }
 
-auto reflectShader(std::vector<char> const& code) -> VertexReflectionData
+auto reflectShader(std::vector<char> const& code) -> ShaderReflection
 {
     auto reflection = spv_reflect::ShaderModule(code.size(), code.data());
 
@@ -41,7 +41,7 @@ auto reflectShader(std::vector<char> const& code) -> VertexReflectionData
     auto result = SPV_REFLECT_RESULT_NOT_READY;
     auto count  = uint32_t{0};
 
-    auto data = VertexReflectionData{};
+    auto data = ShaderReflection{};
 
     result = reflection.EnumerateDescriptorBindings(&count, nullptr);
     assert(result == SPV_REFLECT_RESULT_SUCCESS);

@@ -7,7 +7,7 @@
 #include <filesystem>
 #include <vector>
 
-struct VertexReflectionData {
+struct ShaderReflection {
 
     std::vector<SpvReflectInterfaceVariable*> variables;
     std::vector<SpvReflectDescriptorBinding*> bindings;
@@ -15,7 +15,7 @@ struct VertexReflectionData {
 };
 
 auto readShaders(std::string const& filename) -> std::vector<char>;
-auto reflectShader(std::vector<char> const& code) -> VertexReflectionData;
+auto reflectShader(std::vector<char> const& code) -> ShaderReflection;
 auto createShaderModule(
     vk::raii::Device&            device,
     std::filesystem::path const& path) -> vk::raii::ShaderModule;

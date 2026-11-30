@@ -16,7 +16,7 @@ struct SceneRoots {
     std::vector<std::uint32_t> rootNodeIndices;
 };
 
-struct SceneNode {
+struct Node {
     glm::vec3 translation{0.0f};
     glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
     glm::vec3 scale{1.0f};
@@ -31,7 +31,7 @@ struct Asset {
     std::uint32_t defaultScene = 0u;
 
     std::vector<SceneRoots> scenes;
-    std::vector<SceneNode>  nodes;
+    std::vector<Node>       nodes;
 
     std::vector<Mesh> meshes;
 

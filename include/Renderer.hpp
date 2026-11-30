@@ -4,12 +4,12 @@
 
 #include <vulkan/vulkan_raii.hpp>
 
-#include "DebugView.hpp"
 #include "DrawItem.hpp"
 #include "FrameContext.hpp"
 #include "RenderContext.hpp"
 #include "RendererConfig.hpp"
 #include "ShaderInterface.hpp"
+#include "ViewMode.hpp"
 
 struct DeviceAsset;
 
@@ -39,7 +39,7 @@ struct Renderer {
         Allocator& allocator,
         uint32_t   meshInstancesCount) -> void;
 
-    void cycleDebugView();
+    void cycleViewMode();
 
   private:
     RenderContext& context;
@@ -51,7 +51,7 @@ struct Renderer {
 
     FrameContext frames;
 
-    DebugView debugView = DebugView::Shaded;
+    ViewMode viewMode = ViewMode::Shaded;
 
     auto recordDraws(
         std::vector<DrawItem> const& draws,

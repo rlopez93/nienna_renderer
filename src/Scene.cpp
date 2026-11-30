@@ -15,7 +15,7 @@
 namespace
 {
 
-auto makeLocalTransform(SceneNode const& node) -> glm::mat4
+auto makeLocalTransform(Node const& node) -> glm::mat4
 {
     auto const t = glm::translate(glm::mat4{1.0f}, node.translation);
     auto const r = glm::mat4_cast(node.rotation);

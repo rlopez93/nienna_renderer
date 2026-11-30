@@ -7,7 +7,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
-struct PerspectiveCamera {
+struct PerspectiveProjection {
     float yfov = std::numbers::pi_v<float> / 3.0f;
 
     std::optional<float> aspectRatio;
@@ -16,7 +16,7 @@ struct PerspectiveCamera {
     std::optional<float> zfar;
 };
 
-struct OrthographicCamera {
+struct OrthographicProjection {
     float xmag = 0.0f;
     float ymag = 0.0f;
 
@@ -24,10 +24,10 @@ struct OrthographicCamera {
     float zfar  = 0.0f;
 };
 
-using CameraModel = std::variant<PerspectiveCamera, OrthographicCamera>;
+using Projection = std::variant<PerspectiveProjection, OrthographicProjection>;
 
 struct Camera {
-    CameraModel model;
+    Projection projection;
 
     [[nodiscard]]
     auto getViewMatrix(

@@ -6,7 +6,7 @@
 #include <glm/glm.hpp>
 #include <vulkan/vulkan.hpp>
 
-struct MeshVertex {
+struct Vertex {
     glm::vec3 position{0.0f};
     glm::vec3 normal{0.0f};
 
@@ -19,7 +19,7 @@ struct MeshVertex {
 };
 
 struct Primitive {
-    std::vector<MeshVertex>    vertices;
+    std::vector<Vertex>        vertices;
     std::vector<std::uint32_t> indices;
 
     std::uint32_t materialIndex = 0u;

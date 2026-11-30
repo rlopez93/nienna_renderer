@@ -83,7 +83,8 @@ auto addDefaultCameraInstance(
     float        viewportAspect) -> void
 {
     auto const  cameraIndex = static_cast<std::uint32_t>(asset.cameras.size() - 1u);
-    auto const& camera = std::get<PerspectiveCamera>(asset.cameras[cameraIndex].model);
+    auto const& camera =
+        std::get<PerspectiveProjection>(asset.cameras[cameraIndex].projection);
 
     auto const bounds      = computeSceneAABB(asset, scene);
     auto const boxHalfSize = 0.5f * (bounds.max - bounds.min);
@@ -320,7 +321,7 @@ auto main(
                 }
 
                 if (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_RIGHTBRACKET) {
-                    renderer.cycleDebugView();
+                    renderer.cycleViewMode();
                 }
             }
         }

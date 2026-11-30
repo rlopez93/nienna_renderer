@@ -13,7 +13,7 @@ enum DefaultTextureIndex : std::uint32_t {
     kDefaultTextureCount = 3u,
 };
 
-struct UVTransform2D {
+struct TextureTransform {
     glm::vec2 offset{0.0f};
     glm::vec2 scale{1.0f};
 
@@ -22,11 +22,11 @@ struct UVTransform2D {
     vk::Bool32 enabled = vk::False;
 };
 
-struct TextureRef {
+struct TextureInfo {
     std::uint32_t textureIndex = kTexWhiteLinear;
     std::uint32_t texCoord     = 0u;
 
-    UVTransform2D uvTransform{};
+    TextureTransform uvTransform{};
 };
 
 struct MaterialCore {
@@ -35,19 +35,19 @@ struct MaterialCore {
     float metallicFactor  = 1.0f;
     float roughnessFactor = 1.0f;
 
-    TextureRef baseColorTexture{.textureIndex = kTexWhiteSrgb};
+    TextureInfo baseColorTexture{.textureIndex = kTexWhiteSrgb};
 
-    TextureRef metallicRoughnessTexture{.textureIndex = kTexWhiteLinear};
+    TextureInfo metallicRoughnessTexture{.textureIndex = kTexWhiteLinear};
 
-    TextureRef normalTexture{.textureIndex = kTexFlatNormals};
+    TextureInfo normalTexture{.textureIndex = kTexFlatNormals};
 
     float normalScale = 1.0f;
 
-    TextureRef occlusionTexture{.textureIndex = kTexWhiteLinear};
+    TextureInfo occlusionTexture{.textureIndex = kTexWhiteLinear};
 
     float occlusionStrength = 1.0f;
 
-    TextureRef emissiveTexture{.textureIndex = kTexWhiteSrgb};
+    TextureInfo emissiveTexture{.textureIndex = kTexWhiteSrgb};
 
     glm::vec3 emissiveFactor{0.0f};
 
@@ -76,9 +76,9 @@ struct MaterialExtSpecular {
     float     specularFactor = 1.0f;
     glm::vec3 specularColorFactor{1.0f};
 
-    TextureRef specularTexture{.textureIndex = kTexWhiteLinear};
+    TextureInfo specularTexture{.textureIndex = kTexWhiteLinear};
 
-    TextureRef specularColorTexture{.textureIndex = kTexWhiteSrgb};
+    TextureInfo specularColorTexture{.textureIndex = kTexWhiteSrgb};
 };
 
 struct MaterialExtClearcoat {
@@ -86,13 +86,13 @@ struct MaterialExtClearcoat {
 
     float clearcoatFactor = 0.0f;
 
-    TextureRef clearcoatTexture{.textureIndex = kTexWhiteLinear};
+    TextureInfo clearcoatTexture{.textureIndex = kTexWhiteLinear};
 
     float clearcoatRoughnessFactor = 0.0f;
 
-    TextureRef clearcoatRoughnessTexture{.textureIndex = kTexWhiteLinear};
+    TextureInfo clearcoatRoughnessTexture{.textureIndex = kTexWhiteLinear};
 
-    TextureRef clearcoatNormalTexture{.textureIndex = kTexFlatNormals};
+    TextureInfo clearcoatNormalTexture{.textureIndex = kTexFlatNormals};
 };
 
 struct Material {

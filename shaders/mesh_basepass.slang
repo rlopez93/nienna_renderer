@@ -96,7 +96,7 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
         N = -N;
     }
 
-    if (g_pc.debugView == 1u)
+    if (g_pc.viewMode == 1u)
     {
         output.color = float4(N * 0.5 + 0.5, 1.0);
         return output;

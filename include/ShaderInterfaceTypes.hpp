@@ -80,11 +80,11 @@ struct NIENNA_ALIGN(16) MeshInstanceData {
 struct PushConstants {
     u32 meshInstanceIndex   NIENNA_INIT(0u);
     u32 materialIndex       NIENNA_INIT(0u);
-    u32 debugView           NIENNA_INIT(0u);
+    u32 viewMode           NIENNA_INIT(0u);
     u32 _pad0               NIENNA_INIT(0u);
 };
 
-struct NIENNA_ALIGN(16) TextureTransform2DData {
+struct NIENNA_ALIGN(16) TextureTransformData {
     vec2  offset   NIENNA_INIT(0.0f, 0.0f);
     vec2  scale    NIENNA_INIT(1.0f, 1.0f);
     float rotation NIENNA_INIT(0.0f);
@@ -93,13 +93,13 @@ struct NIENNA_ALIGN(16) TextureTransform2DData {
     float _pad1    NIENNA_INIT(0.0f);
 };
 
-struct NIENNA_ALIGN(16) TextureRefData {
+struct NIENNA_ALIGN(16) TextureInfoData {
     u32 textureIndex NIENNA_INIT(0u);
     u32 texCoord     NIENNA_INIT(0u);
     u32 _pad0        NIENNA_INIT(0u);
     u32 _pad1        NIENNA_INIT(0u);
 
-    TextureTransform2DData transform NIENNA_INIT();
+    TextureTransformData transform NIENNA_INIT();
 };
 
 NIENNA_CONST u32 kMaterialFlagAlphaMask   = 1u << 0u;
@@ -134,16 +134,16 @@ struct NIENNA_ALIGN(16) MaterialData {
     vec3  specularColorFactor NIENNA_INIT( 0.0f, 0.0f, 0.0f);
     float _pad3               NIENNA_INIT(0.0f);
 
-    TextureRefData baseColorTexture          NIENNA_INIT();
-    TextureRefData metallicRoughnessTexture  NIENNA_INIT();
-    TextureRefData normalTexture             NIENNA_INIT();
-    TextureRefData occlusionTexture          NIENNA_INIT();
-    TextureRefData emissiveTexture           NIENNA_INIT();
-    TextureRefData specularTexture           NIENNA_INIT();
-    TextureRefData specularColorTexture      NIENNA_INIT();
-    TextureRefData clearcoatTexture          NIENNA_INIT();
-    TextureRefData clearcoatRoughnessTexture NIENNA_INIT();
-    TextureRefData clearcoatNormalTexture    NIENNA_INIT();
+    TextureInfoData baseColorTexture          NIENNA_INIT();
+    TextureInfoData metallicRoughnessTexture  NIENNA_INIT();
+    TextureInfoData normalTexture             NIENNA_INIT();
+    TextureInfoData occlusionTexture          NIENNA_INIT();
+    TextureInfoData emissiveTexture           NIENNA_INIT();
+    TextureInfoData specularTexture           NIENNA_INIT();
+    TextureInfoData specularColorTexture      NIENNA_INIT();
+    TextureInfoData clearcoatTexture          NIENNA_INIT();
+    TextureInfoData clearcoatRoughnessTexture NIENNA_INIT();
+    TextureInfoData clearcoatNormalTexture    NIENNA_INIT();
 };
 
 #if defined(__cplusplus)
@@ -164,11 +164,11 @@ static_assert(sizeof(MeshInstanceData) == 64u);
 
 static_assert(sizeof(PushConstants) == 16u);
 
-static_assert(alignof(TextureTransform2DData) == 16u);
-static_assert(sizeof(TextureTransform2DData) == 32u);
+static_assert(alignof(TextureTransformData) == 16u);
+static_assert(sizeof(TextureTransformData) == 32u);
 
-static_assert(alignof(TextureRefData) == 16u);
-static_assert(sizeof(TextureRefData) == 48u);
+static_assert(alignof(TextureInfoData) == 16u);
+static_assert(sizeof(TextureInfoData) == 48u);
 
 static_assert(alignof(MaterialData) == 16u);
 #endif
