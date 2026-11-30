@@ -25,6 +25,7 @@ cmake --preset debug && cmake --build --preset debug   # or the release preset
 - Prefer Vulkan-Hpp RAII types (`vk::raii::*`), and VMA-Hpp's (`vma::raii::Allocator`, `vma::raii::Buffer`, `vma::raii::Image`) for VMA. Don't call the VMA C API directly.
 - Code is largely uncommented. Don't add doc comments or comments that restate the code; comment only facts the code can't show (a precondition, a cross-file invariant, a spec reference, a license attribution).
 - No speculative code: no unused enum values, helpers, or abstraction layers for things that don't exist yet.
+- Naming: CPU-side asset types use the glTF term (`Node`, `Primitive`, `TextureInfo`); types that own Vulkan resources mirroring a CPU-side type take a `Device` prefix (`DeviceAsset`, `DevicePrimitive`, `DeviceTexture`); structs whose layout is shared with Slang take that type's name plus `Data` (`MaterialData`, `MeshInstanceData`), while shader-only structs are named by role (`FrameUniforms`, `PushConstants`); wrappers of a Vulkan object take its name (`Instance`, `Swapchain`).
 
 ## Working conventions
 
