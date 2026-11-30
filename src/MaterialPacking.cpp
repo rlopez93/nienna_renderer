@@ -24,7 +24,7 @@ auto packTextureInfoData(TextureInfo const& textureInfo) -> TextureInfoData
 
     data.textureIndex = textureInfo.textureIndex;
     data.texCoord     = textureInfo.texCoord;
-    data.transform    = packTextureTransformData(textureInfo.uvTransform);
+    data.transform    = packTextureTransformData(textureInfo.transform);
 
     return data;
 }

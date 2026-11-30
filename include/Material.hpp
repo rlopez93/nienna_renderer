@@ -26,7 +26,7 @@ struct TextureInfo {
     std::uint32_t textureIndex = kTexWhiteLinear;
     std::uint32_t texCoord     = 0u;
 
-    TextureTransform uvTransform{};
+    TextureTransform transform{};
 };
 
 struct MaterialCore {
