@@ -25,8 +25,6 @@ struct Primitive {
     std::uint32_t materialIndex = 0u;
 
     vk::PrimitiveTopology topology = vk::PrimitiveTopology::eTriangleList;
-
-    bool tangentsValid = false;
 };
 
 struct Mesh {

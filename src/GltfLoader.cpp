@@ -1,5 +1,6 @@
 #include "GltfLoader.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <numeric>
@@ -13,6 +14,8 @@
 #include <fastgltf/glm_element_traits.hpp>
 #include <fastgltf/tools.hpp>
 #include <fmt/format.h>
+#include <glm/gtc/type_ptr.hpp>
+#include <meshoptimizer.h>
 
 #include <stb_image.h>
 
@@ -449,6 +452,59 @@ auto generateFlatNormals(Primitive& primitive) -> void
     std::iota(primitive.indices.begin(), primitive.indices.end(), 0u);
 }
 
+auto generateTangents(
+    Primitive&    primitive,
+    std::uint32_t texCoord) -> void
+{
+    auto const& vertices = primitive.vertices;
+    auto const  uvField  = texCoord == 0u ? &Vertex::uv0 : &Vertex::uv1;
+
+    auto tangents = std::vector<glm::vec4>(primitive.indices.size());
+    meshopt_generateTangents(
+        glm::value_ptr(tangents.front()),
+        primitive.indices.data(),
+        primitive.indices.size(),
+        glm::value_ptr(vertices.front().position),
+        vertices.size(),
+        sizeof(Vertex),
+        glm::value_ptr(vertices.front().normal),
+        sizeof(Vertex),
+        glm::value_ptr(vertices.front().*uvField),
+        sizeof(Vertex),
+        meshopt_TangentCompatible);
+
+    auto corners = std::vector<Vertex>{};
+    corners.reserve(primitive.indices.size());
+
+    for (auto const [index, tangent] : std::views::zip(primitive.indices, tangents)) {
+        auto corner    = vertices[index];
+        corner.tangent = glm::vec4{glm::vec3{tangent}, -tangent.w};
+        corners.push_back(corner);
+    }
+
+    auto       remap       = std::vector<std::uint32_t>(corners.size());
+    auto const vertexCount = meshopt_generateVertexRemap(
+        remap.data(),
+        nullptr,
+        corners.size(),
+        corners.data(),
+        corners.size(),
+        sizeof(Vertex));
+
+    primitive.vertices.resize(vertexCount);
+    meshopt_remapVertexBuffer(
+        primitive.vertices.data(),
+        corners.data(),
+        corners.size(),
+        sizeof(Vertex),
+        remap.data());
+    meshopt_remapIndexBuffer(
+        primitive.indices.data(),
+        nullptr,
+        corners.size(),
+        remap.data());
+}
+
 auto loadMeshes(
     Asset&                            asset,
     fastgltf::Asset const&            gltfAsset,
@@ -506,8 +562,9 @@ auto loadMeshes(
                     primitive.indices[element] = index;
                 });
 
-            auto hasNormals  = false;
-            auto hasTangents = false;
+            auto hasNormals   = false;
+            auto hasTangents  = false;
+            auto hasTexCoords = std::array{false, false};
             for (auto const& attribute : gltfPrimitive.attributes) {
                 auto const& accessor = gltfAsset.accessors[attribute.accessorIndex];
 
@@ -518,8 +575,10 @@ auto loadMeshes(
                     hasTangents = true;
                     copyAttribute(accessor, &Vertex::tangent);
                 } else if (attribute.name == "TEXCOORD_0") {
+                    hasTexCoords[0] = true;
                     copyAttribute(accessor, &Vertex::uv0);
                 } else if (attribute.name == "TEXCOORD_1") {
+                    hasTexCoords[1] = true;
                     copyAttribute(accessor, &Vertex::uv1);
                 } else if (attribute.name == "COLOR_0") {
                     if (accessor.type == fastgltf::AccessorType::Vec3) {
@@ -540,8 +599,16 @@ auto loadMeshes(
                 generateFlatNormals(primitive);
             }
 
-            // TODO: generate tangents (MikkTSpace) when needed.
-            primitive.tangentsValid = hasNormals && hasTangents;
+            auto const& normalTexture =
+                asset.materials[primitive.materialIndex].core.normalTexture;
+            auto const texCoord = normalTexture.texCoord;
+
+            if (!(hasNormals && hasTangents)
+                && normalTexture.textureIndex != kTexFlatNormals
+                && texCoord < hasTexCoords.size() && hasTexCoords[texCoord]) {
+                generateTangents(primitive, texCoord);
+            }
+
             mesh.primitives.push_back(std::move(primitive));
         }
 
