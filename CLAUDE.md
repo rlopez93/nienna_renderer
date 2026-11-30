@@ -76,4 +76,4 @@ When changing these structs or bindings, keep the following in sync:
 - ImGui colors look washed out: the swapchain is sRGB, and ImGui's colors assume a non-sRGB target.
 - An empty scene (no draws) gives a NaN default camera: `computeSceneAABB` returns an empty `AABB` (min +∞, max −∞), which `addDefaultCameraInstance` uses as-is.
 - The swapchain color format is read once at startup by both the main pipeline and `ImGuiLayer`. If swapchain recreation picked a different format, neither would be rebuilt.
-- MultiUVTest renders its top and front-left faces with their base colors but its front-right face black (seen 2026-11-29). The cause isn't investigated, and whether `main` does the same is unchecked.
+- MultiUVTest renders its top and front-left faces with their base colors but its front-right face black. It predates the 2026-11-29 refactor branches (`main` shows it too); the cause isn't investigated.
