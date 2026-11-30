@@ -1,4 +1,4 @@
-#include "../include/ShaderInterfaceTypes.hpp"
+#include "ShaderInterfaceTypes.hpp"
 
 // Vertex input must match createPipeline() attribute locations:
 // 0: position (float3)

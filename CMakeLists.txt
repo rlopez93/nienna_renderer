@@ -78,7 +78,13 @@ target_link_libraries(nienna PRIVATE
     $ENV{VULKAN_SDK}/lib/libspirv-reflect-static.a
 )
 
-file(GLOB SHADER_SOURCES shaders/*.slang)
+set(SHADER_SOURCES
+    shaders/mesh_basepass.slang
+)
+list(TRANSFORM SHADER_SOURCES PREPEND ${CMAKE_SOURCE_DIR}/)
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+  set(SLANG_DEBUG_FLAGS -g3 -O0)
+endif()
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/_autogen)
 foreach(SHADER ${SHADER_SOURCES})
   get_filename_component(SHADER_NAME ${SHADER} NAME)
@@ -87,13 +93,14 @@ foreach(SHADER ${SHADER_SOURCES})
         OUTPUT ${OUTPUT_FILE}
         COMMAND ${SLANG_EXECUTABLE}
             -I ${CMAKE_SOURCE_DIR}/include
-            -profile sm_6_6+spirv_1_6
+            -profile spirv_1_6
             -target spirv
             -force-glsl-scalar-layout
-            -fvk-use-entrypoint-name
-            -g3 -O0
+            ${SLANG_DEBUG_FLAGS}
+            -depfile ${OUTPUT_FILE}.d
             -o ${OUTPUT_FILE} ${SHADER}
         MAIN_DEPENDENCY ${SHADER}
+        DEPFILE ${OUTPUT_FILE}.d
         VERBATIM
     )
   target_sources(nienna PRIVATE ${OUTPUT_FILE})

@@ -3,12 +3,7 @@
 
 // clang-format off
 
-// This header is shared between C++ and Slang.
-//
-// - In C++, NIENNA_ALIGN / NIENNA_CONST / NIENNA_INIT expand to alignas, inline constexpr,
-//   and brace-initializers so default values match CPU behavior.
-// - In Slang, NIENNA_ALIGN and NIENNA_INIT expand to nothing and NIENNA_CONST becomes static const,
-//   because shader-side data is assumed to be initialized externally.
+// This header is shared between C++ and Slang: #included by shaders/mesh_basepass.slang.
 
 #if defined(__SLANG__)
 
@@ -18,13 +13,13 @@ typealias vec3 = float3;
 typealias vec4 = float4;
 typealias mat4 = float4x4;
 
-#define NIENNA_ALIGN(N)
 #define NIENNA_CONST static const
 #define NIENNA_INIT(...)
 
-#elif defined(__cplusplus)
+#else
 
 #include <cstdint>
+#include <limits>
 
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
@@ -37,12 +32,18 @@ using vec3 = glm::vec3;
 using vec4 = glm::vec4;
 using mat4 = glm::mat4;
 
-#define NIENNA_ALIGN(N) alignas(N)
+static_assert(std::numeric_limits<float>::is_iec559 && sizeof(float) == sizeof(u32));
+static_assert(sizeof(vec2) == vec2::length() * sizeof(float) && alignof(vec2) == alignof(float));
+static_assert(sizeof(vec3) == vec3::length() * sizeof(float) && alignof(vec3) == alignof(float));
+static_assert(sizeof(vec4) == vec4::length() * sizeof(float) && alignof(vec4) == alignof(float));
+static_assert(sizeof(mat4) == mat4::length() * sizeof(vec4) && alignof(mat4) == alignof(float));
+
 #define NIENNA_CONST inline constexpr
 #define NIENNA_INIT(...) {__VA_ARGS__}
 
-#else
-#error SharedTypes.h requires C++ or Slang.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic error "-Wpadded"
+
 #endif
 
 // Descriptor bindings
@@ -53,51 +54,44 @@ NIENNA_CONST u32 kBindingImagesSrgb    = 3u;
 NIENNA_CONST u32 kBindingImagesLinear  = 4u;
 NIENNA_CONST u32 kBindingSamplers      = 5u;
 
-struct NIENNA_ALIGN(16) DirectionalLight {
+struct DirectionalLight {
     vec3  direction NIENNA_INIT(0.0f, -1.0f, -1.0f);
     float intensity NIENNA_INIT(1.0f);
     vec3  color     NIENNA_INIT(1.0f, 1.0f, 1.0f);
-    float _pad0     NIENNA_INIT(0.0f);
 };
 
-struct NIENNA_ALIGN(16) PointLight {
+struct PointLight {
     vec3  position  NIENNA_INIT(0.0f, 2.0f, 0.0f);
     float intensity NIENNA_INIT(1.0f);
     vec3  color     NIENNA_INIT(1.0f, 1.0f, 1.0f);
-    float _pad0     NIENNA_INIT(0.0f);
 };
 
-struct NIENNA_ALIGN(16) FrameUniforms {
+struct FrameUniforms {
     mat4             viewProjectionMatrix NIENNA_INIT(1.0f);
     DirectionalLight directionalLight     NIENNA_INIT();
     PointLight       pointLight           NIENNA_INIT();
 };
 
-struct NIENNA_ALIGN(16) MeshInstanceData {
+struct MeshInstanceData {
     mat4 worldMatrix NIENNA_INIT(1.0f);
 };
 
 struct PushConstants {
-    u32 meshInstanceIndex   NIENNA_INIT(0u);
-    u32 materialIndex       NIENNA_INIT(0u);
-    u32 viewMode           NIENNA_INIT(0u);
-    u32 _pad0               NIENNA_INIT(0u);
+    u32 meshInstanceIndex NIENNA_INIT(0u);
+    u32 materialIndex     NIENNA_INIT(0u);
+    u32 viewMode          NIENNA_INIT(0u);
 };
 
-struct NIENNA_ALIGN(16) TextureTransformData {
+struct TextureTransformData {
     vec2  offset   NIENNA_INIT(0.0f, 0.0f);
     vec2  scale    NIENNA_INIT(1.0f, 1.0f);
     float rotation NIENNA_INIT(0.0f);
     u32   enabled  NIENNA_INIT(0u);
-    float _pad0    NIENNA_INIT(0.0f);
-    float _pad1    NIENNA_INIT(0.0f);
 };
 
-struct NIENNA_ALIGN(16) TextureInfoData {
+struct TextureInfoData {
     u32 textureIndex NIENNA_INIT(0u);
     u32 texCoord     NIENNA_INIT(0u);
-    u32 _pad0        NIENNA_INIT(0u);
-    u32 _pad1        NIENNA_INIT(0u);
 
     TextureTransformData transform NIENNA_INIT();
 };
@@ -110,29 +104,25 @@ NIENNA_CONST u32 kMaterialFlagIor         = 1u << 4u;
 NIENNA_CONST u32 kMaterialFlagSpecular    = 1u << 5u;
 NIENNA_CONST u32 kMaterialFlagClearcoat   = 1u << 6u;
 
-struct NIENNA_ALIGN(16) MaterialData {
-    vec4 baseColorFactor NIENNA_INIT(0.0f, 0.0f, 0.0f, 0.0f);
+struct MaterialData {
+    vec4 baseColorFactor NIENNA_INIT(1.0f, 1.0f, 1.0f, 1.0f);
 
-    vec3  emissiveFactor    NIENNA_INIT(0.0f, 0.0f, 0.0f); 
-    float metallicFactor    NIENNA_INIT(0.0f);
+    vec3  emissiveFactor    NIENNA_INIT(0.0f, 0.0f, 0.0f);
+    float metallicFactor    NIENNA_INIT(1.0f);
 
-    float roughnessFactor   NIENNA_INIT(0.0f);
-    float normalScale       NIENNA_INIT(0.0f);
-    float occlusionStrength NIENNA_INIT(0.0f);
-    float alphaCutoff       NIENNA_INIT(0.0f);
+    float roughnessFactor   NIENNA_INIT(1.0f);
+    float normalScale       NIENNA_INIT(1.0f);
+    float occlusionStrength NIENNA_INIT(1.0f);
+    float alphaCutoff       NIENNA_INIT(0.5f);
 
     u32   flags           NIENNA_INIT(0u);
-    float ior             NIENNA_INIT(0.0f);
-    float specularFactor  NIENNA_INIT(0.0f);
+    float ior             NIENNA_INIT(1.5f);
+    float specularFactor  NIENNA_INIT(1.0f);
     float clearcoatFactor NIENNA_INIT(0.0f);
 
     float clearcoatRoughnessFactor NIENNA_INIT(0.0f);
-    float _pad0                    NIENNA_INIT(0.0f);
-    float _pad1                    NIENNA_INIT(0.0f);
-    float _pad2                    NIENNA_INIT(0.0f);
 
-    vec3  specularColorFactor NIENNA_INIT( 0.0f, 0.0f, 0.0f);
-    float _pad3               NIENNA_INIT(0.0f);
+    vec3 specularColorFactor NIENNA_INIT(1.0f, 1.0f, 1.0f);
 
     TextureInfoData baseColorTexture          NIENNA_INIT();
     TextureInfoData metallicRoughnessTexture  NIENNA_INIT();
@@ -146,34 +136,10 @@ struct NIENNA_ALIGN(16) MaterialData {
     TextureInfoData clearcoatNormalTexture    NIENNA_INIT();
 };
 
-#if defined(__cplusplus)
-static_assert(sizeof(glm::vec3) == 12u);
-static_assert(sizeof(glm::mat4) == 64u);
-
-static_assert(alignof(DirectionalLight) == 16u);
-static_assert(sizeof(DirectionalLight) == 32u);
-
-static_assert(alignof(PointLight) == 16u);
-static_assert(sizeof(PointLight) == 32u);
-
-static_assert(alignof(FrameUniforms) == 16u);
-static_assert(sizeof(FrameUniforms) == 128u);
-
-static_assert(alignof(MeshInstanceData) == 16u);
-static_assert(sizeof(MeshInstanceData) == 64u);
-
-static_assert(sizeof(PushConstants) == 16u);
-
-static_assert(alignof(TextureTransformData) == 16u);
-static_assert(sizeof(TextureTransformData) == 32u);
-
-static_assert(alignof(TextureInfoData) == 16u);
-static_assert(sizeof(TextureInfoData) == 48u);
-
-static_assert(alignof(MaterialData) == 16u);
+#if !defined(__SLANG__)
+#pragma GCC diagnostic pop
 #endif
 
-#undef NIENNA_ALIGN
 #undef NIENNA_CONST
 #undef NIENNA_INIT
 
