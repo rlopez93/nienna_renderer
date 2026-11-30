@@ -33,11 +33,11 @@ add_executable(nienna
     src/PhysicalDevice.cpp
     src/Pipeline.cpp
     src/PipelineLayout.cpp
-    src/RenderableResources.cpp
+    src/DeviceAsset.cpp
     src/RenderContext.cpp
     src/RenderTargets.cpp
     src/Renderer.cpp
-    src/SceneView.cpp
+    src/Scene.cpp
     src/Shader.cpp
     src/ShaderInterface.cpp
     src/Surface.cpp

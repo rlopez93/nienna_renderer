@@ -38,13 +38,13 @@ class FrameContext
     auto currentDescriptorSet() const -> vk::DescriptorSet;
 
     std::vector<vma::raii::Buffer> frameUBO;
-    std::vector<vma::raii::Buffer> nodeInstancesSSBO;
+    std::vector<vma::raii::Buffer> meshInstancesSSBO;
 
     std::vector<vk::raii::DescriptorSet> descriptorSets;
 
     auto initializePerFrameUniformBuffers(
         Allocator& allocator,
-        uint32_t   nodeInstanceCount) -> void;
+        uint32_t   meshInstanceCount) -> void;
 
   private:
     static auto createTimelineSemaphore(

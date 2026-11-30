@@ -9,10 +9,10 @@
 #include <cstdint>
 #include <vector>
 
-struct RenderAsset;
+struct Asset;
 
-struct NodeInstance {
-    glm::mat4 modelMatrix{1.0f};
+struct MeshInstance {
+    glm::mat4 worldMatrix{1.0f};
 
     std::uint32_t nodeIndex = 0u;
 };
@@ -25,9 +25,9 @@ struct CameraInstance {
     std::uint32_t cameraIndex = 0u;
 };
 
-struct SceneView {
+struct Scene {
     std::uint32_t             sceneIndex = 0u;
-    std::vector<NodeInstance> nodeInstances;
+    std::vector<MeshInstance> meshInstances;
     std::vector<DrawItem>     opaqueDraws;
     std::vector<DrawItem>     transparentDraws;
 
@@ -41,4 +41,4 @@ struct SceneView {
     }
 };
 
-auto buildSceneView(RenderAsset const& asset) -> SceneView;
+auto buildScene(Asset const& asset) -> Scene;

@@ -27,8 +27,8 @@ struct SceneNode {
     std::vector<std::uint32_t> childNodeIndices;
 };
 
-struct RenderAsset {
-    std::uint32_t activeScene = 0u;
+struct Asset {
+    std::uint32_t defaultScene = 0u;
 
     std::vector<SceneRoots> scenes;
     std::vector<SceneNode>  nodes;

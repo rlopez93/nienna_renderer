@@ -1,10 +1,10 @@
 #pragma once
 
 #include "Allocator.hpp"
+#include "Asset.hpp"
 #include "Command.hpp"
 #include "Device.hpp"
 #include "DrawItem.hpp"
-#include "RenderAsset.hpp"
 
 #include <unordered_map>
 #include <vector>
@@ -12,21 +12,21 @@
 #include <vulkan/vulkan_hash.hpp>
 #include <vulkan/vulkan_raii.hpp>
 
-struct SceneView;
+struct Scene;
 
-struct RenderableResources {
+struct DeviceAsset {
     void create(
-        RenderAsset const& asset,
-        SceneView const&   sceneView,
-        Device&            device,
-        Command&           command,
-        Allocator&         allocator);
+        Asset const& asset,
+        Scene const& scene,
+        Device&      device,
+        Command&     command,
+        Allocator&   allocator);
 
     void updateDescriptorSet(
         Device&                  device,
         vk::DescriptorSet        descriptorSet,
         vma::raii::Buffer const& frameUBO,
-        vma::raii::Buffer const& nodeInstancesSSBO) const;
+        vma::raii::Buffer const& meshInstancesSSBO) const;
 
     std::vector<DrawItem> opaqueDraws;
     std::vector<DrawItem> transparentDraws;

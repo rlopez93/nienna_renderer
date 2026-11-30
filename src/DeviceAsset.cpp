@@ -1,8 +1,8 @@
-#include "RenderableResources.hpp"
+#include "DeviceAsset.hpp"
 
+#include "Asset.hpp"
 #include "MaterialPacking.hpp"
-#include "RenderAsset.hpp"
-#include "SceneView.hpp"
+#include "Scene.hpp"
 
 #include "ShaderInterfaceTypes.hpp"
 #include <tracy/Tracy.hpp>
@@ -164,15 +164,15 @@ auto generateMipmaps(
 }
 
 } // namespace
-auto RenderableResources::create(
-    RenderAsset const& asset,
-    SceneView const&   sceneView,
-    Device&            device,
-    Command&           command,
-    Allocator&         allocator) -> void
+auto DeviceAsset::create(
+    Asset const& asset,
+    Scene const& scene,
+    Device&      device,
+    Command&     command,
+    Allocator&   allocator) -> void
 {
-    opaqueDraws      = sceneView.opaqueDraws;
-    transparentDraws = sceneView.transparentDraws;
+    opaqueDraws      = scene.opaqueDraws;
+    transparentDraws = scene.transparentDraws;
 
     vertexBuffers.clear();
     indexBuffers.clear();
@@ -201,7 +201,7 @@ auto RenderableResources::create(
 
     // TODO: create large geometry buffers to "flatten out" vertex/indexBuffers
     for (auto const& mesh : asset.meshes) {
-        for (auto const& primitive : mesh.submeshes) {
+        for (auto const& primitive : mesh.primitives) {
 
             vertexBuffers.push_back(allocator.createBufferAndUploadData(
                 command,
@@ -297,11 +297,11 @@ auto RenderableResources::create(
     }
 }
 
-void RenderableResources::updateDescriptorSet(
+void DeviceAsset::updateDescriptorSet(
     Device&                  device,
     vk::DescriptorSet        descriptorSet,
     vma::raii::Buffer const& frameUBO,
-    vma::raii::Buffer const& nodeInstancesSSBO) const
+    vma::raii::Buffer const& meshInstancesSSBO) const
 {
     ZoneScoped;
 
@@ -319,8 +319,8 @@ void RenderableResources::updateDescriptorSet(
             .dstArrayElement = 0,
             .descriptorType  = vk::DescriptorType::eUniformBuffer}
             .setBufferInfo(frameBufferInfo));
-    auto const nodeInstancesBufferInfo = vk::DescriptorBufferInfo{
-        .buffer = *nodeInstancesSSBO,
+    auto const meshInstancesBufferInfo = vk::DescriptorBufferInfo{
+        .buffer = *meshInstancesSSBO,
         .offset = 0,
         .range  = vk::WholeSize,
     };
@@ -328,10 +328,10 @@ void RenderableResources::updateDescriptorSet(
     descriptorWrites.emplace_back(
         vk::WriteDescriptorSet{
             .dstSet          = descriptorSet,
-            .dstBinding      = kBindingNodeInstanceData,
+            .dstBinding      = kBindingMeshInstanceData,
             .dstArrayElement = 0,
             .descriptorType  = vk::DescriptorType::eStorageBuffer}
-            .setBufferInfo(nodeInstancesBufferInfo));
+            .setBufferInfo(meshInstancesBufferInfo));
 
     auto const materialsBufferInfo = vk::DescriptorBufferInfo{
         .buffer = *materialsSSBO,

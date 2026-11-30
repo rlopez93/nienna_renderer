@@ -2,6 +2,6 @@
 
 #include <filesystem>
 
-#include "RenderAsset.hpp"
+#include "Asset.hpp"
 
-auto getAsset(std::filesystem::path const& gltfPath) -> RenderAsset;
+auto getAsset(std::filesystem::path const& gltfPath) -> Asset;

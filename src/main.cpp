@@ -1,11 +1,11 @@
 #include "AABB.hpp"
 #include "Camera.hpp"
+#include "DeviceAsset.hpp"
 #include "GltfLoader.hpp"
 #include "ImGuiLayer.hpp"
 #include "RenderContext.hpp"
-#include "RenderableResources.hpp"
 #include "Renderer.hpp"
-#include "SceneView.hpp"
+#include "Scene.hpp"
 #include "ShaderInterfaceTypes.hpp"
 #include "Window.hpp"
 
@@ -54,22 +54,22 @@ auto chooseSurfaceFormat(std::vector<vk::SurfaceFormatKHR> const& availableForma
 
 auto updatePerFrameUniformBuffers(
     vma::raii::Buffer const&             frameUBO,
-    vma::raii::Buffer const&             nodeInstancesSSBO,
+    vma::raii::Buffer const&             meshInstancesSSBO,
     FrameUniforms const&                 frame,
-    std::vector<NodeInstanceData> const& nodeInstances) -> void
+    std::vector<MeshInstanceData> const& meshInstances) -> void
 {
     ZoneScoped;
 
     frameUBO.getAllocation().copyFromMemory(&frame, 0, sizeof(FrameUniforms));
 
-    if (nodeInstances.empty()) {
+    if (meshInstances.empty()) {
         return;
     }
 
-    auto const bytes = static_cast<vk::DeviceSize>(sizeof(NodeInstanceData))
-                     * static_cast<vk::DeviceSize>(nodeInstances.size());
+    auto const bytes = static_cast<vk::DeviceSize>(sizeof(MeshInstanceData))
+                     * static_cast<vk::DeviceSize>(meshInstances.size());
 
-    nodeInstancesSSBO.getAllocation().copyFromMemory(nodeInstances.data(), 0, bytes);
+    meshInstancesSSBO.getAllocation().copyFromMemory(meshInstances.data(), 0, bytes);
 }
 
 namespace
@@ -78,14 +78,14 @@ namespace
 // Distance fit from nvpro_core2 CameraManipulator::fit (Apache-2.0):
 // https://github.com/nvpro-samples/nvpro_core2/blob/main/nvutils/camera_manipulator.cpp
 auto addDefaultCameraInstance(
-    RenderAsset const& asset,
-    SceneView&         sceneView,
-    float              viewportAspect) -> void
+    Asset const& asset,
+    Scene&       scene,
+    float        viewportAspect) -> void
 {
     auto const  cameraIndex = static_cast<std::uint32_t>(asset.cameras.size() - 1u);
     auto const& camera = std::get<PerspectiveCamera>(asset.cameras[cameraIndex].model);
 
-    auto const bounds      = computeSceneAABB(asset, sceneView);
+    auto const bounds      = computeSceneAABB(asset, scene);
     auto const boxHalfSize = 0.5f * (bounds.max - bounds.min);
     auto const boxCenter   = 0.5f * (bounds.min + bounds.max);
 
@@ -100,7 +100,7 @@ auto addDefaultCameraInstance(
     auto const translation =
         boxCenter + rotation * glm::vec3{0.0f, 0.0f, idealDistance};
 
-    sceneView.cameraInstances.push_back(
+    scene.cameraInstances.push_back(
         CameraInstance{
             .translation = translation,
             .rotation    = rotation,
@@ -215,8 +215,8 @@ auto main(
 
     auto uploadCmd = Command{context.device, vk::CommandPoolCreateFlagBits::eTransient};
 
-    auto asset         = getAsset(gltfPath);
-    auto sceneDrawList = buildSceneView(asset);
+    auto asset = getAsset(gltfPath);
+    auto scene = buildScene(asset);
 
     auto textureCount = static_cast<uint32_t>(asset.textures.size());
 
@@ -231,7 +231,7 @@ auto main(
                          .stages  = vk::ShaderStageFlagBits::eVertex
                                   | vk::ShaderStageFlagBits::eFragment},
 
-                        {.binding = kBindingNodeInstanceData,
+                        {.binding = kBindingMeshInstanceData,
                          .type    = vk::DescriptorType::eStorageBuffer,
                          .count   = 1,
                          .stages  = vk::ShaderStageFlagBits::eVertex},
@@ -269,23 +269,22 @@ auto main(
     auto const initialViewportAspect = static_cast<float>(initialExtent.width)
                                      / static_cast<float>(initialExtent.height);
 
-    addDefaultCameraInstance(asset, sceneDrawList, initialViewportAspect);
-    auto renderableResources = RenderableResources{};
-    renderableResources
-        .create(asset, sceneDrawList, context.device, uploadCmd, context.allocator);
+    addDefaultCameraInstance(asset, scene, initialViewportAspect);
+    auto deviceAsset = DeviceAsset{};
+    deviceAsset.create(asset, scene, context.device, uploadCmd, context.allocator);
 
-    auto nodeInstancesData = std::vector<NodeInstanceData>{};
-    nodeInstancesData.reserve(sceneDrawList.nodeInstances.size());
+    auto meshInstancesData = std::vector<MeshInstanceData>{};
+    meshInstancesData.reserve(scene.meshInstances.size());
 
-    for (auto const& nodeInstance : sceneDrawList.nodeInstances) {
-        nodeInstancesData.push_back(
-            NodeInstanceData{
-                .modelMatrix = nodeInstance.modelMatrix,
+    for (auto const& meshInstance : scene.meshInstances) {
+        meshInstancesData.push_back(
+            MeshInstanceData{
+                .worldMatrix = meshInstance.worldMatrix,
             });
     }
 
-    auto const nodeInstanceCount = static_cast<uint32_t>(nodeInstancesData.size());
-    renderer.initializePerFrameUniformBuffers(context.allocator, nodeInstanceCount);
+    auto const meshInstanceCount = static_cast<uint32_t>(meshInstancesData.size());
+    renderer.initializePerFrameUniformBuffers(context.allocator, meshInstanceCount);
 
     auto       running         = true;
     auto       totalFrameCount = std::uint64_t{0};
@@ -362,7 +361,7 @@ auto main(
         auto const viewportAspect =
             static_cast<float>(extent.width) / static_cast<float>(extent.height);
 
-        auto const& activeCameraInstance = sceneDrawList.activeCameraInstance();
+        auto const& activeCameraInstance = scene.activeCameraInstance();
 
         auto const& activeCamera = asset.cameras[activeCameraInstance.cameraIndex];
 
@@ -377,21 +376,21 @@ auto main(
 
         updatePerFrameUniformBuffers(
             renderer.currentFrameUBO(),
-            renderer.currentNodeInstancesSSBO(),
+            renderer.currentMeshInstancesSSBO(),
             frameUniforms,
-            nodeInstancesData);
+            meshInstancesData);
 
-        renderableResources.updateDescriptorSet(
+        deviceAsset.updateDescriptorSet(
             context.device,
             renderer.currentDescriptorSet(),
             renderer.currentFrameUBO(),
-            renderer.currentNodeInstancesSSBO());
+            renderer.currentMeshInstancesSSBO());
 
         {
             renderer.cmd().beginDebugUtilsLabelEXT(
                 vk::DebugUtilsLabelEXT{.pLabelName = "Scene pass"});
             TracyVkZone(tracyContext, *renderer.cmd(), "Scene pass");
-            renderer.render(renderableResources);
+            renderer.render(deviceAsset);
             renderer.cmd().endDebugUtilsLabelEXT();
         }
 

@@ -94,17 +94,17 @@ auto FrameContext::currentDescriptorSet() const -> vk::DescriptorSet
 
 auto FrameContext::initializePerFrameUniformBuffers(
     Allocator& allocator,
-    uint32_t   nodeInstanceCount) -> void
+    uint32_t   meshInstanceCount) -> void
 {
     frameUBO.clear();
-    nodeInstancesSSBO.clear();
+    meshInstancesSSBO.clear();
 
     frameUBO.reserve(maxFramesInFlight);
-    nodeInstancesSSBO.reserve(maxFramesInFlight);
+    meshInstancesSSBO.reserve(maxFramesInFlight);
 
-    auto const elemCount         = (nodeInstanceCount == 0u) ? 1u : nodeInstanceCount;
+    auto const elemCount         = (meshInstanceCount == 0u) ? 1u : meshInstanceCount;
     auto const frameBytes        = static_cast<vk::DeviceSize>(sizeof(FrameUniforms));
-    auto const nodeInstanceBytes = static_cast<vk::DeviceSize>(sizeof(NodeInstanceData))
+    auto const meshInstanceBytes = static_cast<vk::DeviceSize>(sizeof(MeshInstanceData))
                                  * static_cast<vk::DeviceSize>(elemCount);
 
     for (uint32_t i = 0u; i < maxFramesInFlight; ++i) {
@@ -116,8 +116,8 @@ auto FrameContext::initializePerFrameUniformBuffers(
             vma::AllocationCreateFlagBits::eHostAccessSequentialWrite
                 | vma::AllocationCreateFlagBits::eMapped));
 
-        nodeInstancesSSBO.emplace_back(allocator.createBuffer(
-            nodeInstanceBytes,
+        meshInstancesSSBO.emplace_back(allocator.createBuffer(
+            meshInstanceBytes,
             vk::BufferUsageFlagBits2::eStorageBuffer
                 | vk::BufferUsageFlagBits2::eTransferDst,
             vma::MemoryUsage::eAuto,

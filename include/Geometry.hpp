@@ -18,7 +18,7 @@ struct MeshVertex {
     glm::vec4 color{1.0f};
 };
 
-struct Submesh {
+struct Primitive {
     std::vector<MeshVertex>    vertices;
     std::vector<std::uint32_t> indices;
 
@@ -30,5 +30,5 @@ struct Submesh {
 };
 
 struct Mesh {
-    std::vector<Submesh> submeshes;
+    std::vector<Primitive> primitives;
 };

@@ -1,8 +1,8 @@
 #include "Renderer.hpp"
 #include "DebugView.hpp"
+#include "DeviceAsset.hpp"
 #include "Pipeline.hpp"
 #include "PipelineLayout.hpp"
-#include "RenderableResources.hpp"
 #include "ShaderInterfaceTypes.hpp"
 #include "Utility.hpp"
 
@@ -55,9 +55,9 @@ auto Renderer::allocateFrameDescriptorSets() -> void
 
 auto Renderer::initializePerFrameUniformBuffers(
     Allocator& allocator,
-    uint32_t   nodeInstancesCount) -> void
+    uint32_t   meshInstancesCount) -> void
 {
-    frames.initializePerFrameUniformBuffers(allocator, nodeInstancesCount);
+    frames.initializePerFrameUniformBuffers(allocator, meshInstancesCount);
 }
 
 Renderer::Renderer(
@@ -130,7 +130,7 @@ auto Renderer::beginFrame() -> bool
     return true;
 }
 
-auto Renderer::render(RenderableResources const& renderableResources) -> void
+auto Renderer::render(DeviceAsset const& deviceAsset) -> void
 {
     ZoneScoped;
 
@@ -234,19 +234,19 @@ auto Renderer::render(RenderableResources const& renderableResources) -> void
     frames.cmd().setColorBlendEnableEXT(0, vk::False);
     frames.cmd().setDepthWriteEnable(vk::True);
 
-    recordDraws(renderableResources.opaqueDraws, renderableResources);
+    recordDraws(deviceAsset.opaqueDraws, deviceAsset);
 
     frames.cmd().setColorBlendEnableEXT(0, vk::True);
     frames.cmd().setDepthWriteEnable(vk::False);
 
-    recordDraws(renderableResources.transparentDraws, renderableResources);
+    recordDraws(deviceAsset.transparentDraws, deviceAsset);
 
     frames.cmd().endRendering();
 }
 
 auto Renderer::recordDraws(
     std::vector<DrawItem> const& draws,
-    RenderableResources const&   renderableResources) -> void
+    DeviceAsset const&           deviceAsset) -> void
 {
     for (auto const& draw : draws) {
 
@@ -255,16 +255,16 @@ auto Renderer::recordDraws(
 
         frames.cmd().bindVertexBuffers(
             0,
-            *renderableResources.vertexBuffers[draw.geometryIndex],
+            *deviceAsset.vertexBuffers[draw.geometryIndex],
             {0});
 
         frames.cmd().bindIndexBuffer(
-            *renderableResources.indexBuffers[draw.geometryIndex],
+            *deviceAsset.indexBuffers[draw.geometryIndex],
             0,
             vk::IndexType::eUint32);
 
         auto pushConstant = PushConstants{
-            .nodeInstanceIndex = draw.nodeInstanceIndex,
+            .meshInstanceIndex = draw.meshInstanceIndex,
             .materialIndex     = draw.materialIndex,
             .debugView         = static_cast<uint32_t>(debugView)};
 
@@ -427,9 +427,9 @@ auto Renderer::currentFrameUBO() -> vma::raii::Buffer&
     return frames.frameUBO[frames.current()];
 }
 
-auto Renderer::currentNodeInstancesSSBO() -> vma::raii::Buffer&
+auto Renderer::currentMeshInstancesSSBO() -> vma::raii::Buffer&
 {
-    return frames.nodeInstancesSSBO[frames.current()];
+    return frames.meshInstancesSSBO[frames.current()];
 }
 
 void Renderer::cycleDebugView()

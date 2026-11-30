@@ -300,7 +300,7 @@ auto decodeImage(
     return image.data.visit(visitor);
 }
 
-auto makeDefaultTextures(RenderAsset& asset) -> void
+auto makeDefaultTextures(Asset& asset) -> void
 {
     auto const solid = [](std::uint8_t r, std::uint8_t g, std::uint8_t b) -> Texture {
         return Texture{
@@ -325,7 +325,7 @@ auto makeTextureRef(
 }
 
 auto loadTextures(
-    RenderAsset&                 asset,
+    Asset&                       asset,
     fastgltf::Asset const&       gltfAsset,
     std::filesystem::path const& directory) -> std::vector<std::uint32_t>
 {
@@ -351,7 +351,7 @@ auto loadTextures(
 }
 
 auto loadMaterials(
-    RenderAsset&                      asset,
+    Asset&                            asset,
     fastgltf::Asset const&            gltfAsset,
     std::vector<std::uint32_t> const& texRemap) -> std::vector<std::uint32_t>
 {
@@ -423,13 +423,13 @@ auto loadMaterials(
     return matRemap;
 }
 
-auto generateFlatNormals(Submesh& submesh) -> void
+auto generateFlatNormals(Primitive& primitive) -> void
 {
     auto vertices = std::vector<MeshVertex>{};
-    vertices.reserve(submesh.indices.size());
+    vertices.reserve(primitive.indices.size());
 
-    for (auto const index : submesh.indices) {
-        vertices.push_back(submesh.vertices[index]);
+    for (auto const index : primitive.indices) {
+        vertices.push_back(primitive.vertices[index]);
     }
 
     for (auto const triangle : std::views::iota(0uz, vertices.size() / 3u)) {
@@ -444,13 +444,13 @@ auto generateFlatNormals(Submesh& submesh) -> void
         vertices[first + 2u].normal = normal;
     }
 
-    submesh.vertices = std::move(vertices);
-    submesh.indices.resize(submesh.vertices.size());
-    std::iota(submesh.indices.begin(), submesh.indices.end(), 0u);
+    primitive.vertices = std::move(vertices);
+    primitive.indices.resize(primitive.vertices.size());
+    std::iota(primitive.indices.begin(), primitive.indices.end(), 0u);
 }
 
 auto loadMeshes(
-    RenderAsset&                      asset,
+    Asset&                            asset,
     fastgltf::Asset const&            gltfAsset,
     std::vector<std::uint32_t> const& matRemap) -> void
 {
@@ -458,7 +458,7 @@ auto loadMeshes(
 
     for (auto const& gltfMesh : gltfAsset.meshes) {
         auto mesh = Mesh{};
-        mesh.submeshes.reserve(gltfMesh.primitives.size());
+        mesh.primitives.reserve(gltfMesh.primitives.size());
 
         for (auto const& gltfPrimitive : gltfMesh.primitives) {
             if (gltfPrimitive.type != fastgltf::PrimitiveType::Triangles) {
@@ -471,10 +471,10 @@ auto loadMeshes(
                 continue;
             }
 
-            auto submesh = Submesh{};
+            auto primitive = Primitive{};
 
             if (gltfPrimitive.materialIndex) {
-                submesh.materialIndex = matRemap[*gltfPrimitive.materialIndex];
+                primitive.materialIndex = matRemap[*gltfPrimitive.materialIndex];
             }
 
             auto const copyAttribute = [&]<typename T>(
@@ -484,26 +484,26 @@ auto loadMeshes(
                     gltfAsset,
                     accessor,
                     [&](T const value, std::size_t element) -> void {
-                        submesh.vertices[element].*field = value;
+                        primitive.vertices[element].*field = value;
                     });
             };
 
             auto const& positionAccessor =
                 gltfAsset.accessors[positionAttribute->accessorIndex];
-            submesh.vertices.resize(positionAccessor.count);
+            primitive.vertices.resize(positionAccessor.count);
 
             copyAttribute(positionAccessor, &MeshVertex::position);
 
             // indices assumed present (GenerateMeshIndices)
             auto const& indexAccessor =
                 gltfAsset.accessors[*gltfPrimitive.indicesAccessor];
-            submesh.indices.resize(indexAccessor.count);
+            primitive.indices.resize(indexAccessor.count);
 
             fastgltf::iterateAccessorWithIndex<std::uint32_t>(
                 gltfAsset,
                 indexAccessor,
                 [&](std::uint32_t const index, std::size_t element) -> void {
-                    submesh.indices[element] = index;
+                    primitive.indices[element] = index;
                 });
 
             auto hasNormals  = false;
@@ -527,7 +527,7 @@ auto loadMeshes(
                             gltfAsset,
                             accessor,
                             [&](glm::vec3 const color, std::size_t element) -> void {
-                                submesh.vertices[element].color =
+                                primitive.vertices[element].color =
                                     glm::vec4(color, 1.0f);
                             });
                     } else if (accessor.type == fastgltf::AccessorType::Vec4) {
@@ -537,12 +537,12 @@ auto loadMeshes(
             }
 
             if (!hasNormals) {
-                generateFlatNormals(submesh);
+                generateFlatNormals(primitive);
             }
 
             // TODO: generate tangents (MikkTSpace) when needed.
-            submesh.tangentsValid = hasNormals && hasTangents;
-            mesh.submeshes.push_back(std::move(submesh));
+            primitive.tangentsValid = hasNormals && hasTangents;
+            mesh.primitives.push_back(std::move(primitive));
         }
 
         asset.meshes.push_back(std::move(mesh));
@@ -550,7 +550,7 @@ auto loadMeshes(
 }
 
 auto loadCameras(
-    RenderAsset&           asset,
+    Asset&                 asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
     asset.cameras.reserve(gltfAsset.cameras.size() + 1u);
@@ -581,7 +581,7 @@ auto loadCameras(
 }
 
 auto loadNodes(
-    RenderAsset&           asset,
+    Asset&                 asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
     asset.nodes.reserve(gltfAsset.nodes.size());
@@ -621,7 +621,7 @@ auto loadNodes(
 }
 
 auto loadScenes(
-    RenderAsset&           asset,
+    Asset&                 asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
     asset.scenes.reserve(gltfAsset.scenes.size());
@@ -637,16 +637,17 @@ auto loadScenes(
         asset.scenes.push_back(std::move(sceneRoots));
     }
 
-    asset.activeScene = static_cast<std::uint32_t>(gltfAsset.defaultScene.value_or(0u));
+    asset.defaultScene =
+        static_cast<std::uint32_t>(gltfAsset.defaultScene.value_or(0u));
 }
 
 } // namespace
 
-auto getAsset(std::filesystem::path const& gltfPath) -> RenderAsset
+auto getAsset(std::filesystem::path const& gltfPath) -> Asset
 {
     auto const gltfAsset = parseGltfAsset(gltfPath);
 
-    auto asset = RenderAsset{};
+    auto asset = Asset{};
 
     makeDefaultTextures(asset);
 

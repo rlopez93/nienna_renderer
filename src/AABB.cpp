@@ -6,9 +6,9 @@
 #include <glm/common.hpp>
 #include <glm/ext/vector_float4.hpp>
 
+#include "Asset.hpp"
 #include "Geometry.hpp"
-#include "RenderAsset.hpp"
-#include "SceneView.hpp"
+#include "Scene.hpp"
 
 auto AABB::isValid() const -> bool
 {
@@ -46,11 +46,11 @@ auto computeWorldAABBFromLocalAABB(
     return worldAABB;
 }
 
-auto computeLocalAABB(Submesh const& submesh) -> AABB
+auto computeLocalAABB(Primitive const& primitive) -> AABB
 {
     auto localAABB = AABB{};
 
-    for (auto const& vertex : submesh.vertices) {
+    for (auto const& vertex : primitive.vertices) {
         localAABB.min = glm::min(localAABB.min, vertex.position);
         localAABB.max = glm::max(localAABB.max, vertex.position);
     }
@@ -59,20 +59,21 @@ auto computeLocalAABB(Submesh const& submesh) -> AABB
 }
 
 auto computeSceneAABB(
-    RenderAsset const& asset,
-    SceneView const&   sceneView) -> AABB
+    Asset const& asset,
+    Scene const& scene) -> AABB
 {
     auto sceneAABB = AABB{};
 
     for (auto const& draw :
-         std::views::concat(sceneView.opaqueDraws, sceneView.transparentDraws)) {
-        auto const& submesh = asset.meshes[draw.meshIndex].submeshes[draw.submeshIndex];
-        auto const& modelMatrix =
-            sceneView.nodeInstances[draw.nodeInstanceIndex].modelMatrix;
+         std::views::concat(scene.opaqueDraws, scene.transparentDraws)) {
+        auto const& primitive =
+            asset.meshes[draw.meshIndex].primitives[draw.primitiveIndex];
+        auto const& worldMatrix =
+            scene.meshInstances[draw.meshInstanceIndex].worldMatrix;
 
-        auto const localAABB = computeLocalAABB(submesh);
+        auto const localAABB = computeLocalAABB(primitive);
 
-        sceneAABB.merge(computeWorldAABBFromLocalAABB(localAABB, modelMatrix));
+        sceneAABB.merge(computeWorldAABBFromLocalAABB(localAABB, worldMatrix));
     }
 
     return sceneAABB;

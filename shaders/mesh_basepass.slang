@@ -36,8 +36,8 @@ struct PSOutput
 [[vk::binding(kBindingFrameUniforms)]]
 ConstantBuffer<FrameUniforms> g_frame;
 
-[[vk::binding(kBindingNodeInstanceData)]]
-StructuredBuffer<NodeInstanceData> g_nodeData;
+[[vk::binding(kBindingMeshInstanceData)]]
+StructuredBuffer<MeshInstanceData> g_meshInstances;
 
 [[vk::binding(kBindingMaterialData)]]
 StructuredBuffer<MaterialData> g_materials;
@@ -64,17 +64,17 @@ VSOutput vertexMain(VSInput input)
 {
     VSOutput output;
 
-    NodeInstanceData node =
-        g_nodeData[g_pc.nodeInstanceIndex];
+    MeshInstanceData meshInstance =
+        g_meshInstances[g_pc.meshInstanceIndex];
 
     float4 worldPos =
-        mul(node.modelMatrix, float4(input.position, 1.0));
+        mul(meshInstance.worldMatrix, float4(input.position, 1.0));
 
     output.position =
         mul(g_frame.viewProjectionMatrix, worldPos);
 
     float3 worldN =
-        mul((float3x3)node.modelMatrix, input.normal);
+        mul((float3x3)meshInstance.worldMatrix, input.normal);
 
     output.normal = normalize(worldN);
     output.uv0    = input.uv0;

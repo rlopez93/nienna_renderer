@@ -1,4 +1,4 @@
-#include "SceneView.hpp"
+#include "Scene.hpp"
 
 #include <cstdint>
 #include <numeric>
@@ -10,7 +10,7 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/matrix.hpp>
 
-#include "RenderAsset.hpp"
+#include "Asset.hpp"
 
 namespace
 {
@@ -57,10 +57,10 @@ auto extractCameraTranslationRotation(glm::mat4 const& worldTransform) -> Camera
 }
 
 auto visitNode(
-    SceneView&         sceneView,
-    RenderAsset const& asset,
-    std::uint32_t      nodeIndex,
-    glm::mat4 const&   parentWorldTransform) -> void
+    Scene&           scene,
+    Asset const&     asset,
+    std::uint32_t    nodeIndex,
+    glm::mat4 const& parentWorldTransform) -> void
 {
     auto const& node = asset.nodes[nodeIndex];
 
@@ -72,7 +72,7 @@ auto visitNode(
 
         auto const cameraTR = extractCameraTranslationRotation(worldTransform);
 
-        sceneView.cameraInstances.push_back(
+        scene.cameraInstances.push_back(
             CameraInstance{
                 .translation = cameraTR.translation,
                 .rotation    = cameraTR.rotation,
@@ -85,12 +85,12 @@ auto visitNode(
 
         auto const meshIndex = node.meshIndex.value();
 
-        auto const nodeInstanceIndex =
-            static_cast<std::uint32_t>(sceneView.nodeInstances.size());
+        auto const meshInstanceIndex =
+            static_cast<std::uint32_t>(scene.meshInstances.size());
 
-        sceneView.nodeInstances.push_back(
-            NodeInstance{
-                .modelMatrix = worldTransform,
+        scene.meshInstances.push_back(
+            MeshInstance{
+                .worldMatrix = worldTransform,
                 .nodeIndex   = nodeIndex,
             });
 
@@ -98,56 +98,56 @@ auto visitNode(
                                  ? vk::FrontFace::eClockwise
                                  : vk::FrontFace::eCounterClockwise;
 
-        for (auto const& [submeshIndex, submesh] :
-             std::views::enumerate(asset.meshes[meshIndex].submeshes)) {
+        for (auto const& [primitiveIndex, primitive] :
+             std::views::enumerate(asset.meshes[meshIndex].primitives)) {
 
-            auto const& material = asset.materials[submesh.materialIndex];
+            auto const& material = asset.materials[primitive.materialIndex];
 
             auto const draw = DrawItem{
-                .indexCount        = static_cast<std::uint32_t>(submesh.indices.size()),
-                .firstIndex        = 0u,
-                .vertexOffset      = 0,
-                .meshIndex         = meshIndex,
-                .submeshIndex      = static_cast<std::uint32_t>(submeshIndex),
-                .geometryIndex     = 0u,
-                .nodeInstanceIndex = nodeInstanceIndex,
-                .materialIndex     = submesh.materialIndex,
+                .indexCount     = static_cast<std::uint32_t>(primitive.indices.size()),
+                .firstIndex     = 0u,
+                .vertexOffset   = 0,
+                .meshIndex      = meshIndex,
+                .primitiveIndex = static_cast<std::uint32_t>(primitiveIndex),
+                .geometryIndex  = 0u,
+                .meshInstanceIndex = meshInstanceIndex,
+                .materialIndex     = primitive.materialIndex,
                 .cullMode          = material.core.cullMode,
                 .frontFace         = frontFace,
             };
 
             if (material.core.alphaBlendEnable) {
-                sceneView.transparentDraws.push_back(draw);
+                scene.transparentDraws.push_back(draw);
             } else {
-                sceneView.opaqueDraws.push_back(draw);
+                scene.opaqueDraws.push_back(draw);
             }
         }
     }
 
     for (auto const childIndex : node.childNodeIndices) {
-        visitNode(sceneView, asset, childIndex, worldTransform);
+        visitNode(scene, asset, childIndex, worldTransform);
     }
 }
 } // namespace
 
-auto buildSceneView(RenderAsset const& asset) -> SceneView
+auto buildScene(Asset const& asset) -> Scene
 {
-    auto sceneView = SceneView{
-        .sceneIndex = asset.activeScene,
+    auto scene = Scene{
+        .sceneIndex = asset.defaultScene,
     };
 
     if (asset.scenes.empty()) {
-        return sceneView;
+        return scene;
     }
 
-    auto const& sceneRoots = asset.scenes[sceneView.sceneIndex];
+    auto const& sceneRoots = asset.scenes[scene.sceneIndex];
 
     for (auto const rootIndex : sceneRoots.rootNodeIndices) {
-        visitNode(sceneView, asset, rootIndex, glm::mat4{1.0f});
+        visitNode(scene, asset, rootIndex, glm::mat4{1.0f});
     }
 
-    // meshOffsets[m]: index of mesh m's first primitive in RenderableResources'
-    // vertex/index buffers (same order as RenderableResources::create())
+    // meshOffsets[m]: index of mesh m's first primitive in DeviceAsset'
+    // vertex/index buffers (same order as DeviceAsset::create())
     auto meshOffsets = std::vector<std::uint32_t>(asset.meshes.size() + 1, 0u);
     (void)std::transform_inclusive_scan(
         asset.meshes.begin(),
@@ -155,13 +155,12 @@ auto buildSceneView(RenderAsset const& asset) -> SceneView
         meshOffsets.begin() + 1,
         std::plus<>{},
         [](Mesh const& mesh) -> std::uint32_t {
-            return static_cast<std::uint32_t>(mesh.submeshes.size());
+            return static_cast<std::uint32_t>(mesh.primitives.size());
         });
 
-    for (auto& draw :
-         std::views::concat(sceneView.opaqueDraws, sceneView.transparentDraws)) {
-        draw.geometryIndex = meshOffsets[draw.meshIndex] + draw.submeshIndex;
+    for (auto& draw : std::views::concat(scene.opaqueDraws, scene.transparentDraws)) {
+        draw.geometryIndex = meshOffsets[draw.meshIndex] + draw.primitiveIndex;
     }
 
-    return sceneView;
+    return scene;
 }

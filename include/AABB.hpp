@@ -5,9 +5,9 @@
 
 #include <limits>
 
-struct Submesh;
-struct RenderAsset;
-struct SceneView;
+struct Primitive;
+struct Asset;
+struct Scene;
 
 struct AABB {
     glm::vec3 min{std::numeric_limits<float>::infinity()};
@@ -22,8 +22,8 @@ auto computeWorldAABBFromLocalAABB(
     AABB const&      localAABB,
     glm::mat4 const& worldFromLocalTransform) -> AABB;
 
-auto computeLocalAABB(Submesh const& submesh) -> AABB;
+auto computeLocalAABB(Primitive const& primitive) -> AABB;
 
 auto computeSceneAABB(
-    RenderAsset const& asset,
-    SceneView const&   sceneView) -> AABB;
+    Asset const& asset,
+    Scene const& scene) -> AABB;

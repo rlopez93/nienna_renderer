@@ -11,7 +11,7 @@
 #include "RendererConfig.hpp"
 #include "ShaderInterface.hpp"
 
-struct RenderableResources;
+struct DeviceAsset;
 
 struct Renderer {
     Renderer(
@@ -22,7 +22,7 @@ struct Renderer {
     [[nodiscard]]
     auto beginFrame() -> bool;
 
-    auto render(RenderableResources const& renderableResources) -> void;
+    auto render(DeviceAsset const& deviceAsset) -> void;
 
     auto beginUiPass() -> void;
     auto endUiPass() -> void;
@@ -33,11 +33,11 @@ struct Renderer {
 
     auto currentDescriptorSet() const -> vk::DescriptorSet;
     auto currentFrameUBO() -> vma::raii::Buffer&;
-    auto currentNodeInstancesSSBO() -> vma::raii::Buffer&;
+    auto currentMeshInstancesSSBO() -> vma::raii::Buffer&;
 
     auto initializePerFrameUniformBuffers(
         Allocator& allocator,
-        uint32_t   nodeInstancesCount) -> void;
+        uint32_t   meshInstancesCount) -> void;
 
     void cycleDebugView();
 
@@ -55,7 +55,7 @@ struct Renderer {
 
     auto recordDraws(
         std::vector<DrawItem> const& draws,
-        RenderableResources const&   renderableResources) -> void;
+        DeviceAsset const&           deviceAsset) -> void;
 
     auto        submit() -> void;
     auto        present() -> void;
