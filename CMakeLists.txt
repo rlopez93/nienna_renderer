@@ -12,6 +12,7 @@ find_package(fmt REQUIRED)
 find_package(glm REQUIRED)
 add_subdirectory(third_party/fastgltf)
 add_subdirectory(third_party/CLI11)
+add_subdirectory(third_party/meshoptimizer)
 
 option(TRACY_ENABLE "" OFF)
 option(TRACY_ON_DEMAND "" ON)
@@ -73,6 +74,7 @@ target_link_libraries(nienna PRIVATE
     fastgltf::fastgltf
     fmt::fmt
     CLI11::CLI11
+    meshoptimizer
     Tracy::TracyClient
     glm::glm
     $ENV{VULKAN_SDK}/lib/libspirv-reflect-static.a
