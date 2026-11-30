@@ -55,21 +55,26 @@ ImGuiLayer::ImGuiLayer(
     auto const colorFormat = context.colorFormat();
 
     auto initInfo = ImGui_ImplVulkan_InitInfo{
-        .ApiVersion     = vk::ApiVersion14,
-        .Instance       = *context.instance.handle,
-        .PhysicalDevice = *context.physicalDevice.handle,
-        .Device         = *context.device.handle,
-        .QueueFamily    = context.device.queueFamilyIndices.graphicsIndex,
-        .Queue          = *context.device.graphicsQueue,
-        .MinImageCount  = 2u,
-        .ImageCount     = std::max(framesInFlight, 2u),
-        .MSAASamples = static_cast<VkSampleCountFlagBits>(vk::SampleCountFlagBits::e1),
-        .DescriptorPoolSize  = IMGUI_IMPL_VULKAN_MINIMUM_IMAGE_SAMPLER_POOL_SIZE,
+        .ApiVersion         = vk::ApiVersion14,
+        .Instance           = *context.instance.handle,
+        .PhysicalDevice     = *context.physicalDevice.handle,
+        .Device             = *context.device.handle,
+        .QueueFamily        = context.device.queueFamilyIndices.graphicsIndex,
+        .Queue              = *context.device.graphicsQueue,
+        .DescriptorPoolSize = IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE,
+        .MinImageCount      = 2u,
+        .ImageCount         = std::max(framesInFlight, 2u),
+        .PipelineInfoMain =
+            {
+                .MSAASamples =
+                    static_cast<VkSampleCountFlagBits>(vk::SampleCountFlagBits::e1),
+                .PipelineRenderingCreateInfo =
+                    vk::PipelineRenderingCreateInfo{}.setColorAttachmentFormats(
+                        colorFormat),
+            },
         .UseDynamicRendering = true,
-        .PipelineRenderingCreateInfo =
-            vk::PipelineRenderingCreateInfo{}.setColorAttachmentFormats(colorFormat),
-        .CheckVkResultFn   = checkVkResult,
-        .MinAllocationSize = 1024u * 1024u,
+        .CheckVkResultFn     = checkVkResult,
+        .MinAllocationSize   = 1024u * 1024u,
     };
 
     if (!ImGui_ImplVulkan_Init(&initInfo)) {
