@@ -1,7 +1,6 @@
 #include "Scene.hpp"
 
 #include <cstdint>
-#include <numeric>
 #include <ranges>
 #include <stdexcept>
 
@@ -104,12 +103,8 @@ auto visitNode(
             auto const& material = asset.materials[primitive.materialIndex];
 
             auto const draw = DrawItem{
-                .indexCount     = static_cast<std::uint32_t>(primitive.indices.size()),
-                .firstIndex     = 0u,
-                .vertexOffset   = 0,
-                .meshIndex      = meshIndex,
-                .primitiveIndex = static_cast<std::uint32_t>(primitiveIndex),
-                .geometryIndex  = 0u,
+                .meshIndex         = meshIndex,
+                .primitiveIndex    = static_cast<std::uint32_t>(primitiveIndex),
                 .meshInstanceIndex = meshInstanceIndex,
                 .materialIndex     = primitive.materialIndex,
                 .cullMode          = material.core.cullMode,
@@ -144,22 +139,6 @@ auto buildScene(Asset const& asset) -> Scene
 
     for (auto const rootIndex : sceneRoots.rootNodeIndices) {
         visitNode(scene, asset, rootIndex, glm::mat4{1.0f});
-    }
-
-    // meshOffsets[m]: index of mesh m's first primitive in DeviceAsset'
-    // vertex/index buffers (same order as DeviceAsset::create())
-    auto meshOffsets = std::vector<std::uint32_t>(asset.meshes.size() + 1, 0u);
-    (void)std::transform_inclusive_scan(
-        asset.meshes.begin(),
-        asset.meshes.end(),
-        meshOffsets.begin() + 1,
-        std::plus<>{},
-        [](Mesh const& mesh) -> std::uint32_t {
-            return static_cast<std::uint32_t>(mesh.primitives.size());
-        });
-
-    for (auto& draw : std::views::concat(scene.opaqueDraws, scene.transparentDraws)) {
-        draw.geometryIndex = meshOffsets[draw.meshIndex] + draw.primitiveIndex;
     }
 
     return scene;

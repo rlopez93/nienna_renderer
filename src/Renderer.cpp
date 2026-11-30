@@ -253,15 +253,12 @@ auto Renderer::recordDraws(
         frames.cmd().setCullMode(draw.cullMode);
         frames.cmd().setFrontFace(draw.frontFace);
 
-        frames.cmd().bindVertexBuffers(
-            0,
-            *deviceAsset.vertexBuffers[draw.geometryIndex],
-            {0});
+        auto const& primitive =
+            deviceAsset.meshes[draw.meshIndex].primitives[draw.primitiveIndex];
 
-        frames.cmd().bindIndexBuffer(
-            *deviceAsset.indexBuffers[draw.geometryIndex],
-            0,
-            vk::IndexType::eUint32);
+        frames.cmd().bindVertexBuffers(0, *primitive.vertexBuffer, {0});
+
+        frames.cmd().bindIndexBuffer(*primitive.indexBuffer, 0, vk::IndexType::eUint32);
 
         auto pushConstant = PushConstants{
             .meshInstanceIndex = draw.meshInstanceIndex,
@@ -277,8 +274,7 @@ auto Renderer::recordDraws(
                 .size       = sizeof(PushConstants),
                 .pValues    = &pushConstant});
 
-        frames.cmd()
-            .drawIndexed(draw.indexCount, 1, draw.firstIndex, draw.vertexOffset, 0);
+        frames.cmd().drawIndexed(primitive.indexCount, 1, 0, 0, 0);
     }
 }
 

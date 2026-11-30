@@ -14,6 +14,16 @@
 
 struct Scene;
 
+struct DevicePrimitive {
+    vma::raii::Buffer vertexBuffer = nullptr;
+    vma::raii::Buffer indexBuffer  = nullptr;
+    std::uint32_t     indexCount   = 0u;
+};
+
+struct DeviceMesh {
+    std::vector<DevicePrimitive> primitives;
+};
+
 struct DeviceAsset {
     void create(
         Asset const& asset,
@@ -31,8 +41,7 @@ struct DeviceAsset {
     std::vector<DrawItem> opaqueDraws;
     std::vector<DrawItem> transparentDraws;
 
-    std::vector<vma::raii::Buffer> indexBuffers;
-    std::vector<vma::raii::Buffer> vertexBuffers;
+    std::vector<DeviceMesh> meshes;
 
     std::vector<vma::raii::Image>    textureImages;
     std::vector<vk::raii::ImageView> srgbTextureImageViews;

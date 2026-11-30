@@ -174,14 +174,8 @@ auto DeviceAsset::create(
     opaqueDraws      = scene.opaqueDraws;
     transparentDraws = scene.transparentDraws;
 
-    vertexBuffers.clear();
-    indexBuffers.clear();
-
-    // meshOffsets.back() is the total primitive count
-    // const auto primitiveCount = meshOffsets.back();
-    //
-    // vertexBuffers.reserve(primitiveCount);
-    // indexBuffers.reserve(primitiveCount);
+    meshes.clear();
+    meshes.reserve(asset.meshes.size());
 
     textureImages.clear();
     srgbTextureImageViews.clear();
@@ -201,18 +195,25 @@ auto DeviceAsset::create(
 
     // TODO: create large geometry buffers to "flatten out" vertex/indexBuffers
     for (auto const& mesh : asset.meshes) {
+        auto deviceMesh = DeviceMesh{};
+        deviceMesh.primitives.reserve(mesh.primitives.size());
+
         for (auto const& primitive : mesh.primitives) {
-
-            vertexBuffers.push_back(allocator.createBufferAndUploadData(
-                command,
-                primitive.vertices,
-                vk::BufferUsageFlagBits2::eVertexBuffer));
-
-            indexBuffers.push_back(allocator.createBufferAndUploadData(
-                command,
-                primitive.indices,
-                vk::BufferUsageFlagBits2::eIndexBuffer));
+            deviceMesh.primitives.push_back(
+                DevicePrimitive{
+                    .vertexBuffer = allocator.createBufferAndUploadData(
+                        command,
+                        primitive.vertices,
+                        vk::BufferUsageFlagBits2::eVertexBuffer),
+                    .indexBuffer = allocator.createBufferAndUploadData(
+                        command,
+                        primitive.indices,
+                        vk::BufferUsageFlagBits2::eIndexBuffer),
+                    .indexCount = static_cast<std::uint32_t>(primitive.indices.size()),
+                });
         }
+
+        meshes.push_back(std::move(deviceMesh));
     }
 
     std::vector<MaterialData> packedMaterials{};
