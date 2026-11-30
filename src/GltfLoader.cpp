@@ -553,7 +553,7 @@ auto loadCameras(
     Asset&                 asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    asset.cameras.reserve(gltfAsset.cameras.size() + 1u);
+    asset.cameras.reserve(gltfAsset.cameras.size());
 
     auto const cameraVisitor = overloads{
         [](fastgltf::Camera::Perspective const& p) -> Projection {
@@ -576,8 +576,6 @@ auto loadCameras(
         asset.cameras.push_back(
             Camera{.projection = gltfCamera.camera.visit(cameraVisitor)});
     }
-
-    asset.cameras.push_back(Camera{.projection = PerspectiveProjection{}});
 }
 
 auto loadNodes(

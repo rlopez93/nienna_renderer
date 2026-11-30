@@ -1,6 +1,9 @@
 #include "Scene.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
+#include <limits>
 #include <ranges>
 #include <stdexcept>
 
@@ -8,7 +11,9 @@
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/matrix.hpp>
+#include <glm/trigonometric.hpp>
 
+#include "AABB.hpp"
 #include "Asset.hpp"
 
 namespace
@@ -73,10 +78,10 @@ auto visitNode(
 
         scene.cameraInstances.push_back(
             CameraInstance{
+                .camera      = asset.cameras[*node.cameraIndex],
                 .translation = cameraTR.translation,
                 .rotation    = cameraTR.rotation,
                 .nodeIndex   = nodeIndex,
-                .cameraIndex = static_cast<std::uint32_t>(*node.cameraIndex),
             });
     }
 
@@ -142,4 +147,37 @@ auto buildScene(Asset const& asset) -> Scene
     }
 
     return scene;
+}
+
+// Distance fit from nvpro_core2 CameraManipulator::fit (Apache-2.0):
+// https://github.com/nvpro-samples/nvpro_core2/blob/main/nvutils/camera_manipulator.cpp
+auto addDefaultCameraInstance(
+    Asset const& asset,
+    Scene&       scene,
+    float        viewportAspect) -> void
+{
+    auto const projection = PerspectiveProjection{};
+
+    auto const bounds      = computeSceneAABB(asset, scene);
+    auto const boxHalfSize = 0.5f * (bounds.max - bounds.min);
+    auto const boxCenter   = 0.5f * (bounds.min + bounds.max);
+
+    auto const tanHalfFovY = std::tan(0.5f * projection.yfov);
+    auto const tanHalfFovX = tanHalfFovY * viewportAspect;
+
+    auto const radius        = glm::length(boxHalfSize);
+    auto const idealDistance = std::max(radius / tanHalfFovX, radius / tanHalfFovY);
+
+    auto const rotation =
+        glm::angleAxis(glm::radians(-30.0f), glm::vec3{1.0f, 0.0f, 0.0f});
+    auto const translation =
+        boxCenter + rotation * glm::vec3{0.0f, 0.0f, idealDistance};
+
+    scene.cameraInstances.push_back(
+        CameraInstance{
+            .camera      = Camera{.projection = projection},
+            .translation = translation,
+            .rotation    = rotation,
+            .nodeIndex   = std::numeric_limits<std::uint32_t>::max(),
+        });
 }

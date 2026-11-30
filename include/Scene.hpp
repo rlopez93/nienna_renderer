@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Camera.hpp"
 #include "DrawItem.hpp"
 
 #include <glm/ext/matrix_float4x4.hpp>
@@ -18,11 +19,12 @@ struct MeshInstance {
 };
 
 struct CameraInstance {
+    Camera camera;
+
     glm::vec3 translation{0.0f};
     glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
 
-    std::uint32_t nodeIndex   = 0u;
-    std::uint32_t cameraIndex = 0u;
+    std::uint32_t nodeIndex = 0u;
 };
 
 struct Scene {
@@ -42,3 +44,8 @@ struct Scene {
 };
 
 auto buildScene(Asset const& asset) -> Scene;
+
+auto addDefaultCameraInstance(
+    Asset const& asset,
+    Scene&       scene,
+    float        viewportAspect) -> void;
