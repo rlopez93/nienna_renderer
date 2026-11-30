@@ -12,6 +12,7 @@
 #include "ViewMode.hpp"
 
 struct DeviceAsset;
+struct Scene;
 
 struct Renderer {
     Renderer(
@@ -22,7 +23,9 @@ struct Renderer {
     [[nodiscard]]
     auto beginFrame() -> bool;
 
-    auto render(DeviceAsset const& deviceAsset) -> void;
+    auto render(
+        Scene const&       scene,
+        DeviceAsset const& deviceAsset) -> void;
 
     auto beginUiPass() -> void;
     auto endUiPass() -> void;

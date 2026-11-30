@@ -272,7 +272,7 @@ auto main(
 
     addDefaultCameraInstance(asset, scene, initialViewportAspect);
     auto deviceAsset = DeviceAsset{};
-    deviceAsset.create(asset, scene, context.device, uploadCmd, context.allocator);
+    deviceAsset.create(asset, context.device, uploadCmd, context.allocator);
 
     auto meshInstancesData = std::vector<MeshInstanceData>{};
     meshInstancesData.reserve(scene.meshInstances.size());
@@ -391,7 +391,7 @@ auto main(
             renderer.cmd().beginDebugUtilsLabelEXT(
                 vk::DebugUtilsLabelEXT{.pLabelName = "Scene pass"});
             TracyVkZone(tracyContext, *renderer.cmd(), "Scene pass");
-            renderer.render(deviceAsset);
+            renderer.render(scene, deviceAsset);
             renderer.cmd().endDebugUtilsLabelEXT();
         }
 

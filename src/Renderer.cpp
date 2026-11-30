@@ -2,6 +2,7 @@
 #include "DeviceAsset.hpp"
 #include "Pipeline.hpp"
 #include "PipelineLayout.hpp"
+#include "Scene.hpp"
 #include "ShaderInterfaceTypes.hpp"
 #include "Utility.hpp"
 #include "ViewMode.hpp"
@@ -130,7 +131,9 @@ auto Renderer::beginFrame() -> bool
     return true;
 }
 
-auto Renderer::render(DeviceAsset const& deviceAsset) -> void
+auto Renderer::render(
+    Scene const&       scene,
+    DeviceAsset const& deviceAsset) -> void
 {
     ZoneScoped;
 
@@ -234,12 +237,12 @@ auto Renderer::render(DeviceAsset const& deviceAsset) -> void
     frames.cmd().setColorBlendEnableEXT(0, vk::False);
     frames.cmd().setDepthWriteEnable(vk::True);
 
-    recordDraws(deviceAsset.opaqueDraws, deviceAsset);
+    recordDraws(scene.opaqueDraws, deviceAsset);
 
     frames.cmd().setColorBlendEnableEXT(0, vk::True);
     frames.cmd().setDepthWriteEnable(vk::False);
 
-    recordDraws(deviceAsset.transparentDraws, deviceAsset);
+    recordDraws(scene.transparentDraws, deviceAsset);
 
     frames.cmd().endRendering();
 }

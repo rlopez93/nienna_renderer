@@ -4,15 +4,12 @@
 #include "Asset.hpp"
 #include "Command.hpp"
 #include "Device.hpp"
-#include "DrawItem.hpp"
 
 #include <unordered_map>
 #include <vector>
 
 #include <vulkan/vulkan_hash.hpp>
 #include <vulkan/vulkan_raii.hpp>
-
-struct Scene;
 
 struct DevicePrimitive {
     vma::raii::Buffer vertexBuffer = nullptr;
@@ -27,7 +24,6 @@ struct DeviceMesh {
 struct DeviceAsset {
     void create(
         Asset const& asset,
-        Scene const& scene,
         Device&      device,
         Command&     command,
         Allocator&   allocator);
@@ -37,9 +33,6 @@ struct DeviceAsset {
         vk::DescriptorSet        descriptorSet,
         vma::raii::Buffer const& frameUBO,
         vma::raii::Buffer const& meshInstancesSSBO) const;
-
-    std::vector<DrawItem> opaqueDraws;
-    std::vector<DrawItem> transparentDraws;
 
     std::vector<DeviceMesh> meshes;
 

@@ -2,7 +2,6 @@
 
 #include "Asset.hpp"
 #include "MaterialPacking.hpp"
-#include "Scene.hpp"
 
 #include "ShaderInterfaceTypes.hpp"
 #include <tracy/Tracy.hpp>
@@ -166,14 +165,10 @@ auto generateMipmaps(
 } // namespace
 auto DeviceAsset::create(
     Asset const& asset,
-    Scene const& scene,
     Device&      device,
     Command&     command,
     Allocator&   allocator) -> void
 {
-    opaqueDraws      = scene.opaqueDraws;
-    transparentDraws = scene.transparentDraws;
-
     meshes.clear();
     meshes.reserve(asset.meshes.size());
 
@@ -193,7 +188,6 @@ auto DeviceAsset::create(
 
     command.beginSingleTime();
 
-    // TODO: create large geometry buffers to "flatten out" vertex/indexBuffers
     for (auto const& mesh : asset.meshes) {
         auto deviceMesh = DeviceMesh{};
         deviceMesh.primitives.reserve(mesh.primitives.size());
