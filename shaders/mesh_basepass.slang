@@ -26,6 +26,7 @@ struct VSOutput
     [[vk::location(1)]] float2 uv0;
     [[vk::location(2)]] float2 uv1;
     [[vk::location(3)]] float4 color;
+    [[vk::location(4)]] float4 tangent;
 };
 
 struct PSOutput
@@ -74,12 +75,16 @@ VSOutput vertexMain(VSInput input)
         mul(g_frame.viewProjectionMatrix, worldPos);
 
     float3 worldN =
-        mul((float3x3)meshInstance.worldMatrix, input.normal);
+        mul(meshInstance.normalMatrix, input.normal);
 
     output.normal = normalize(worldN);
     output.uv0    = input.uv0;
     output.uv1    = input.uv1;
     output.color  = input.color;
+
+    output.tangent = float4(
+        mul((float3x3)meshInstance.worldMatrix, input.tangent.xyz),
+        input.tangent.w);
 
     return output;
 }
@@ -96,9 +101,19 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
         N = -N;
     }
 
-    if (g_pc.viewMode == 1u)
+    if (g_pc.viewMode == ViewMode::Normals)
     {
         output.color = float4(N * 0.5 + 0.5, 1.0);
+        return output;
+    }
+
+    if (g_pc.viewMode == ViewMode::Tangents)
+    {
+        float3 T = input.tangent.xyz;
+
+        output.color = dot(T, T) < 1e-8
+            ? float4(1.0, 0.0, 1.0, 1.0)
+            : float4(normalize(T) * 0.5 + 0.5, 1.0);
         return output;
     }
 

@@ -11,6 +11,7 @@ typealias u32  = uint;
 typealias vec2 = float2;
 typealias vec3 = float3;
 typealias vec4 = float4;
+typealias mat3 = float3x3;
 typealias mat4 = float4x4;
 
 #define NIENNA_CONST static const
@@ -24,18 +25,21 @@ typealias mat4 = float4x4;
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
+#include <glm/mat3x3.hpp>
 #include <glm/mat4x4.hpp>
 
 using u32  = std::uint32_t;
 using vec2 = glm::vec2;
 using vec3 = glm::vec3;
 using vec4 = glm::vec4;
+using mat3 = glm::mat3;
 using mat4 = glm::mat4;
 
 static_assert(std::numeric_limits<float>::is_iec559 && sizeof(float) == sizeof(u32));
 static_assert(sizeof(vec2) == vec2::length() * sizeof(float) && alignof(vec2) == alignof(float));
 static_assert(sizeof(vec3) == vec3::length() * sizeof(float) && alignof(vec3) == alignof(float));
 static_assert(sizeof(vec4) == vec4::length() * sizeof(float) && alignof(vec4) == alignof(float));
+static_assert(sizeof(mat3) == mat3::length() * sizeof(vec3) && alignof(mat3) == alignof(float));
 static_assert(sizeof(mat4) == mat4::length() * sizeof(vec4) && alignof(mat4) == alignof(float));
 
 #define NIENNA_CONST inline constexpr
@@ -73,13 +77,16 @@ struct FrameUniforms {
 };
 
 struct MeshInstanceData {
-    mat4 worldMatrix NIENNA_INIT(1.0f);
+    mat4 worldMatrix  NIENNA_INIT(1.0f);
+    mat3 normalMatrix NIENNA_INIT(1.0f);
 };
+
+enum class ViewMode : u32 { Shaded = 0, Normals = 1, Tangents = 2, Wireframe = 3 };
 
 struct PushConstants {
     u32 meshInstanceIndex NIENNA_INIT(0u);
     u32 materialIndex     NIENNA_INIT(0u);
-    u32 viewMode          NIENNA_INIT(0u);
+    ViewMode viewMode     NIENNA_INIT(ViewMode::Shaded);
 };
 
 struct TextureTransformData {

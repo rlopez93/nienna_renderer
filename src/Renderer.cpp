@@ -9,6 +9,8 @@
 
 #include <tracy/Tracy.hpp>
 
+#include <utility>
+
 auto Renderer::createDescriptorPool(
     Device&                           device,
     ShaderInterfaceDescription const& shaderInterfaceDescription,
@@ -83,7 +85,8 @@ Renderer::Renderer(
           pipelineLayout)},
       frames{
           context.device,
-          config.maxFramesInFlight}
+          config.maxFramesInFlight},
+      viewMode{config.viewMode}
 {
     allocateFrameDescriptorSets();
 }
@@ -266,7 +269,7 @@ auto Renderer::recordDraws(
         auto pushConstant = PushConstants{
             .meshInstanceIndex = draw.meshInstanceIndex,
             .materialIndex     = draw.materialIndex,
-            .viewMode          = static_cast<uint32_t>(viewMode)};
+            .viewMode          = viewMode};
 
         frames.cmd().pushConstants2(
             vk::PushConstantsInfo{
@@ -433,15 +436,6 @@ auto Renderer::currentMeshInstancesSSBO() -> vma::raii::Buffer&
 
 void Renderer::cycleViewMode()
 {
-    switch (viewMode) {
-    case ViewMode::Shaded:
-        viewMode = ViewMode::Normals;
-        break;
-    case ViewMode::Normals:
-        viewMode = ViewMode::Wireframe;
-        break;
-    case ViewMode::Wireframe:
-        viewMode = ViewMode::Shaded;
-        break;
-    }
+    auto const next = (std::to_underlying(viewMode) + 1u) % kViewModeNames.size();
+    viewMode        = static_cast<ViewMode>(next);
 }

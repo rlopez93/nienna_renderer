@@ -13,6 +13,7 @@
 
 #include <CLI/CLI.hpp>
 #include <SDL3/SDL_events.h>
+#include <glm/gtc/matrix_inverse.hpp>
 #include <imgui.h>
 #include <tracy/Tracy.hpp>
 #include <tracy/TracyVulkan.hpp>
@@ -116,6 +117,16 @@ auto main(
         ->delimiter('x')
         ->check(CLI::PositiveNumber)
         ->capture_default_str();
+
+    auto viewMode = ViewMode::Shaded;
+
+    app.add_option("--view-mode", viewMode, "Initial view mode (] cycles at runtime)")
+        ->transform(CLI::CheckedTransformer(kViewModeNames))
+        ->capture_default_str();
+
+    auto showUi = true;
+
+    app.add_flag("!--no-ui", showUi, "Don't build or draw the UI");
 
     CLI11_PARSE(app, argc, argv);
 
@@ -224,6 +235,7 @@ auto main(
         .colorFormat       = colorFormat,
         .depthFormat       = depthFormat,
         .maxFramesInFlight = 2,
+        .viewMode          = viewMode,
     };
     auto renderer = Renderer{context, rendererConfig};
 
@@ -244,6 +256,8 @@ auto main(
         meshInstancesData.push_back(
             MeshInstanceData{
                 .worldMatrix = meshInstance.worldMatrix,
+                .normalMatrix =
+                    glm::inverseTranspose(glm::mat3{meshInstance.worldMatrix}),
             });
     }
 
@@ -320,7 +334,9 @@ auto main(
 
         TracyVkCollect(tracyContext, *renderer.cmd());
 
-        ui.beginFrame();
+        if (showUi) {
+            ui.beginFrame();
+        }
 
         ++accFrameCount;
 
@@ -333,13 +349,15 @@ auto main(
             accFrameCount = 0;
         }
 
-        ImGui::Begin("Stats", nullptr, ImGuiWindowFlags_NoNavInputs);
-        if (fps) {
-            ImGui::Text("%6.0f FPS (%4.2f ms)", *fps, 1000.0 / *fps);
-        } else {
-            ImGui::TextUnformatted("-- FPS");
+        if (showUi) {
+            ImGui::Begin("Stats", nullptr, ImGuiWindowFlags_NoNavInputs);
+            if (fps) {
+                ImGui::Text("%6.0f FPS (%4.2f ms)", *fps, 1000.0 / *fps);
+            } else {
+                ImGui::TextUnformatted("-- FPS");
+            }
+            ImGui::End();
         }
-        ImGui::End();
 
         auto const extent = context.extent();
         auto const viewportAspect =
@@ -383,7 +401,9 @@ auto main(
                 vk::DebugUtilsLabelEXT{.pLabelName = "UI pass"});
             TracyVkZone(tracyContext, *renderer.cmd(), "UI pass");
             renderer.beginUiPass();
-            ui.record(renderer.cmd());
+            if (showUi) {
+                ui.record(renderer.cmd());
+            }
             renderer.endUiPass();
             renderer.cmd().endDebugUtilsLabelEXT();
         }

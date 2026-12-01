@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ShaderInterfaceDescription.hpp"
+#include "ViewMode.hpp"
 
 #include <filesystem>
 
@@ -15,4 +16,6 @@ struct RendererConfig {
     vk::Format depthFormat;
 
     uint32_t maxFramesInFlight;
+
+    ViewMode viewMode;
 };
