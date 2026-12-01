@@ -84,13 +84,10 @@ ImGuiLayer::ImGuiLayer(
     }
 }
 
-auto ImGuiLayer::processEvent(SDL_Event const& event) -> void
+auto ImGuiLayer::processEvent(SDL_Event const& event) -> bool
 {
     ImGui_ImplSDL3_ProcessEvent(&event);
-}
 
-auto ImGuiLayer::capturesEvent(SDL_Event const& event) const -> bool
-{
     auto const& io = ImGui::GetIO();
 
     switch (event.type) {

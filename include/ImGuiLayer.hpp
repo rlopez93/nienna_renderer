@@ -20,10 +20,8 @@ struct ImGuiLayer {
     ImGuiLayer(ImGuiLayer&&)                         = delete;
     auto operator=(ImGuiLayer&&) -> ImGuiLayer&      = delete;
 
-    auto processEvent(SDL_Event const& event) -> void;
-
     [[nodiscard]]
-    auto capturesEvent(SDL_Event const& event) const -> bool;
+    auto processEvent(SDL_Event const& event) -> bool;
 
     auto beginFrame() -> void;
 

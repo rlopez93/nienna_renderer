@@ -265,7 +265,7 @@ auto main(
             ZoneScopedN("events");
 
             while (SDL_PollEvent(&e)) {
-                ui.processEvent(e);
+                auto const capturedByUi = ui.processEvent(e);
 
                 if (e.type == SDL_EVENT_QUIT) {
                     running = false;
@@ -276,7 +276,7 @@ auto main(
                     context.swapchain.needRecreate = true;
                 }
 
-                if (ui.capturesEvent(e)) {
+                if (capturedByUi) {
                     continue;
                 }
 
