@@ -26,9 +26,12 @@ add_executable(nienna
     src/Camera.cpp
     src/Command.cpp
     src/Device.cpp
+    src/FrameClock.cpp
     src/FrameContext.cpp
     src/GltfLoader.cpp
     src/ImGuiLayer.cpp
+    src/InputAction.cpp
+    src/InputState.cpp
     src/Instance.cpp
     src/MaterialPacking.cpp
     src/PhysicalDevice.cpp

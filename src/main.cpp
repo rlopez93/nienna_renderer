@@ -1,7 +1,10 @@
 #include "Camera.hpp"
 #include "DeviceAsset.hpp"
+#include "FrameClock.hpp"
 #include "GltfLoader.hpp"
 #include "ImGuiLayer.hpp"
+#include "InputAction.hpp"
+#include "InputState.hpp"
 #include "RenderContext.hpp"
 #include "Renderer.hpp"
 #include "Scene.hpp"
@@ -247,11 +250,26 @@ auto main(
     auto const meshInstanceCount = static_cast<uint32_t>(meshInstancesData.size());
     renderer.initializePerFrameUniformBuffers(context.allocator, meshInstanceCount);
 
+    auto       actionRegistry = ActionRegistry{};
+    auto const quit           = actionRegistry.add({.name = "quit"});
+    auto const cycleViewMode  = actionRegistry.add({.name = "cycle_view_mode"});
+
+    auto const engineMappings = std::vector<KeyMapping>{
+        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_ESCAPE},
+         .action = quit},
+        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_RIGHTBRACKET},
+         .action = cycleViewMode},
+    };
+    auto gameMappings = std::vector<KeyMapping>{};
+
+    auto input   = InputState{};
+    auto actions = ActionState{};
+
     auto       running         = true;
     auto       totalFrameCount = std::uint64_t{0};
     auto const startTime       = std::chrono::steady_clock::now();
-    auto       lastFrameTime   = startTime;
-    auto       accFrameTime    = std::chrono::steady_clock::duration::zero();
+    auto       frameClock      = FrameClock{};
+    auto       accFrameTime    = 0.0f;
     auto       accFrameCount   = std::uint64_t{0};
     auto       fps             = std::optional<double>{};
 
@@ -261,8 +279,12 @@ auto main(
             break;
         }
 
+        accFrameTime += frameClock.tick();
+
         {
             ZoneScopedN("events");
+
+            input.beginFrame();
 
             while (SDL_PollEvent(&e)) {
                 auto const capturedByUi = ui.processEvent(e);
@@ -276,14 +298,20 @@ auto main(
                     context.swapchain.needRecreate = true;
                 }
 
-                if (capturedByUi) {
-                    continue;
-                }
-
-                if (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_RIGHTBRACKET) {
-                    renderer.cycleViewMode();
+                if (!capturedByUi) {
+                    input.processEvent(e);
                 }
             }
+        }
+
+        actions.update(actionRegistry, input, engineMappings, gameMappings);
+
+        if (actions.get(quit).started) {
+            running = false;
+        }
+
+        if (actions.get(cycleViewMode).started) {
+            renderer.cycleViewMode();
         }
 
         if (!renderer.beginFrame()) {
@@ -294,19 +322,14 @@ auto main(
 
         ui.beginFrame();
 
-        auto const currentTime = std::chrono::steady_clock::now();
-        accFrameTime += currentTime - lastFrameTime;
-        lastFrameTime = currentTime;
         ++accFrameCount;
 
-        using namespace std::chrono_literals;
-
-        if (accFrameTime > 500ms) {
-            fps = static_cast<double>(accFrameCount)
-                / std::chrono::duration<double>{accFrameTime}.count();
+        if (accFrameTime > 0.5f) {
+            fps =
+                static_cast<double>(accFrameCount) / static_cast<double>(accFrameTime);
             fmt::println(stderr, "{:6.0f} FPS ({:4.2f} ms)", *fps, 1000.0 / *fps);
 
-            accFrameTime  = {};
+            accFrameTime  = 0.0f;
             accFrameCount = 0;
         }
 
