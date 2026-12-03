@@ -18,9 +18,9 @@ struct AABB {
     auto merge(AABB const& other) -> void;
 };
 
-auto computeWorldAABBFromLocalAABB(
+auto computeGlobalAABBFromLocalAABB(
     AABB const&      localAABB,
-    glm::mat4 const& worldFromLocalTransform) -> AABB;
+    glm::mat4 const& globalFromLocalTransform) -> AABB;
 
 auto computeLocalAABB(Primitive const& primitive) -> AABB;
 

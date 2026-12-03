@@ -33,12 +33,12 @@ struct CameraTR {
     glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
 };
 
-auto extractCameraTranslationRotation(glm::mat4 const& worldTransform) -> CameraTR
+auto extractCameraTranslationRotation(glm::mat4 const& globalTransform) -> CameraTR
 {
     constexpr auto eps = 1e-8f;
 
-    auto const column0 = glm::vec3{worldTransform[0]};
-    auto const column1 = glm::vec3{worldTransform[1]};
+    auto const column0 = glm::vec3{globalTransform[0]};
+    auto const column1 = glm::vec3{globalTransform[1]};
 
     if (glm::length(column0) < eps) {
         throw std::runtime_error{"camera basis degenerate (x)"};
@@ -55,7 +55,7 @@ auto extractCameraTranslationRotation(glm::mat4 const& worldTransform) -> Camera
     auto const y = glm::normalize(yOrthogonal);
 
     return CameraTR{
-        .translation = glm::vec3{worldTransform[3]},
+        .translation = glm::vec3{globalTransform[3]},
         .rotation = glm::normalize(glm::quat_cast(glm::mat3{x, y, glm::cross(x, y)})),
     };
 }
@@ -64,17 +64,17 @@ auto visitNode(
     Scene&           scene,
     Asset const&     asset,
     std::uint32_t    nodeIndex,
-    glm::mat4 const& parentWorldTransform) -> void
+    glm::mat4 const& parentGlobalTransform) -> void
 {
     auto const& node = asset.nodes[nodeIndex];
 
     auto const localTransform = makeLocalTransform(node);
 
-    auto const worldTransform = parentWorldTransform * localTransform;
+    auto const globalTransform = parentGlobalTransform * localTransform;
 
     if (node.cameraIndex.has_value()) {
 
-        auto const cameraTR = extractCameraTranslationRotation(worldTransform);
+        auto const cameraTR = extractCameraTranslationRotation(globalTransform);
 
         scene.cameraInstances.push_back(
             CameraInstance{
@@ -94,11 +94,11 @@ auto visitNode(
 
         scene.meshInstances.push_back(
             MeshInstance{
-                .worldMatrix = worldTransform,
-                .nodeIndex   = nodeIndex,
+                .globalMatrix = globalTransform,
+                .nodeIndex    = nodeIndex,
             });
 
-        auto const frontFace = glm::determinant(worldTransform) < 0.0f
+        auto const frontFace = glm::determinant(globalTransform) < 0.0f
                                  ? vk::FrontFace::eClockwise
                                  : vk::FrontFace::eCounterClockwise;
 
@@ -125,7 +125,7 @@ auto visitNode(
     }
 
     for (auto const childIndex : node.childNodeIndices) {
-        visitNode(scene, asset, childIndex, worldTransform);
+        visitNode(scene, asset, childIndex, globalTransform);
     }
 }
 } // namespace

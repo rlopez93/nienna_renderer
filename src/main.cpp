@@ -9,6 +9,7 @@
 #include "Renderer.hpp"
 #include "Scene.hpp"
 #include "ShaderInterfaceTypes.hpp"
+#include "View.hpp"
 #include "Window.hpp"
 
 #include <CLI/CLI.hpp>
@@ -246,6 +247,12 @@ auto main(
                                      / static_cast<float>(initialExtent.height);
 
     addDefaultCameraInstance(asset, scene, initialViewportAspect);
+
+    auto viewTransform = RigidTransform{
+        .translation = scene.activeCameraInstance().translation,
+        .rotation    = scene.activeCameraInstance().rotation,
+    };
+
     auto deviceAsset = DeviceAsset{};
     deviceAsset.create(asset, context.device, uploadCmd, context.allocator);
 
@@ -255,9 +262,9 @@ auto main(
     for (auto const& meshInstance : scene.meshInstances) {
         meshInstancesData.push_back(
             MeshInstanceData{
-                .worldMatrix = meshInstance.worldMatrix,
+                .globalMatrix = meshInstance.globalMatrix,
                 .normalMatrix =
-                    glm::inverseTranspose(glm::mat3{meshInstance.worldMatrix}),
+                    glm::inverseTranspose(glm::mat3{meshInstance.globalMatrix}),
             });
     }
 
@@ -363,15 +370,13 @@ auto main(
         auto const viewportAspect =
             static_cast<float>(extent.width) / static_cast<float>(extent.height);
 
-        auto const& activeCameraInstance = scene.activeCameraInstance();
-
-        auto const& activeCamera = activeCameraInstance.camera;
+        auto const view = makeView(
+            scene.activeCameraInstance().camera,
+            viewTransform,
+            viewportAspect);
 
         auto frameUniforms = FrameUniforms{
-            .viewProjectionMatrix = activeCamera.getProjectionMatrix(viewportAspect)
-                                  * activeCamera.getViewMatrix(
-                                      activeCameraInstance.translation,
-                                      activeCameraInstance.rotation),
+            .viewProjectionMatrix = view.viewProjectionMatrix,
             .directionalLight     = DirectionalLight{},
             .pointLight           = PointLight{},
         };

@@ -77,7 +77,7 @@ struct FrameUniforms {
 };
 
 struct MeshInstanceData {
-    mat4 worldMatrix  NIENNA_INIT(1.0f);
+    mat4 globalMatrix NIENNA_INIT(1.0f);
     mat3 normalMatrix NIENNA_INIT(1.0f);
 };
 

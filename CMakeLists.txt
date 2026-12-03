@@ -47,6 +47,7 @@ add_executable(nienna
     src/Surface.cpp
     src/Swapchain.cpp
     src/Utility.cpp
+    src/View.cpp
     src/Window.cpp
     src/main.cpp
     src/stb_image.cpp

@@ -13,7 +13,7 @@
 struct Asset;
 
 struct MeshInstance {
-    glm::mat4 worldMatrix{1.0f};
+    glm::mat4 globalMatrix{1.0f};
 
     std::uint32_t nodeIndex = 0u;
 };

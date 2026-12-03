@@ -68,22 +68,22 @@ VSOutput vertexMain(VSInput input)
     MeshInstanceData meshInstance =
         g_meshInstances[g_pc.meshInstanceIndex];
 
-    float4 worldPos =
-        mul(meshInstance.worldMatrix, float4(input.position, 1.0));
+    float4 globalPos =
+        mul(meshInstance.globalMatrix, float4(input.position, 1.0));
 
     output.position =
-        mul(g_frame.viewProjectionMatrix, worldPos);
+        mul(g_frame.viewProjectionMatrix, globalPos);
 
-    float3 worldN =
+    float3 globalN =
         mul(meshInstance.normalMatrix, input.normal);
 
-    output.normal = normalize(worldN);
+    output.normal = normalize(globalN);
     output.uv0    = input.uv0;
     output.uv1    = input.uv1;
     output.color  = input.color;
 
     output.tangent = float4(
-        mul((float3x3)meshInstance.worldMatrix, input.tangent.xyz),
+        mul((float3x3)meshInstance.globalMatrix, input.tangent.xyz),
         input.tangent.w);
 
     return output;
