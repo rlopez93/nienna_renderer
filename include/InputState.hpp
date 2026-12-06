@@ -1,27 +1,18 @@
 #pragma once
 
-#include <cstddef>
+#include <compare>
 #include <cstdint>
-#include <unordered_map>
+#include <map>
 
 union SDL_Event;
 
 struct InputKey {
-    enum class Kind : std::uint32_t { Keyboard, MouseButton };
+    enum class Kind { Keyboard, MouseButton };
 
     Kind          kind = Kind::Keyboard;
     std::uint32_t code = 0u;
 
-    auto operator==(InputKey const&) const -> bool = default;
-};
-
-template <> struct std::hash<InputKey> {
-    auto operator()(InputKey const& key) const noexcept -> std::size_t
-    {
-        auto const packed =
-            (static_cast<std::uint64_t>(key.kind) << 32u) | std::uint64_t{key.code};
-        return std::hash<std::uint64_t>{}(packed);
-    }
+    auto operator<=>(InputKey const&) const = default;
 };
 
 struct KeyState {
@@ -31,7 +22,7 @@ struct KeyState {
 };
 
 struct InputState {
-    std::unordered_map<InputKey, KeyState> keys;
+    std::map<InputKey, KeyState> keys;
 
     auto beginFrame() -> void;
 

@@ -28,6 +28,7 @@
 #include <fmt/format.h>
 #include <limits>
 #include <optional>
+#include <string_view>
 
 // TODO: add SDL event polling
 void processEvents(bool& running)
@@ -271,17 +272,12 @@ auto main(
     auto const meshInstanceCount = static_cast<uint32_t>(meshInstancesData.size());
     renderer.initializePerFrameUniformBuffers(context.allocator, meshInstanceCount);
 
-    auto       actionRegistry = ActionRegistry{};
-    auto const quit           = actionRegistry.add({.name = "quit"});
-    auto const cycleViewMode  = actionRegistry.add({.name = "cycle_view_mode"});
-
-    auto const engineMappings = std::vector<KeyMapping>{
+    auto const mappings = std::vector<KeyMapping>{
         {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_ESCAPE},
-         .action = quit},
+         .action = "quit"},
         {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_RIGHTBRACKET},
-         .action = cycleViewMode},
+         .action = "cycle_view_mode"},
     };
-    auto gameMappings = std::vector<KeyMapping>{};
 
     auto input   = InputState{};
     auto actions = ActionState{};
@@ -325,13 +321,18 @@ auto main(
             }
         }
 
-        actions.update(actionRegistry, input, engineMappings, gameMappings);
+        actions.update(input, mappings);
 
-        if (actions.get(quit).started) {
+        auto const started = [&actions](std::string_view action) -> bool {
+            auto const* value = actions.find(action);
+            return value && value->started;
+        };
+
+        if (started("quit")) {
             running = false;
         }
 
-        if (actions.get(cycleViewMode).started) {
+        if (started("cycle_view_mode")) {
             renderer.cycleViewMode();
         }
 
