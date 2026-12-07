@@ -104,8 +104,7 @@ auto DepthTarget::recreate(
         .tiling      = vk::ImageTiling::eOptimal,
         .usage       = vk::ImageUsageFlagBits::eDepthStencilAttachment};
 
-    image  = createImage(allocator, info);
-    layout = vk::ImageLayout::eUndefined;
+    image = createImage(allocator, info);
 
     view = device.handle.createImageView(
         vk::ImageViewCreateInfo{

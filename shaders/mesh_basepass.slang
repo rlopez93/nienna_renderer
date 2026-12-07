@@ -1,6 +1,6 @@
 #include "ShaderInterfaceTypes.hpp"
 
-// Vertex input must match createPipeline() attribute locations:
+// Vertex input must match Renderer::setSceneState() attribute locations:
 // 0: position (float3)
 // 1: normal   (float3)
 // 2: tangent  (float4)
@@ -35,26 +35,8 @@ struct PSOutput
     float4 color : SV_TARGET;
 };
 
-[[vk::binding(kBindingFrameUniforms)]]
-ConstantBuffer<FrameUniforms> g_frame;
-
-[[vk::binding(kBindingMeshInstanceData)]]
-StructuredBuffer<MeshInstanceData> g_meshInstances;
-
-[[vk::binding(kBindingMaterialData)]]
-StructuredBuffer<MaterialData> g_materials;
-
-[[vk::binding(kBindingImagesSrgb)]]
-Texture2D<float4> g_imagesSrgb[];
-
-[[vk::binding(kBindingImagesLinear)]]
-Texture2D<float4> g_imagesLinear[];
-
-[[vk::binding(kBindingSamplers)]]
-SamplerState g_samplers[];
-
 [[vk::push_constant]]
-ConstantBuffer<PushConstants> g_pc;
+ConstantBuffer<PushData> g_pc;
 
 static const float kPi = 3.14159265358979323846;
 
@@ -65,16 +47,18 @@ static float2 selectUv(VSOutput v, uint texCoord)
 
 static float4 sampleSrgb(TextureInfoData info, VSOutput v)
 {
-    return g_imagesSrgb[info.textureIndex].Sample(
-        g_samplers[info.textureIndex],
-        selectUv(v, info.texCoord));
+    Texture2D<float4> image   = ResourceDescriptorHeap[info.srgbSlot];
+    SamplerState      sampler = SamplerDescriptorHeap[info.samplerSlot];
+
+    return image.Sample(sampler, selectUv(v, info.texCoord));
 }
 
 static float4 sampleLinear(TextureInfoData info, VSOutput v)
 {
-    return g_imagesLinear[info.textureIndex].Sample(
-        g_samplers[info.textureIndex],
-        selectUv(v, info.texCoord));
+    Texture2D<float4> image   = ResourceDescriptorHeap[info.linearSlot];
+    SamplerState      sampler = SamplerDescriptorHeap[info.samplerSlot];
+
+    return image.Sample(sampler, selectUv(v, info.texCoord));
 }
 
 static float heaviside(float x)
@@ -107,14 +91,15 @@ VSOutput vertexMain(VSInput input)
 {
     VSOutput output;
 
+    FrameUniforms    frame        = *(FrameUniforms*)g_pc.frameUniforms;
     MeshInstanceData meshInstance =
-        g_meshInstances[g_pc.meshInstanceIndex];
+        ((MeshInstanceData*)g_pc.meshInstances)[g_pc.meshInstanceIndex];
 
     float4 globalPos =
         mul(meshInstance.globalMatrix, float4(input.position, 1.0));
 
     output.position =
-        mul(g_frame.viewProjectionMatrix, globalPos);
+        mul(frame.viewProjectionMatrix, globalPos);
 
     output.globalPosition = globalPos.xyz;
 
@@ -138,11 +123,12 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
 {
     PSOutput output;
 
-    MaterialData mat = g_materials[g_pc.materialIndex];
+    FrameUniforms frame = *(FrameUniforms*)g_pc.frameUniforms;
+    MaterialData  mat   = ((MaterialData*)g_pc.materials)[g_pc.materialIndex];
 
     float3 N = normalize(input.normal);
 
-    if (mat.normalTexture.textureIndex != kTexFlatNormals)
+    if ((mat.flags & kMaterialFlagNormalTexture) != 0u)
     {
         float3 T = normalize(input.tangent.xyz);
         float3 B = cross(N, T) * input.tangent.w;
@@ -235,8 +221,8 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
         return output;
     }
 
-    float3 L = normalize(-g_frame.directionalLight.direction);
-    float3 V = normalize(g_frame.viewPosition - input.globalPosition);
+    float3 L = normalize(-frame.directionalLight.direction);
+    float3 V = normalize(frame.viewPosition - input.globalPosition);
     float3 H = normalize(L + V);
 
     float NdotL = dot(N, L);
@@ -276,19 +262,19 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
 
         color =
             material
-            * g_frame.directionalLight.color
-            * g_frame.directionalLight.intensity
+            * frame.directionalLight.color
+            * frame.directionalLight.intensity
             * NdotL;
     }
 
     float3 ambient =
-        g_frame.ambientColor
-        * g_frame.ambientIntensity
+        frame.ambientColor
+        * frame.ambientIntensity
         * baseColor.rgb
         * (1.0 - metallic)
         * occlusion;
 
-    output.color = float4((color + ambient + emissive) * g_frame.exposure, alpha);
+    output.color = float4((color + ambient + emissive) * frame.exposure, alpha);
     return output;
 }
 

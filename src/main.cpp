@@ -146,18 +146,14 @@ auto main(
     auto window             = createWindow(windowSize[0], windowSize[1]);
     auto requiredExtensions = std::vector{
         VK_KHR_SWAPCHAIN_EXTENSION_NAME,
-        VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME,
-        // VK_EXT_DESCRIPTOR_BUFFER_EXTENSION_NAME,
-        VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME,
-        VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME,
+        VK_KHR_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME,
+        VK_KHR_DEVICE_FAULT_EXTENSION_NAME,
+        VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME,
         VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME,
-        VK_EXT_IMAGE_ROBUSTNESS_EXTENSION_NAME,
-        VK_EXT_ROBUSTNESS_2_EXTENSION_NAME,
-        VK_EXT_PIPELINE_ROBUSTNESS_EXTENSION_NAME,
-        VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME,
-        VK_EXT_HOST_IMAGE_COPY_EXTENSION_NAME,
-        VK_EXT_MEMORY_BUDGET_EXTENSION_NAME,
-        VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME};
+        VK_EXT_SHADER_OBJECT_EXTENSION_NAME,
+        VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME,
+        VK_EXT_DESCRIPTOR_HEAP_EXTENSION_NAME,
+        VK_KHR_SHADER_UNTYPED_POINTERS_EXTENSION_NAME};
 
 #ifdef TRACY_ENABLE
     requiredExtensions.push_back(VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME);
@@ -187,55 +183,13 @@ auto main(
             ->vkGetPhysicalDeviceCalibrateableTimeDomainsKHR,
         context.device.handle.getDispatcher()->vkGetCalibratedTimestampsKHR);
 
-    auto const colorFormat = context.colorFormat();
-    auto const depthFormat = context.depthFormat();
-
     auto uploadCmd = Command{context.device, vk::CommandPoolCreateFlagBits::eTransient};
 
     auto const asset = getAsset(gltfPath);
     auto       scene = buildScene(asset);
 
-    auto textureCount = static_cast<uint32_t>(asset.textures.size());
-
     auto rendererConfig = RendererConfig{
-        .shaderInterfaceDescription =
-            ShaderInterfaceDescription{
-                .bindings =
-                    {
-                        {.binding = kBindingFrameUniforms,
-                         .type    = vk::DescriptorType::eUniformBuffer,
-                         .count   = 1,
-                         .stages  = vk::ShaderStageFlagBits::eVertex
-                                  | vk::ShaderStageFlagBits::eFragment},
-
-                        {.binding = kBindingMeshInstanceData,
-                         .type    = vk::DescriptorType::eStorageBuffer,
-                         .count   = 1,
-                         .stages  = vk::ShaderStageFlagBits::eVertex},
-
-                        {.binding = kBindingMaterialData,
-                         .type    = vk::DescriptorType::eStorageBuffer,
-                         .count   = 1,
-                         .stages  = vk::ShaderStageFlagBits::eFragment},
-
-                        {.binding = kBindingImagesSrgb,
-                         .type    = vk::DescriptorType::eSampledImage,
-                         .count   = textureCount,
-                         .stages  = vk::ShaderStageFlagBits::eFragment},
-
-                        {.binding = kBindingImagesLinear,
-                         .type    = vk::DescriptorType::eSampledImage,
-                         .count   = textureCount,
-                         .stages  = vk::ShaderStageFlagBits::eFragment},
-
-                        {.binding = kBindingSamplers,
-                         .type    = vk::DescriptorType::eSampler,
-                         .count   = textureCount,
-                         .stages  = vk::ShaderStageFlagBits::eFragment},
-                    }},
         .shaderPath        = shaderPath,
-        .colorFormat       = colorFormat,
-        .depthFormat       = depthFormat,
         .maxFramesInFlight = 2,
         .viewMode          = viewMode,
     };
@@ -255,7 +209,12 @@ auto main(
     };
 
     auto deviceAsset = DeviceAsset{};
-    deviceAsset.create(asset, context.device, uploadCmd, context.allocator);
+    deviceAsset.create(
+        asset,
+        context.device,
+        uploadCmd,
+        context.allocator,
+        renderer.descriptorHeap());
 
     auto meshInstancesData = std::vector<MeshInstanceData>{};
     meshInstancesData.reserve(scene.meshInstances.size());
@@ -397,12 +356,6 @@ auto main(
             frameUniforms,
             meshInstancesData);
 
-        deviceAsset.updateDescriptorSet(
-            context.device,
-            renderer.currentDescriptorSet(),
-            renderer.currentFrameUBO(),
-            renderer.currentMeshInstancesSSBO());
-
         {
             renderer.cmd().beginDebugUtilsLabelEXT(
                 vk::DebugUtilsLabelEXT{.pLabelName = "Scene pass"});
@@ -442,5 +395,6 @@ auto main(
     }
 
     context.device.graphicsQueue.waitIdle();
+    context.swapchain.waitForLastPresent(context.device);
     TracyVkDestroy(tracyContext);
 }

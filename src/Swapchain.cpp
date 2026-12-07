@@ -162,7 +162,6 @@ auto Swapchain::create(
 
     images = handle.getImages();
     DEBUG_PRINTLN("swapchain images created: {}", images.size());
-    imageLayouts.assign(images.size(), vk::ImageLayout::eUndefined);
     imageViews.clear();
     renderFinishedSemaphores.clear();
 
@@ -192,12 +191,23 @@ auto Swapchain::recreate(
     PhysicalDevice const& physicalDevice,
     Surface const&        surface) -> void
 {
-    device.graphicsQueue.waitIdle();
+    waitForLastPresent(device);
     imageViews.clear();
 
     create(device, physicalDevice, surface, std::move(handle));
 
     needRecreate = false;
+}
+
+auto Swapchain::waitForLastPresent(Device const& device) const -> void
+{
+    if (lastPresentFence) {
+        [[maybe_unused]]
+        auto const waitResult = device.handle.waitForFences(
+            lastPresentFence,
+            vk::True,
+            std::numeric_limits<uint64_t>::max());
+    }
 }
 
 auto Swapchain::acquireNextImage(vk::Semaphore signalSemaphore) -> vk::Result
@@ -221,11 +231,6 @@ auto Swapchain::nextImage() -> vk::Image
 auto Swapchain::nextImageView() -> vk::raii::ImageView&
 {
     return imageViews[nextImageIndex];
-}
-
-auto Swapchain::nextImageLayout() -> vk::ImageLayout&
-{
-    return imageLayouts[nextImageIndex];
 }
 
 auto Swapchain::extent() const -> vk::Extent2D

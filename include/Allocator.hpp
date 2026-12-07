@@ -29,8 +29,16 @@ struct Allocator {
     auto createBuffer(
         vk::DeviceSize             deviceSize,
         vk::BufferUsageFlags2      usage,
-        vma::MemoryUsage           memoryUsage = vma::MemoryUsage::eAuto,
-        vma::AllocationCreateFlags flags       = {}) const -> vma::raii::Buffer;
+        vma::MemoryUsage           memoryUsage,
+        vma::AllocationCreateFlags flags) const -> vma::raii::Buffer;
+
+    [[nodiscard]]
+    auto createAlignedBuffer(
+        vk::DeviceSize             deviceSize,
+        vk::BufferUsageFlags2      usage,
+        vma::MemoryUsage           memoryUsage,
+        vma::AllocationCreateFlags flags,
+        vk::DeviceSize             alignment) const -> vma::raii::Buffer;
 
     template <typename T>
     [[nodiscard]]

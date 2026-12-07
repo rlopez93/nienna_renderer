@@ -1,7 +1,6 @@
 #include "Renderer.hpp"
 #include "DeviceAsset.hpp"
-#include "Pipeline.hpp"
-#include "PipelineLayout.hpp"
+#include "Geometry.hpp"
 #include "Scene.hpp"
 #include "ShaderInterfaceTypes.hpp"
 #include "Utility.hpp"
@@ -10,52 +9,25 @@
 
 #include <tracy/Tracy.hpp>
 
+#include <array>
+#include <cstddef>
+#include <cstdlib>
+#include <limits>
 #include <utility>
 
-auto Renderer::createDescriptorPool(
-    Device&                           device,
-    ShaderInterfaceDescription const& shaderInterfaceDescription,
-    uint32_t                          maxFramesInFlight) -> vk::raii::DescriptorPool
+namespace
 {
-    std::vector<vk::DescriptorPoolSize> poolSizes;
-    poolSizes.reserve(shaderInterfaceDescription.bindings.size());
 
-    uint32_t maxSets = maxFramesInFlight;
-
-    for (auto const& binding : shaderInterfaceDescription.bindings) {
-
-        poolSizes.push_back({
-            .type            = binding.type,
-            .descriptorCount = binding.count * maxFramesInFlight,
-        });
-    }
-
-    return vk::raii::DescriptorPool{
-        device.handle,
-        vk::DescriptorPoolCreateInfo{
-            .flags   = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
-            .maxSets = maxSets}
-            .setPoolSizes(poolSizes)};
+[[nodiscard]]
+auto bufferAddress(
+    Device const&            device,
+    vma::raii::Buffer const& buffer) -> vk::DeviceAddress
+{
+    return device.handle.getBufferAddress(
+        vk::BufferDeviceAddressInfo{.buffer = *buffer});
 }
 
-auto Renderer::allocateFrameDescriptorSets() -> void
-{
-    frames.descriptorSets.clear();
-    frames.descriptorSets.reserve(frames.descriptorSets.capacity());
-
-    auto layouts = std::vector<vk::DescriptorSetLayout>(
-        frames.maxFrames(),
-        *shaderInterface.handle);
-
-    auto const allocInfo =
-        vk::DescriptorSetAllocateInfo{.descriptorPool = *descriptorPool}.setSetLayouts(
-            layouts);
-    auto sets = context.device.handle.allocateDescriptorSets(allocInfo);
-
-    for (auto& set : sets) {
-        frames.descriptorSets.emplace_back(std::move(set));
-    }
-}
+} // namespace
 
 auto Renderer::initializePerFrameUniformBuffers(
     Allocator& allocator,
@@ -68,32 +40,22 @@ Renderer::Renderer(
     RenderContext&        context_,
     RendererConfig const& config)
     : context{context_},
-      shaderInterface{
+      heap{
           context.device,
-          config.shaderInterfaceDescription},
-      descriptorPool{createDescriptorPool(
-          context.device,
-          config.shaderInterfaceDescription,
-          config.maxFramesInFlight)},
-      pipelineLayout{createPipelineLayout(
+          context.physicalDevice,
+          context.allocator},
+      shaders{createShaders(
           context.device.handle,
-          {{*shaderInterface.handle}})},
-      graphicsPipeline{createPipeline(
-          context.device,
-          config.shaderPath,
-          config.colorFormat,
-          config.depthFormat,
-          pipelineLayout)},
+          config.shaderPath)},
       frames{
           context.device,
           config.maxFramesInFlight},
       viewMode{config.viewMode}
 {
-    allocateFrameDescriptorSets();
 }
 
 auto Renderer::beginFrame() -> bool
-{
+try {
     ZoneScoped;
 
     if (context.swapchain.needRecreate) {
@@ -115,13 +77,12 @@ auto Renderer::beginFrame() -> bool
     auto acquireResult =
         context.swapchain.acquireNextImage(frames.imageAvailableSemaphore());
 
-    if (acquireResult == vk::Result::eErrorOutOfDateKHR
-        || acquireResult == vk::Result::eSuboptimalKHR) {
+    if (acquireResult == vk::Result::eSuboptimalKHR) {
         DEBUG_PRINTLN(
             "swapchain needs recreation (acquire: {})",
             vk::to_string(acquireResult));
         context.swapchain.needRecreate = true;
-        return false;
+        return true;
     }
 
     if (acquireResult != vk::Result::eSuccess) {
@@ -133,6 +94,9 @@ auto Renderer::beginFrame() -> bool
     }
 
     return true;
+} catch (vk::DeviceLostError const&) {
+    context.device.printFaultReports();
+    std::exit(EXIT_FAILURE);
 }
 
 auto Renderer::render(
@@ -144,7 +108,7 @@ auto Renderer::render(
 
     auto renderingColorAttachmentInfo = vk::RenderingAttachmentInfo{
         .imageView   = context.swapchain.nextImageView(),
-        .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        .imageLayout = vk::ImageLayout::eGeneral,
         .loadOp      = vk::AttachmentLoadOp::eClear,
         .storeOp     = vk::AttachmentStoreOp::eStore,
         .clearValue  = vk::ClearColorValue{std::array{0.2f, 0.5f, 1.0f, 1.0f}}};
@@ -153,7 +117,7 @@ auto Renderer::render(
 
     auto renderingDepthAttachmentInfo = vk::RenderingAttachmentInfo{
         .imageView   = depth.view,
-        .imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
+        .imageLayout = vk::ImageLayout::eGeneral,
         .loadOp      = vk::AttachmentLoadOp::eClear,
         .storeOp     = vk::AttachmentStoreOp::eDontCare,
         .clearValue  = vk::ClearDepthStencilValue{.depth = 1.0f, .stencil = 0}};
@@ -165,16 +129,14 @@ auto Renderer::render(
             .pDepthAttachment = &renderingDepthAttachmentInfo}
             .setColorAttachments(renderingColorAttachmentInfo);
 
-    auto& swapchainLayout = context.swapchain.nextImageLayout();
-
     auto const swapchainBarrier = vk::ImageMemoryBarrier2{
         .srcStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
         .srcAccessMask       = vk::AccessFlagBits2::eNone,
         .dstStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
         .dstAccessMask       = vk::AccessFlagBits2::eColorAttachmentWrite
                              | vk::AccessFlagBits2::eColorAttachmentRead,
-        .oldLayout           = swapchainLayout,
-        .newLayout           = vk::ImageLayout::eColorAttachmentOptimal,
+        .oldLayout           = vk::ImageLayout::eUndefined,
+        .newLayout           = vk::ImageLayout::eGeneral,
         .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
         .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
         .image               = context.swapchain.nextImage(),
@@ -188,8 +150,6 @@ auto Renderer::render(
     frames.cmd().pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(swapchainBarrier));
 
-    swapchainLayout = vk::ImageLayout::eColorAttachmentOptimal;
-
     auto const depthBarrier = vk::ImageMemoryBarrier2{
         .srcStageMask        = vk::PipelineStageFlagBits2::eEarlyFragmentTests
                              | vk::PipelineStageFlagBits2::eLateFragmentTests,
@@ -198,8 +158,8 @@ auto Renderer::render(
                              | vk::PipelineStageFlagBits2::eLateFragmentTests,
         .dstAccessMask       = vk::AccessFlagBits2::eDepthStencilAttachmentWrite
                              | vk::AccessFlagBits2::eDepthStencilAttachmentRead,
-        .oldLayout           = depth.layout,
-        .newLayout           = vk::ImageLayout::eDepthAttachmentOptimal,
+        .oldLayout           = vk::ImageLayout::eUndefined,
+        .newLayout           = vk::ImageLayout::eGeneral,
         .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
         .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
         .image               = *depth.image,
@@ -207,8 +167,6 @@ auto Renderer::render(
 
     frames.cmd().pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(depthBarrier));
-
-    depth.layout = vk::ImageLayout::eDepthAttachmentOptimal;
 
     frames.cmd().beginRendering(renderingInfo);
     frames.cmd().setViewportWithCount(
@@ -222,43 +180,123 @@ auto Renderer::render(
     frames.cmd().setScissorWithCount(
         vk::Rect2D{.offset = vk::Offset2D{.x = 0, .y = 0}, .extent = context.extent()});
 
-    if (viewMode == ViewMode::Wireframe) {
-        frames.cmd().setPolygonModeEXT(vk::PolygonMode::eLine);
-    }
+    heap.bind(frames.cmd());
 
-    else {
-        frames.cmd().setPolygonModeEXT(vk::PolygonMode::eFill);
-    }
+    frames.cmd().bindShadersEXT(
+        std::array{
+            vk::ShaderStageFlagBits::eVertex,
+            vk::ShaderStageFlagBits::eFragment},
+        std::array{*shaders.vertex, *shaders.fragment});
 
-    frames.cmd().bindPipeline(vk::PipelineBindPoint::eGraphics, *graphicsPipeline);
+    setSceneState();
 
-    frames.cmd().bindDescriptorSets(
-        vk::PipelineBindPoint::eGraphics,
-        *pipelineLayout,
-        0,
-        frames.currentDescriptorSet(),
-        {});
+    auto const pushData = PushData{
+        .frameUniforms =
+            bufferAddress(context.device, frames.frameUBO[frames.current()]),
+        .meshInstances =
+            bufferAddress(context.device, frames.meshInstancesSSBO[frames.current()]),
+        .materials = bufferAddress(context.device, deviceAsset.materialsSSBO),
+        .viewMode  = viewMode};
 
     frames.cmd().setColorBlendEnableEXT(0, vk::False);
     frames.cmd().setDepthWriteEnable(vk::True);
 
     for (auto const& draw : scene.opaqueDraws) {
-        recordDraw(draw, deviceAsset);
+        recordDraw(draw, deviceAsset, pushData);
     }
 
     frames.cmd().setColorBlendEnableEXT(0, vk::True);
     frames.cmd().setDepthWriteEnable(vk::False);
 
     for (auto const drawIndex : view.transparentOrder) {
-        recordDraw(scene.transparentDraws[drawIndex], deviceAsset);
+        recordDraw(scene.transparentDraws[drawIndex], deviceAsset, pushData);
     }
 
     frames.cmd().endRendering();
 }
 
+auto Renderer::setSceneState() -> void
+{
+    auto const& cmd = frames.cmd();
+
+    cmd.setRasterizerDiscardEnable(vk::False);
+    cmd.setPolygonModeEXT(
+        viewMode == ViewMode::Wireframe ? vk::PolygonMode::eLine
+                                        : vk::PolygonMode::eFill);
+    cmd.setLineWidth(1.0f);
+    cmd.setDepthBiasEnable(vk::False);
+    cmd.setRasterizationSamplesEXT(vk::SampleCountFlagBits::e1);
+    cmd.setSampleMaskEXT(
+        vk::SampleCountFlagBits::e1,
+        std::numeric_limits<vk::SampleMask>::max());
+    cmd.setAlphaToCoverageEnableEXT(vk::False);
+    cmd.setDepthTestEnable(vk::True);
+    cmd.setDepthCompareOp(vk::CompareOp::eLessOrEqual);
+    cmd.setStencilTestEnable(vk::False);
+    cmd.setPrimitiveTopology(vk::PrimitiveTopology::eTriangleList);
+    cmd.setPrimitiveRestartEnable(vk::False);
+
+    auto const vertexBinding = vk::VertexInputBindingDescription2EXT{
+        .binding   = 0u,
+        .stride    = static_cast<std::uint32_t>(sizeof(Vertex)),
+        .inputRate = vk::VertexInputRate::eVertex,
+        .divisor   = 1u};
+
+    auto const vertexAttributes = std::array{
+        vk::VertexInputAttributeDescription2EXT{
+            .location = 0u,
+            .binding  = 0u,
+            .format   = vk::Format::eR32G32B32Sfloat,
+            .offset   = static_cast<std::uint32_t>(offsetof(Vertex, position))},
+        vk::VertexInputAttributeDescription2EXT{
+            .location = 1u,
+            .binding  = 0u,
+            .format   = vk::Format::eR32G32B32Sfloat,
+            .offset   = static_cast<std::uint32_t>(offsetof(Vertex, normal))},
+        vk::VertexInputAttributeDescription2EXT{
+            .location = 2u,
+            .binding  = 0u,
+            .format   = vk::Format::eR32G32B32A32Sfloat,
+            .offset   = static_cast<std::uint32_t>(offsetof(Vertex, tangent))},
+        vk::VertexInputAttributeDescription2EXT{
+            .location = 3u,
+            .binding  = 0u,
+            .format   = vk::Format::eR32G32Sfloat,
+            .offset   = static_cast<std::uint32_t>(offsetof(Vertex, uv0))},
+        vk::VertexInputAttributeDescription2EXT{
+            .location = 4u,
+            .binding  = 0u,
+            .format   = vk::Format::eR32G32Sfloat,
+            .offset   = static_cast<std::uint32_t>(offsetof(Vertex, uv1))},
+        vk::VertexInputAttributeDescription2EXT{
+            .location = 5u,
+            .binding  = 0u,
+            .format   = vk::Format::eR32G32B32A32Sfloat,
+            .offset   = static_cast<std::uint32_t>(offsetof(Vertex, color))},
+    };
+
+    cmd.setVertexInputEXT(vertexBinding, vertexAttributes);
+
+    cmd.setColorBlendEquationEXT(
+        0,
+        vk::ColorBlendEquationEXT{
+            .srcColorBlendFactor = vk::BlendFactor::eSrcAlpha,
+            .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+            .colorBlendOp        = vk::BlendOp::eAdd,
+            .srcAlphaBlendFactor = vk::BlendFactor::eOne,
+            .dstAlphaBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+            .alphaBlendOp        = vk::BlendOp::eAdd});
+    cmd.setColorWriteMaskEXT(
+        0,
+        vk::ColorComponentFlags{
+            vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG
+            | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA});
+}
+
 auto Renderer::recordDraw(
     DrawItem const&    draw,
-    DeviceAsset const& deviceAsset) -> void
+    DeviceAsset const& deviceAsset,
+    PushData           pushData) -> void
 {
     frames.cmd().setCullMode(draw.cullMode);
     frames.cmd().setFrontFace(draw.frontFace);
@@ -270,19 +308,15 @@ auto Renderer::recordDraw(
 
     frames.cmd().bindIndexBuffer(*primitive.indexBuffer, 0, vk::IndexType::eUint32);
 
-    auto pushConstant = PushConstants{
-        .meshInstanceIndex = draw.meshInstanceIndex,
-        .materialIndex     = draw.materialIndex,
-        .viewMode          = viewMode};
+    pushData.meshInstanceIndex = draw.meshInstanceIndex;
+    pushData.materialIndex     = draw.materialIndex;
 
-    frames.cmd().pushConstants2(
-        vk::PushConstantsInfo{
-            .layout = *pipelineLayout,
-            .stageFlags =
-                vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
-            .offset  = 0,
-            .size    = sizeof(PushConstants),
-            .pValues = &pushConstant});
+    frames.cmd().pushDataEXT(
+        vk::PushDataInfoEXT{
+            .offset = 0u,
+            .data   = vk::HostAddressRangeConstEXT{
+                .address = &pushData,
+                .size    = sizeof(PushData)}});
 
     frames.cmd().drawIndexed(primitive.indexCount, 1, 0, 0, 0);
 }
@@ -298,8 +332,8 @@ auto Renderer::beginUiPass() -> void
         .dstStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
         .dstAccessMask       = vk::AccessFlagBits2::eColorAttachmentRead
                              | vk::AccessFlagBits2::eColorAttachmentWrite,
-        .oldLayout           = vk::ImageLayout::eColorAttachmentOptimal,
-        .newLayout           = vk::ImageLayout::eColorAttachmentOptimal,
+        .oldLayout           = vk::ImageLayout::eGeneral,
+        .newLayout           = vk::ImageLayout::eGeneral,
         .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
         .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
         .image               = context.swapchain.nextImage(),
@@ -315,7 +349,7 @@ auto Renderer::beginUiPass() -> void
 
     auto const colorAttachmentInfo = vk::RenderingAttachmentInfo{
         .imageView   = context.swapchain.nextImageView(),
-        .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        .imageLayout = vk::ImageLayout::eGeneral,
         .loadOp      = vk::AttachmentLoadOp::eLoad,
         .storeOp     = vk::AttachmentStoreOp::eStore};
 
@@ -350,7 +384,7 @@ auto Renderer::submit() -> void
                              | vk::AccessFlagBits2::eColorAttachmentRead,
         .dstStageMask        = vk::PipelineStageFlagBits2::eNone,
         .dstAccessMask       = vk::AccessFlagBits2::eNone,
-        .oldLayout           = vk::ImageLayout::eColorAttachmentOptimal,
+        .oldLayout           = vk::ImageLayout::eGeneral,
         .newLayout           = vk::ImageLayout::ePresentSrcKHR,
         .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
         .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
@@ -364,8 +398,6 @@ auto Renderer::submit() -> void
 
     frames.cmd().pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(presentBarrier));
-
-    context.swapchain.nextImageLayout() = vk::ImageLayout::ePresentSrcKHR;
 
     frames.cmd().end();
 
@@ -399,12 +431,26 @@ auto Renderer::present() -> void
 {
     ZoneScoped;
 
+    auto const presentFence = frames.presentFence();
+
+    [[maybe_unused]]
+    auto const waitResult = context.device.handle.waitForFences(
+        presentFence,
+        vk::True,
+        std::numeric_limits<uint64_t>::max());
+    context.device.handle.resetFences(presentFence);
+
+    auto const presentFenceInfo =
+        vk::SwapchainPresentFenceInfoKHR{}.setFences(presentFence);
+
     auto renderFinishedSemaphore = context.swapchain.renderFinishedSemaphore();
     auto presentResult           = context.device.presentQueue.presentKHR(
-        vk::PresentInfoKHR{}
+        vk::PresentInfoKHR{.pNext = &presentFenceInfo}
             .setWaitSemaphores(renderFinishedSemaphore)
             .setSwapchains(*context.swapchain.handle)
             .setImageIndices(context.swapchain.nextImageIndex));
+
+    context.swapchain.lastPresentFence = presentFence;
 
     if (presentResult == vk::Result::eErrorOutOfDateKHR
         || presentResult == vk::Result::eSuboptimalKHR) {
@@ -416,15 +462,18 @@ auto Renderer::present() -> void
 }
 
 auto Renderer::endFrame() -> void
-{
+try {
     submit();
     present();
     frames.advance();
+} catch (vk::DeviceLostError const&) {
+    context.device.printFaultReports();
+    std::exit(EXIT_FAILURE);
 }
 
-auto Renderer::currentDescriptorSet() const -> vk::DescriptorSet
+auto Renderer::descriptorHeap() -> DescriptorHeap&
 {
-    return frames.currentDescriptorSet();
+    return heap;
 }
 
 auto Renderer::currentFrameUBO() -> vma::raii::Buffer&

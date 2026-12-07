@@ -1,4 +1,5 @@
 #include "MaterialPacking.hpp"
+#include "DeviceAsset.hpp"
 #include "Material.hpp"
 
 namespace
@@ -16,12 +17,18 @@ auto packTextureTransformData(TextureTransform const& transform) -> TextureTrans
 }
 
 [[nodiscard]]
-auto packTextureInfoData(TextureInfo const& textureInfo) -> TextureInfoData
+auto packTextureInfoData(
+    TextureInfo const&                textureInfo,
+    std::vector<DeviceTexture> const& textures) -> TextureInfoData
 {
+    auto const& texture = textures[textureInfo.textureIndex];
+
     return TextureInfoData{
-        .textureIndex = textureInfo.textureIndex,
-        .texCoord     = textureInfo.texCoord,
-        .transform    = packTextureTransformData(textureInfo.transform),
+        .srgbSlot    = texture.srgbSlot,
+        .linearSlot  = texture.linearSlot,
+        .samplerSlot = texture.samplerSlot,
+        .texCoord    = textureInfo.texCoord,
+        .transform   = packTextureTransformData(textureInfo.transform),
     };
 }
 
@@ -58,12 +65,18 @@ auto packMaterialFlags(Material const& material) -> u32
         flags |= kMaterialFlagClearcoat;
     }
 
+    if (material.core.normalTexture.textureIndex != kTexFlatNormals) {
+        flags |= kMaterialFlagNormalTexture;
+    }
+
     return flags;
 }
 
 } // namespace
 
-auto packMaterialData(Material const& material) -> MaterialData
+auto packMaterialData(
+    Material const&                   material,
+    std::vector<DeviceTexture> const& textures) -> MaterialData
 {
     return MaterialData{
         .baseColorFactor          = material.core.baseColorFactor,
@@ -79,19 +92,23 @@ auto packMaterialData(Material const& material) -> MaterialData
         .clearcoatFactor          = material.clearcoat.clearcoatFactor,
         .clearcoatRoughnessFactor = material.clearcoat.clearcoatRoughnessFactor,
         .specularColorFactor      = material.specular.specularColorFactor,
-        .baseColorTexture         = packTextureInfoData(material.core.baseColorTexture),
+        .baseColorTexture =
+            packTextureInfoData(material.core.baseColorTexture, textures),
         .metallicRoughnessTexture =
-            packTextureInfoData(material.core.metallicRoughnessTexture),
-        .normalTexture    = packTextureInfoData(material.core.normalTexture),
-        .occlusionTexture = packTextureInfoData(material.core.occlusionTexture),
-        .emissiveTexture  = packTextureInfoData(material.core.emissiveTexture),
-        .specularTexture  = packTextureInfoData(material.specular.specularTexture),
+            packTextureInfoData(material.core.metallicRoughnessTexture, textures),
+        .normalTexture = packTextureInfoData(material.core.normalTexture, textures),
+        .occlusionTexture =
+            packTextureInfoData(material.core.occlusionTexture, textures),
+        .emissiveTexture = packTextureInfoData(material.core.emissiveTexture, textures),
+        .specularTexture =
+            packTextureInfoData(material.specular.specularTexture, textures),
         .specularColorTexture =
-            packTextureInfoData(material.specular.specularColorTexture),
-        .clearcoatTexture = packTextureInfoData(material.clearcoat.clearcoatTexture),
+            packTextureInfoData(material.specular.specularColorTexture, textures),
+        .clearcoatTexture =
+            packTextureInfoData(material.clearcoat.clearcoatTexture, textures),
         .clearcoatRoughnessTexture =
-            packTextureInfoData(material.clearcoat.clearcoatRoughnessTexture),
+            packTextureInfoData(material.clearcoat.clearcoatRoughnessTexture, textures),
         .clearcoatNormalTexture =
-            packTextureInfoData(material.clearcoat.clearcoatNormalTexture),
+            packTextureInfoData(material.clearcoat.clearcoatNormalTexture, textures),
     };
 }

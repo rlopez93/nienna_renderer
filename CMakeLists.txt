@@ -25,6 +25,7 @@ add_executable(nienna
     src/Allocator.cpp
     src/Camera.cpp
     src/Command.cpp
+    src/DescriptorHeap.cpp
     src/Device.cpp
     src/FrameClock.cpp
     src/FrameContext.cpp
@@ -35,15 +36,12 @@ add_executable(nienna
     src/Instance.cpp
     src/MaterialPacking.cpp
     src/PhysicalDevice.cpp
-    src/Pipeline.cpp
-    src/PipelineLayout.cpp
     src/DeviceAsset.cpp
     src/RenderContext.cpp
     src/RenderTargets.cpp
     src/Renderer.cpp
     src/Scene.cpp
     src/Shader.cpp
-    src/ShaderInterface.cpp
     src/Surface.cpp
     src/Swapchain.cpp
     src/Utility.cpp
@@ -85,7 +83,6 @@ target_link_libraries(nienna PRIVATE
     meshoptimizer
     Tracy::TracyClient
     glm::glm
-    $ENV{VULKAN_SDK}/lib/libspirv-reflect-static.a
 )
 
 set(SHADER_SOURCES
@@ -106,6 +103,7 @@ foreach(SHADER ${SHADER_SOURCES})
             -profile spirv_1_6
             -target spirv
             -force-glsl-scalar-layout
+            -capability spvDescriptorHeapEXT
             ${SLANG_DEBUG_FLAGS}
             -depfile ${OUTPUT_FILE}.d
             -o ${OUTPUT_FILE} ${SHADER}

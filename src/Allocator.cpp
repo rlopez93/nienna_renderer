@@ -52,6 +52,22 @@ auto Allocator::createBuffer(
         vma::AllocationCreateInfo{.flags = allocationFlags, .usage = memoryUsage});
 }
 
+auto Allocator::createAlignedBuffer(
+    vk::DeviceSize             bufferSize,
+    vk::BufferUsageFlags2      usageFlags,
+    vma::MemoryUsage           memoryUsage,
+    vma::AllocationCreateFlags allocationFlags,
+    vk::DeviceSize             alignment) const -> vma::raii::Buffer
+{
+    auto const bufferUsageFlags2CreateInfo = vk::BufferUsageFlags2CreateInfo{
+        .usage = usageFlags | vk::BufferUsageFlagBits2::eShaderDeviceAddress};
+
+    return allocator.createBufferWithAlignment(
+        vk::BufferCreateInfo{.pNext = &bufferUsageFlags2CreateInfo, .size = bufferSize},
+        vma::AllocationCreateInfo{.flags = allocationFlags, .usage = memoryUsage},
+        alignment);
+}
+
 auto Allocator::createImage(vk::ImageCreateInfo const& imageInfo) const
     -> vma::raii::Image
 {
@@ -88,7 +104,8 @@ auto Allocator::uploadBuffer(
     auto buffer = createBuffer(
         bufferSize,
         usageFlags | vk::BufferUsageFlagBits2::eTransferDst,
-        vma::MemoryUsage::eAuto);
+        vma::MemoryUsage::eAuto,
+        vma::AllocationCreateFlags{});
 
     cmd.buffer.copyBuffer(stagingBuffer, *buffer, vk::BufferCopy{.size = bufferSize});
 
@@ -119,7 +136,7 @@ auto Allocator::uploadImage(
         .dstStageMask        = vk::PipelineStageFlagBits2::eTransfer,
         .dstAccessMask       = vk::AccessFlagBits2::eTransferWrite,
         .oldLayout           = vk::ImageLayout::eUndefined,
-        .newLayout           = vk::ImageLayout::eTransferDstOptimal,
+        .newLayout           = vk::ImageLayout::eGeneral,
         .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
         .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
         .image               = *image,
@@ -131,7 +148,7 @@ auto Allocator::uploadImage(
     cmd.buffer.copyBufferToImage(
         staging,
         *image,
-        vk::ImageLayout::eTransferDstOptimal,
+        vk::ImageLayout::eGeneral,
         vk::BufferImageCopy{
             .imageSubresource =
                 vk::ImageSubresourceLayers{

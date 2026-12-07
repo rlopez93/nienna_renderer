@@ -1,7 +1,10 @@
 #include "Device.hpp"
 
+#include <vulkan/vulkan_to_string.hpp>
+
 #include <fmt/base.h>
 #include <set>
+#include <string_view>
 #include <vector>
 
 Device::Device(
@@ -34,19 +37,51 @@ auto Device::createDevice(
     std::vector<char const*> const& requiredExtensions) -> vk::raii::Device
 {
 
-    auto features2 = physicalDevice.handle.getFeatures2<
+    auto features = vk::StructureChain<
         vk::PhysicalDeviceFeatures2,
-
-        vk::PhysicalDeviceVulkan11Features,
         vk::PhysicalDeviceVulkan12Features,
         vk::PhysicalDeviceVulkan13Features,
         vk::PhysicalDeviceVulkan14Features,
+        vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT,
+        vk::PhysicalDeviceSwapchainMaintenance1FeaturesKHR,
+        vk::PhysicalDeviceFaultFeaturesKHR,
+        vk::PhysicalDeviceUnifiedImageLayoutsFeaturesKHR,
+        vk::PhysicalDeviceShaderObjectFeaturesEXT,
+        vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT,
+        vk::PhysicalDeviceDescriptorHeapFeaturesEXT,
+        vk::PhysicalDeviceShaderUntypedPointersFeaturesKHR>{
+        vk::PhysicalDeviceFeatures2{
+            .features =
+                vk::PhysicalDeviceFeatures{
+                    .fillModeNonSolid = vk::True,
+                    .shaderInt64      = vk::True}},
+        vk::PhysicalDeviceVulkan12Features{
+            .scalarBlockLayout   = vk::True,
+            .timelineSemaphore   = vk::True,
+            .bufferDeviceAddress = vk::True},
+        vk::PhysicalDeviceVulkan13Features{
+            .shaderDemoteToHelperInvocation = vk::True,
+            .synchronization2               = vk::True,
+            .dynamicRendering               = vk::True},
+        vk::PhysicalDeviceVulkan14Features{.maintenance5 = vk::True},
+        vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT{
+            .extendedDynamicState3PolygonMode      = vk::True,
+            .extendedDynamicState3ColorBlendEnable = vk::True},
+        vk::PhysicalDeviceSwapchainMaintenance1FeaturesKHR{
+            .swapchainMaintenance1 = vk::True},
+        vk::PhysicalDeviceFaultFeaturesKHR{.deviceFault = vk::True},
+        vk::PhysicalDeviceUnifiedImageLayoutsFeaturesKHR{
+            .unifiedImageLayouts = vk::True},
+        vk::PhysicalDeviceShaderObjectFeaturesEXT{.shaderObject = vk::True},
+        vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT{
+            .vertexInputDynamicState = vk::True},
+        vk::PhysicalDeviceDescriptorHeapFeaturesEXT{.descriptorHeap = vk::True},
+        vk::PhysicalDeviceShaderUntypedPointersFeaturesKHR{
+            .shaderUntypedPointers = vk::True}};
 
-        vk::PhysicalDeviceDescriptorBufferFeaturesEXT,
-
-        vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT,
-        vk::PhysicalDeviceExtendedDynamicState2FeaturesEXT,
-        vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT>();
+#ifdef TRACY_ENABLE
+    features.get<vk::PhysicalDeviceVulkan12Features>().hostQueryReset = vk::True;
+#endif
 
     auto const queuePriority = 1.0f;
 
@@ -64,7 +99,7 @@ auto Device::createDevice(
     }
 
     auto deviceCreateInfo =
-        vk::DeviceCreateInfo{.pNext = &features2.get<vk::PhysicalDeviceFeatures2>()}
+        vk::DeviceCreateInfo{.pNext = &features.get<vk::PhysicalDeviceFeatures2>()}
             .setQueueCreateInfos(queueCreateInfos)
             .setPEnabledExtensionNames(requiredExtensions);
 
@@ -114,4 +149,50 @@ auto Device::findQueueFamilies(
     }
 
     return queueFamilyIndices;
+}
+
+auto Device::printFaultReports() const -> void
+{
+    auto const [reportsResult, reports] = handle.getFaultReportsKHR(0);
+    fmt::println(
+        stderr,
+        "device lost: {} fault report(s) ({})",
+        reports.size(),
+        vk::to_string(reportsResult));
+
+    auto const printAddress = [](std::string_view                     label,
+                                 vk::DeviceFaultAddressInfoKHR const& info) -> void {
+        fmt::println(
+            stderr,
+            "    {}: {} 0x{:x} (precision 0x{:x})",
+            label,
+            vk::to_string(info.addressType),
+            info.reportedAddress,
+            info.addressPrecision);
+    };
+
+    for (auto const& report : reports) {
+        fmt::println(
+            stderr,
+            "  {} (flags {}, group {})",
+            std::string_view{report.description},
+            vk::to_string(report.flags),
+            report.groupId);
+        printAddress("fault address", report.faultAddressInfo);
+        printAddress("instruction address", report.instructionAddressInfo);
+        fmt::println(
+            stderr,
+            "    vendor: {} (code 0x{:x}, data 0x{:x})",
+            std::string_view{report.vendorInfo.description},
+            report.vendorInfo.vendorFaultCode,
+            report.vendorInfo.vendorFaultData);
+    }
+
+    auto       debugInfo   = vk::DeviceFaultDebugInfoKHR{};
+    auto const debugResult = handle.getFaultDebugInfoKHR(&debugInfo);
+    fmt::println(
+        stderr,
+        "  vendor binary size: {} ({})",
+        debugInfo.vendorBinarySize,
+        vk::to_string(debugResult));
 }

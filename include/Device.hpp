@@ -27,6 +27,8 @@ struct Device {
         PhysicalDevice const& physicalDevice,
         Surface const&        surface) -> QueueFamilyIndices;
 
+    auto printFaultReports() const -> void;
+
     Window const&      window;
     QueueFamilyIndices queueFamilyIndices;
     vk::raii::Device   handle;

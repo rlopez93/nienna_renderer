@@ -4,7 +4,6 @@
 #include "MaterialPacking.hpp"
 
 #include "ShaderInterfaceTypes.hpp"
-#include <tracy/Tracy.hpp>
 
 #include <algorithm>
 #include <array>
@@ -20,8 +19,6 @@ namespace
 {
 
 using SamplerCache = std::unordered_map<vk::SamplerCreateInfo, std::uint32_t>;
-
-using UniqueSamplers = std::vector<vk::raii::Sampler>;
 
 [[nodiscard]]
 auto makeHashable(vk::SamplerCreateInfo samplerCreateInfo) -> vk::SamplerCreateInfo
@@ -44,11 +41,10 @@ auto makeHashable(vk::SamplerCreateInfo samplerCreateInfo) -> vk::SamplerCreateI
 }
 
 [[nodiscard]]
-auto getOrCreateSamplerIndex(
-    Device&               device,
+auto getOrAddSamplerSlot(
+    DescriptorHeap&       heap,
     vk::SamplerCreateInfo samplerCreateInfo,
-    SamplerCache&         samplerCache,
-    UniqueSamplers&       uniqueSamplers) -> std::uint32_t
+    SamplerCache&         samplerCache) -> std::uint32_t
 {
     samplerCreateInfo = makeHashable(samplerCreateInfo);
 
@@ -58,13 +54,11 @@ auto getOrCreateSamplerIndex(
         return samplerCacheIterator->second;
     }
 
-    auto const uniqueSamplerIndex = static_cast<std::uint32_t>(uniqueSamplers.size());
+    auto const samplerSlot = heap.addSampler(samplerCreateInfo);
 
-    uniqueSamplers.emplace_back(device.handle, samplerCreateInfo);
+    samplerCache.emplace(samplerCreateInfo, samplerSlot);
 
-    samplerCache.emplace(samplerCreateInfo, uniqueSamplerIndex);
-
-    return uniqueSamplerIndex;
+    return samplerSlot;
 }
 
 auto generateMipmaps(
@@ -105,8 +99,8 @@ auto generateMipmaps(
             .srcAccessMask       = vk::AccessFlagBits2::eTransferWrite,
             .dstStageMask        = vk::PipelineStageFlagBits2::eTransfer,
             .dstAccessMask       = vk::AccessFlagBits2::eTransferRead,
-            .oldLayout           = vk::ImageLayout::eTransferDstOptimal,
-            .newLayout           = vk::ImageLayout::eTransferSrcOptimal,
+            .oldLayout           = vk::ImageLayout::eGeneral,
+            .newLayout           = vk::ImageLayout::eGeneral,
             .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
             .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
             .image               = image,
@@ -117,9 +111,9 @@ auto generateMipmaps(
 
         cmd.blitImage(
             image,
-            vk::ImageLayout::eTransferSrcOptimal,
+            vk::ImageLayout::eGeneral,
             image,
-            vk::ImageLayout::eTransferDstOptimal,
+            vk::ImageLayout::eGeneral,
             vk::ImageBlit{
                 .srcSubresource = mipLayers(level - 1u),
                 .srcOffsets     = std::array{vk::Offset3D{}, mipExtent(level - 1u)},
@@ -140,8 +134,8 @@ auto generateMipmaps(
                 .dstStageMask        = vk::PipelineStageFlagBits2::eFragmentShader
                                      | vk::PipelineStageFlagBits2::eComputeShader,
                 .dstAccessMask       = vk::AccessFlagBits2::eShaderSampledRead,
-                .oldLayout           = vk::ImageLayout::eTransferSrcOptimal,
-                .newLayout           = vk::ImageLayout::eShaderReadOnlyOptimal,
+                .oldLayout           = vk::ImageLayout::eGeneral,
+                .newLayout           = vk::ImageLayout::eGeneral,
                 .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
                 .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
                 .image               = image,
@@ -155,8 +149,8 @@ auto generateMipmaps(
             .dstStageMask        = vk::PipelineStageFlagBits2::eFragmentShader
                                  | vk::PipelineStageFlagBits2::eComputeShader,
             .dstAccessMask       = vk::AccessFlagBits2::eShaderSampledRead,
-            .oldLayout           = vk::ImageLayout::eTransferDstOptimal,
-            .newLayout           = vk::ImageLayout::eShaderReadOnlyOptimal,
+            .oldLayout           = vk::ImageLayout::eGeneral,
+            .newLayout           = vk::ImageLayout::eGeneral,
             .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
             .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
             .image               = image,
@@ -166,19 +160,19 @@ auto generateMipmaps(
 }
 
 } // namespace
+
 auto DeviceAsset::create(
-    Asset const& asset,
-    Device&      device,
-    Command&     command,
-    Allocator&   allocator) -> void
+    Asset const&    asset,
+    Device&         device,
+    Command&        command,
+    Allocator&      allocator,
+    DescriptorHeap& heap) -> void
 {
     meshes.clear();
     meshes.reserve(asset.meshes.size());
 
     textures.clear();
     textures.reserve(asset.textures.size());
-
-    uniqueSamplers.clear();
 
     auto samplerCache = SamplerCache{};
 
@@ -205,22 +199,6 @@ auto DeviceAsset::create(
 
         meshes.push_back(std::move(deviceMesh));
     }
-
-    std::vector<MaterialData> packedMaterials{};
-    packedMaterials.reserve(asset.materials.size());
-
-    if (asset.materials.empty()) {
-        packedMaterials.push_back(packMaterialData(Material{}));
-    } else {
-        for (Material const& material : asset.materials) {
-            packedMaterials.push_back(packMaterialData(material));
-        }
-    }
-
-    materialsSSBO = allocator.createBufferAndUploadData(
-        command,
-        packedMaterials,
-        vk::BufferUsageFlagBits2::eStorageBuffer);
 
     for (auto const& texture : asset.textures) {
         auto const mipLevels =
@@ -256,143 +234,48 @@ auto DeviceAsset::create(
             .baseArrayLayer = 0u,
             .layerCount     = 1u};
 
-        auto srgbView = device.handle.createImageView(
+        auto const srgbSlot = heap.addImage(
             vk::ImageViewCreateInfo{
                 .image            = *image,
                 .viewType         = vk::ImageViewType::e2D,
                 .format           = vk::Format::eR8G8B8A8Srgb,
                 .subresourceRange = range});
 
-        auto linearView = device.handle.createImageView(
+        auto const linearSlot = heap.addImage(
             vk::ImageViewCreateInfo{
                 .image            = *image,
                 .viewType         = vk::ImageViewType::e2D,
                 .format           = vk::Format::eR8G8B8A8Unorm,
                 .subresourceRange = range});
 
-        auto const uniqueSamplerIndex = getOrCreateSamplerIndex(
-            device,
-            texture.samplerInfo,
-            samplerCache,
-            uniqueSamplers);
+        auto const samplerSlot =
+            getOrAddSamplerSlot(heap, texture.samplerInfo, samplerCache);
 
         textures.push_back(
             DeviceTexture{
-                .image      = std::move(image),
-                .srgbView   = std::move(srgbView),
-                .linearView = std::move(linearView),
-                .sampler    = *uniqueSamplers[uniqueSamplerIndex],
+                .image       = std::move(image),
+                .srgbSlot    = srgbSlot,
+                .linearSlot  = linearSlot,
+                .samplerSlot = samplerSlot,
             });
     }
+
+    std::vector<MaterialData> packedMaterials{};
+    packedMaterials.reserve(asset.materials.size());
+
+    if (asset.materials.empty()) {
+        packedMaterials.push_back(packMaterialData(Material{}, textures));
+    } else {
+        for (Material const& material : asset.materials) {
+            packedMaterials.push_back(packMaterialData(material, textures));
+        }
+    }
+
+    materialsSSBO = allocator.createBufferAndUploadData(
+        command,
+        packedMaterials,
+        vk::BufferUsageFlags2{});
 
     command.endSingleTime(device);
     allocator.freeStagingBuffers();
-}
-
-void DeviceAsset::updateDescriptorSet(
-    Device&                  device,
-    vk::DescriptorSet        descriptorSet,
-    vma::raii::Buffer const& frameUBO,
-    vma::raii::Buffer const& meshInstancesSSBO) const
-{
-    ZoneScoped;
-
-    auto descriptorWrites = std::vector<vk::WriteDescriptorSet>{};
-
-    auto const frameBufferInfo = vk::DescriptorBufferInfo{
-        .buffer = *frameUBO,
-        .offset = 0,
-        .range  = sizeof(FrameUniforms)};
-
-    descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{
-            .dstSet          = descriptorSet,
-            .dstBinding      = kBindingFrameUniforms,
-            .dstArrayElement = 0,
-            .descriptorType  = vk::DescriptorType::eUniformBuffer}
-            .setBufferInfo(frameBufferInfo));
-    auto const meshInstancesBufferInfo = vk::DescriptorBufferInfo{
-        .buffer = *meshInstancesSSBO,
-        .offset = 0,
-        .range  = vk::WholeSize,
-    };
-
-    descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{
-            .dstSet          = descriptorSet,
-            .dstBinding      = kBindingMeshInstanceData,
-            .dstArrayElement = 0,
-            .descriptorType  = vk::DescriptorType::eStorageBuffer}
-            .setBufferInfo(meshInstancesBufferInfo));
-
-    auto const materialsBufferInfo = vk::DescriptorBufferInfo{
-        .buffer = *materialsSSBO,
-        .offset = 0,
-        .range  = vk::WholeSize,
-    };
-
-    descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{
-            .dstSet          = descriptorSet,
-            .dstBinding      = kBindingMaterialData,
-            .dstArrayElement = 0,
-            .descriptorType  = vk::DescriptorType::eStorageBuffer}
-            .setBufferInfo(materialsBufferInfo));
-
-    auto srgbTextureImageViewInfos   = std::vector<vk::DescriptorImageInfo>{};
-    auto linearTextureImageViewInfos = std::vector<vk::DescriptorImageInfo>{};
-    auto samplerDescriptorInfos      = std::vector<vk::DescriptorImageInfo>{};
-
-    srgbTextureImageViewInfos.reserve(textures.size());
-    linearTextureImageViewInfos.reserve(textures.size());
-    samplerDescriptorInfos.reserve(textures.size());
-
-    for (auto const& texture : textures) {
-        srgbTextureImageViewInfos.push_back(
-            vk::DescriptorImageInfo{
-                .sampler     = vk::Sampler{},
-                .imageView   = *texture.srgbView,
-                .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
-            });
-
-        linearTextureImageViewInfos.push_back(
-            vk::DescriptorImageInfo{
-                .sampler     = vk::Sampler{},
-                .imageView   = *texture.linearView,
-                .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
-            });
-
-        samplerDescriptorInfos.push_back(
-            vk::DescriptorImageInfo{
-                .sampler     = texture.sampler,
-                .imageView   = vk::ImageView{},
-                .imageLayout = vk::ImageLayout{},
-            });
-    }
-
-    descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{
-            .dstSet          = descriptorSet,
-            .dstBinding      = kBindingImagesSrgb,
-            .dstArrayElement = 0,
-            .descriptorType  = vk::DescriptorType::eSampledImage}
-            .setImageInfo(srgbTextureImageViewInfos));
-
-    descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{
-            .dstSet          = descriptorSet,
-            .dstBinding      = kBindingImagesLinear,
-            .dstArrayElement = 0,
-            .descriptorType  = vk::DescriptorType::eSampledImage}
-            .setImageInfo(linearTextureImageViewInfos));
-
-    descriptorWrites.emplace_back(
-        vk::WriteDescriptorSet{
-            .dstSet          = descriptorSet,
-            .dstBinding      = kBindingSamplers,
-            .dstArrayElement = 0,
-            .descriptorType  = vk::DescriptorType::eSampler}
-            .setImageInfo(samplerDescriptorInfos));
-
-    device.handle.updateDescriptorSets(descriptorWrites, {});
 }

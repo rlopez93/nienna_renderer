@@ -25,7 +25,6 @@ struct DepthTarget {
     vk::Format          format = vk::Format::eUndefined;
     vma::raii::Image    image  = nullptr;
     vk::raii::ImageView view   = nullptr;
-    vk::ImageLayout     layout = vk::ImageLayout::eUndefined;
 
     auto recreate(
         Device&                     device,

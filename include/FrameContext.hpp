@@ -35,12 +35,10 @@ class FrameContext
     [[nodiscard]]
     auto imageAvailableSemaphore() const -> vk::Semaphore;
     [[nodiscard]]
-    auto currentDescriptorSet() const -> vk::DescriptorSet;
+    auto presentFence() const -> vk::Fence;
 
     std::vector<vma::raii::Buffer> frameUBO;
     std::vector<vma::raii::Buffer> meshInstancesSSBO;
-
-    std::vector<vk::raii::DescriptorSet> descriptorSets;
 
     auto initializePerFrameUniformBuffers(
         Allocator& allocator,
@@ -60,4 +58,5 @@ class FrameContext
     std::vector<Command> commands;
 
     std::vector<vk::raii::Semaphore> imageAvailableSemaphores;
+    std::vector<vk::raii::Fence>     presentFences;
 };

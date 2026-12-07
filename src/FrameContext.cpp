@@ -31,12 +31,16 @@ FrameContext::FrameContext(
 
     commands.reserve(maxFramesInFlight);
     imageAvailableSemaphores.reserve(maxFramesInFlight);
+    presentFences.reserve(maxFramesInFlight);
     for (uint32_t i = 0; i < maxFramesInFlight; ++i) {
         commands.emplace_back(
             device,
             vk::CommandPoolCreateFlagBits::eResetCommandBuffer); // TODO : Why?
         // Binary semaphores per frame
         imageAvailableSemaphores.emplace_back(device.handle, vk::SemaphoreCreateInfo{});
+        presentFences.emplace_back(
+            device.handle,
+            vk::FenceCreateInfo{.flags = vk::FenceCreateFlagBits::eSignaled});
     }
 
     timelineValues.resize(maxFramesInFlight);
@@ -87,9 +91,9 @@ auto FrameContext::imageAvailableSemaphore() const -> vk::Semaphore
     return *imageAvailableSemaphores[frameIndex];
 }
 
-auto FrameContext::currentDescriptorSet() const -> vk::DescriptorSet
+auto FrameContext::presentFence() const -> vk::Fence
 {
-    return *descriptorSets[frameIndex];
+    return *presentFences[frameIndex];
 }
 
 auto FrameContext::initializePerFrameUniformBuffers(
@@ -110,16 +114,14 @@ auto FrameContext::initializePerFrameUniformBuffers(
     for (uint32_t i = 0u; i < maxFramesInFlight; ++i) {
         frameUBO.emplace_back(allocator.createBuffer(
             frameBytes,
-            vk::BufferUsageFlagBits2::eUniformBuffer
-                | vk::BufferUsageFlagBits2::eTransferDst,
+            vk::BufferUsageFlagBits2::eTransferDst,
             vma::MemoryUsage::eAuto,
             vma::AllocationCreateFlagBits::eHostAccessSequentialWrite
                 | vma::AllocationCreateFlagBits::eMapped));
 
         meshInstancesSSBO.emplace_back(allocator.createBuffer(
             meshInstanceBytes,
-            vk::BufferUsageFlagBits2::eStorageBuffer
-                | vk::BufferUsageFlagBits2::eTransferDst,
+            vk::BufferUsageFlagBits2::eTransferDst,
             vma::MemoryUsage::eAuto,
             vma::AllocationCreateFlagBits::eHostAccessSequentialWrite
                 | vma::AllocationCreateFlagBits::eMapped));

@@ -4,11 +4,13 @@
 
 #include <vulkan/vulkan_raii.hpp>
 
+#include "DescriptorHeap.hpp"
 #include "DrawItem.hpp"
 #include "FrameContext.hpp"
 #include "RenderContext.hpp"
 #include "RendererConfig.hpp"
-#include "ShaderInterface.hpp"
+#include "Shader.hpp"
+#include "ShaderInterfaceTypes.hpp"
 #include "ViewMode.hpp"
 
 struct DeviceAsset;
@@ -36,7 +38,7 @@ struct Renderer {
 
     auto endFrame() -> void;
 
-    auto currentDescriptorSet() const -> vk::DescriptorSet;
+    auto descriptorHeap() -> DescriptorHeap&;
     auto currentFrameUBO() -> vma::raii::Buffer&;
     auto currentMeshInstancesSSBO() -> vma::raii::Buffer&;
 
@@ -49,24 +51,20 @@ struct Renderer {
   private:
     RenderContext& context;
 
-    ShaderInterface          shaderInterface;
-    vk::raii::DescriptorPool descriptorPool;
-    vk::raii::PipelineLayout pipelineLayout;
-    vk::raii::Pipeline       graphicsPipeline;
+    DescriptorHeap heap;
+    Shaders        shaders;
 
     FrameContext frames;
 
     ViewMode viewMode = ViewMode::Shaded;
 
+    auto setSceneState() -> void;
+
     auto recordDraw(
         DrawItem const&    draw,
-        DeviceAsset const& deviceAsset) -> void;
+        DeviceAsset const& deviceAsset,
+        PushData           pushData) -> void;
 
-    auto        submit() -> void;
-    auto        present() -> void;
-    auto        allocateFrameDescriptorSets() -> void;
-    static auto createDescriptorPool(
-        Device&                           device,
-        ShaderInterfaceDescription const& interfaceDesc,
-        uint32_t maxFramesInFlight) -> vk::raii::DescriptorPool;
+    auto submit() -> void;
+    auto present() -> void;
 };

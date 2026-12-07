@@ -8,6 +8,7 @@
 #if defined(__SLANG__)
 
 typealias u32  = uint;
+typealias u64  = uint64_t;
 typealias vec2 = float2;
 typealias vec3 = float3;
 typealias vec4 = float4;
@@ -29,6 +30,7 @@ typealias mat4 = float4x4;
 #include <glm/mat4x4.hpp>
 
 using u32  = std::uint32_t;
+using u64  = std::uint64_t;
 using vec2 = glm::vec2;
 using vec3 = glm::vec3;
 using vec4 = glm::vec4;
@@ -49,14 +51,6 @@ static_assert(sizeof(mat4) == mat4::length() * sizeof(vec4) && alignof(mat4) == 
 #pragma GCC diagnostic error "-Wpadded"
 
 #endif
-
-// Descriptor bindings
-NIENNA_CONST u32 kBindingFrameUniforms = 0u;
-NIENNA_CONST u32 kBindingMeshInstanceData    = 1u;
-NIENNA_CONST u32 kBindingMaterialData  = 2u;
-NIENNA_CONST u32 kBindingImagesSrgb    = 3u;
-NIENNA_CONST u32 kBindingImagesLinear  = 4u;
-NIENNA_CONST u32 kBindingSamplers      = 5u;
 
 NIENNA_CONST u32 kTexWhiteSrgb   = 0u;
 NIENNA_CONST u32 kTexWhiteLinear = 1u;
@@ -93,10 +87,14 @@ struct MeshInstanceData {
 
 enum class ViewMode : u32 { Shaded, Normals, Tangents, Wireframe, Metallic, Roughness, Bitangents, Emissive, Occlusion };
 
-struct PushConstants {
-    u32 meshInstanceIndex NIENNA_INIT(0u);
-    u32 materialIndex     NIENNA_INIT(0u);
-    ViewMode viewMode     NIENNA_INIT(ViewMode::Shaded);
+struct PushData {
+    u64      frameUniforms     NIENNA_INIT(0u);
+    u64      meshInstances     NIENNA_INIT(0u);
+    u64      materials         NIENNA_INIT(0u);
+    u32      meshInstanceIndex NIENNA_INIT(0u);
+    u32      materialIndex     NIENNA_INIT(0u);
+    ViewMode viewMode          NIENNA_INIT(ViewMode::Shaded);
+    u32      pad               NIENNA_INIT(0u);
 };
 
 struct TextureTransformData {
@@ -107,8 +105,10 @@ struct TextureTransformData {
 };
 
 struct TextureInfoData {
-    u32 textureIndex NIENNA_INIT(0u);
-    u32 texCoord     NIENNA_INIT(0u);
+    u32 srgbSlot    NIENNA_INIT(0u);
+    u32 linearSlot  NIENNA_INIT(0u);
+    u32 samplerSlot NIENNA_INIT(0u);
+    u32 texCoord    NIENNA_INIT(0u);
 
     TextureTransformData transform NIENNA_INIT();
 };
@@ -120,6 +120,7 @@ NIENNA_CONST u32 kMaterialFlagUnlit       = 1u << 3u;
 NIENNA_CONST u32 kMaterialFlagIor         = 1u << 4u;
 NIENNA_CONST u32 kMaterialFlagSpecular    = 1u << 5u;
 NIENNA_CONST u32 kMaterialFlagClearcoat   = 1u << 6u;
+NIENNA_CONST u32 kMaterialFlagNormalTexture = 1u << 7u;
 
 struct MaterialData {
     vec4 baseColorFactor NIENNA_INIT(1.0f, 1.0f, 1.0f, 1.0f);
