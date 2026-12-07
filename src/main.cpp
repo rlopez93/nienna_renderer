@@ -192,8 +192,8 @@ auto main(
 
     auto uploadCmd = Command{context.device, vk::CommandPoolCreateFlagBits::eTransient};
 
-    auto asset = getAsset(gltfPath);
-    auto scene = buildScene(asset);
+    auto const asset = getAsset(gltfPath);
+    auto       scene = buildScene(asset);
 
     auto textureCount = static_cast<uint32_t>(asset.textures.size());
 
@@ -371,10 +371,11 @@ auto main(
         auto const viewportAspect =
             static_cast<float>(extent.width) / static_cast<float>(extent.height);
 
-        auto const view = makeView(
+        auto view = makeView(
             scene.activeCameraInstance().camera,
             viewTransform,
             viewportAspect);
+        view.transparentOrder = computeTransparentOrder(view, scene, asset);
 
         auto frameUniforms = FrameUniforms{
             .viewProjectionMatrix = view.viewProjectionMatrix,
@@ -399,7 +400,7 @@ auto main(
             renderer.cmd().beginDebugUtilsLabelEXT(
                 vk::DebugUtilsLabelEXT{.pLabelName = "Scene pass"});
             TracyVkZone(tracyContext, *renderer.cmd(), "Scene pass");
-            renderer.render(scene, deviceAsset);
+            renderer.render(view, scene, deviceAsset);
             renderer.cmd().endDebugUtilsLabelEXT();
         }
 

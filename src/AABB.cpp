@@ -71,9 +71,8 @@ auto computeSceneAABB(
         auto const& globalMatrix =
             scene.meshInstances[draw.meshInstanceIndex].globalMatrix;
 
-        auto const localAABB = computeLocalAABB(primitive);
-
-        sceneAABB.merge(computeGlobalAABBFromLocalAABB(localAABB, globalMatrix));
+        sceneAABB.merge(
+            computeGlobalAABBFromLocalAABB(primitive.localBounds, globalMatrix));
     }
 
     return sceneAABB;

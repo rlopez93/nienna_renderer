@@ -1,5 +1,7 @@
 #pragma once
 
+#include "AABB.hpp"
+
 #include <cstdint>
 #include <vector>
 
@@ -23,6 +25,8 @@ struct Primitive {
     std::vector<std::uint32_t> indices;
 
     std::uint32_t materialIndex = 0u;
+
+    AABB localBounds;
 
     vk::PrimitiveTopology topology = vk::PrimitiveTopology::eTriangleList;
 };

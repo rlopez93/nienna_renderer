@@ -13,6 +13,7 @@
 
 struct DeviceAsset;
 struct Scene;
+struct View;
 
 struct Renderer {
     Renderer(
@@ -24,6 +25,7 @@ struct Renderer {
     auto beginFrame() -> bool;
 
     auto render(
+        View const&        view,
         Scene const&       scene,
         DeviceAsset const& deviceAsset) -> void;
 
@@ -56,9 +58,9 @@ struct Renderer {
 
     ViewMode viewMode = ViewMode::Shaded;
 
-    auto recordDraws(
-        std::vector<DrawItem> const& draws,
-        DeviceAsset const&           deviceAsset) -> void;
+    auto recordDraw(
+        DrawItem const&    draw,
+        DeviceAsset const& deviceAsset) -> void;
 
     auto        submit() -> void;
     auto        present() -> void;

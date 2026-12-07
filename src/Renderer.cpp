@@ -5,6 +5,7 @@
 #include "Scene.hpp"
 #include "ShaderInterfaceTypes.hpp"
 #include "Utility.hpp"
+#include "View.hpp"
 #include "ViewMode.hpp"
 
 #include <tracy/Tracy.hpp>
@@ -135,6 +136,7 @@ auto Renderer::beginFrame() -> bool
 }
 
 auto Renderer::render(
+    View const&        view,
     Scene const&       scene,
     DeviceAsset const& deviceAsset) -> void
 {
@@ -240,48 +242,49 @@ auto Renderer::render(
     frames.cmd().setColorBlendEnableEXT(0, vk::False);
     frames.cmd().setDepthWriteEnable(vk::True);
 
-    recordDraws(scene.opaqueDraws, deviceAsset);
+    for (auto const& draw : scene.opaqueDraws) {
+        recordDraw(draw, deviceAsset);
+    }
 
     frames.cmd().setColorBlendEnableEXT(0, vk::True);
     frames.cmd().setDepthWriteEnable(vk::False);
 
-    recordDraws(scene.transparentDraws, deviceAsset);
+    for (auto const drawIndex : view.transparentOrder) {
+        recordDraw(scene.transparentDraws[drawIndex], deviceAsset);
+    }
 
     frames.cmd().endRendering();
 }
 
-auto Renderer::recordDraws(
-    std::vector<DrawItem> const& draws,
-    DeviceAsset const&           deviceAsset) -> void
+auto Renderer::recordDraw(
+    DrawItem const&    draw,
+    DeviceAsset const& deviceAsset) -> void
 {
-    for (auto const& draw : draws) {
+    frames.cmd().setCullMode(draw.cullMode);
+    frames.cmd().setFrontFace(draw.frontFace);
 
-        frames.cmd().setCullMode(draw.cullMode);
-        frames.cmd().setFrontFace(draw.frontFace);
+    auto const& primitive =
+        deviceAsset.meshes[draw.meshIndex].primitives[draw.primitiveIndex];
 
-        auto const& primitive =
-            deviceAsset.meshes[draw.meshIndex].primitives[draw.primitiveIndex];
+    frames.cmd().bindVertexBuffers(0, *primitive.vertexBuffer, {0});
 
-        frames.cmd().bindVertexBuffers(0, *primitive.vertexBuffer, {0});
+    frames.cmd().bindIndexBuffer(*primitive.indexBuffer, 0, vk::IndexType::eUint32);
 
-        frames.cmd().bindIndexBuffer(*primitive.indexBuffer, 0, vk::IndexType::eUint32);
+    auto pushConstant = PushConstants{
+        .meshInstanceIndex = draw.meshInstanceIndex,
+        .materialIndex     = draw.materialIndex,
+        .viewMode          = viewMode};
 
-        auto pushConstant = PushConstants{
-            .meshInstanceIndex = draw.meshInstanceIndex,
-            .materialIndex     = draw.materialIndex,
-            .viewMode          = viewMode};
+    frames.cmd().pushConstants2(
+        vk::PushConstantsInfo{
+            .layout = *pipelineLayout,
+            .stageFlags =
+                vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
+            .offset  = 0,
+            .size    = sizeof(PushConstants),
+            .pValues = &pushConstant});
 
-        frames.cmd().pushConstants2(
-            vk::PushConstantsInfo{
-                .layout     = *pipelineLayout,
-                .stageFlags = vk::ShaderStageFlagBits::eVertex
-                            | vk::ShaderStageFlagBits::eFragment,
-                .offset     = 0,
-                .size       = sizeof(PushConstants),
-                .pValues    = &pushConstant});
-
-        frames.cmd().drawIndexed(primitive.indexCount, 1, 0, 0, 0);
-    }
+    frames.cmd().drawIndexed(primitive.indexCount, 1, 0, 0, 0);
 }
 
 auto Renderer::beginUiPass() -> void
