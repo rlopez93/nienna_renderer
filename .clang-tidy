@@ -12,7 +12,7 @@ ImplementationFileExtensions:
   - cc
   - cpp
   - cxx
-HeaderFilterRegex: ""
+HeaderFilterRegex: ".*"
 ExcludeHeaderFilterRegex: ""
 FormatStyle: file
 User: ricardo

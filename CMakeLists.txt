@@ -10,13 +10,13 @@ find_package(slang REQUIRED)
 find_package(SDL3 REQUIRED)
 find_package(fmt REQUIRED)
 find_package(glm REQUIRED)
-add_subdirectory(third_party/fastgltf)
-add_subdirectory(third_party/CLI11)
-add_subdirectory(third_party/meshoptimizer)
+add_subdirectory(third_party/fastgltf SYSTEM)
+add_subdirectory(third_party/CLI11 SYSTEM)
+add_subdirectory(third_party/meshoptimizer SYSTEM)
 
 option(TRACY_ENABLE "" OFF)
 option(TRACY_ON_DEMAND "" ON)
-add_subdirectory(third_party/tracy)
+add_subdirectory(third_party/tracy SYSTEM)
 
 file(GLOB IMGUI_SOURCES third_party/imgui/*.cpp)
 
@@ -66,10 +66,14 @@ target_compile_definitions(nienna PRIVATE
 
 target_include_directories(nienna PRIVATE
     include
+)
+
+target_include_directories(nienna SYSTEM PRIVATE
     third_party/imgui
     third_party/imgui/backends
     third_party/VulkanMemoryAllocator-Hpp/include
     $ENV{VULKAN_SDK}/include/vma
+    third_party/stb
 )
 
 target_link_libraries(nienna PRIVATE
