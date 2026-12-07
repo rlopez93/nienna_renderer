@@ -27,6 +27,7 @@ struct VSOutput
     [[vk::location(2)]] float2 uv1;
     [[vk::location(3)]] float4 color;
     [[vk::location(4)]] float4 tangent;
+    [[vk::location(5)]] float3 globalPosition;
 };
 
 struct PSOutput
@@ -55,9 +56,50 @@ SamplerState g_samplers[];
 [[vk::push_constant]]
 ConstantBuffer<PushConstants> g_pc;
 
+static const float kPi = 3.14159265358979323846;
+
 static float2 selectUv(VSOutput v, uint texCoord)
 {
     return (texCoord == 0u) ? v.uv0 : v.uv1;
+}
+
+static float4 sampleSrgb(TextureInfoData info, VSOutput v)
+{
+    return g_imagesSrgb[info.textureIndex].Sample(
+        g_samplers[info.textureIndex],
+        selectUv(v, info.texCoord));
+}
+
+static float4 sampleLinear(TextureInfoData info, VSOutput v)
+{
+    return g_imagesLinear[info.textureIndex].Sample(
+        g_samplers[info.textureIndex],
+        selectUv(v, info.texCoord));
+}
+
+static float heaviside(float x)
+{
+    return x > 0.0 ? 1.0 : 0.0;
+}
+
+static float D(float alpha, float NdotH)
+{
+    float alpha2 = alpha * alpha;
+    float f      = NdotH * NdotH * (alpha2 - 1.0) + 1.0;
+
+    return alpha2 * heaviside(NdotH) / (kPi * f * f);
+}
+
+static float Vis(float alpha, float NdotL, float NdotV, float HdotL, float HdotV)
+{
+    float alpha2 = alpha * alpha;
+
+    float denominator =
+        2.0
+        * (NdotV * sqrt(alpha2 + (1.0 - alpha2) * NdotL * NdotL)
+           + NdotL * sqrt(alpha2 + (1.0 - alpha2) * NdotV * NdotV));
+
+    return heaviside(HdotL) * heaviside(HdotV) / denominator;
 }
 
 [shader("vertex")]
@@ -73,6 +115,8 @@ VSOutput vertexMain(VSInput input)
 
     output.position =
         mul(g_frame.viewProjectionMatrix, globalPos);
+
+    output.globalPosition = globalPos.xyz;
 
     float3 globalN =
         mul(meshInstance.normalMatrix, input.normal);
@@ -119,30 +163,10 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
 
     MaterialData mat = g_materials[g_pc.materialIndex];
 
-    float3 L =
-        normalize(-g_frame.directionalLight.direction);
-
-    float NdotL = max(dot(N, L), 0.0);
-
-    uint texIdx  = mat.baseColorTexture.textureIndex;
-    uint sampIdx = texIdx;
-
-    float2 uv =
-        selectUv(input, mat.baseColorTexture.texCoord);
-
-    float4 texel =
-        g_imagesSrgb[texIdx].Sample(
-            g_samplers[sampIdx],
-            uv);
-
     float4 baseColor =
-        input.color * texel * mat.baseColorFactor;
-
-    float3 lit =
-        baseColor.rgb
-        * g_frame.directionalLight.color
-        * g_frame.directionalLight.intensity
-        * NdotL;
+        input.color
+        * sampleSrgb(mat.baseColorTexture, input)
+        * mat.baseColorFactor;
 
     if ((mat.flags & kMaterialFlagAlphaMask) != 0u && baseColor.a < mat.alphaCutoff)
     {
@@ -152,7 +176,71 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
     float alpha =
         ((mat.flags & kMaterialFlagAlphaBlend) != 0u) ? baseColor.a : 1.0;
 
-    output.color = float4(lit, alpha);
+    float4 metallicRoughness =
+        sampleLinear(mat.metallicRoughnessTexture, input);
+
+    float metallic  = mat.metallicFactor * metallicRoughness.b;
+    float roughness = mat.roughnessFactor * metallicRoughness.g;
+
+    if (g_pc.viewMode == ViewMode::Metallic)
+    {
+        output.color = float4(metallic, metallic, metallic, alpha);
+        return output;
+    }
+
+    if (g_pc.viewMode == ViewMode::Roughness)
+    {
+        output.color = float4(roughness, roughness, roughness, alpha);
+        return output;
+    }
+
+    float3 L = normalize(-g_frame.directionalLight.direction);
+    float3 V = normalize(g_frame.viewPosition - input.globalPosition);
+    float3 H = normalize(L + V);
+
+    float NdotL = dot(N, L);
+
+    float3 color = float3(0.0, 0.0, 0.0);
+
+    if (NdotL > 0.0)
+    {
+        float NdotV = abs(dot(N, V));
+        float NdotH = dot(N, H);
+        float VdotH = abs(dot(V, H));
+        float HdotL = dot(H, L);
+        float HdotV = dot(H, V);
+
+        float alphaRoughness = roughness * roughness;
+
+        float specular_brdf = 0.0;
+
+        if (alphaRoughness > 0.0)
+        {
+            specular_brdf =
+                Vis(alphaRoughness, NdotL, NdotV, HdotL, HdotV) * D(alphaRoughness, NdotH);
+        }
+
+        float fresnel_w = pow(1.0 - VdotH, 5.0);
+
+        float3 diffuse_brdf = (1.0 / kPi) * baseColor.rgb;
+
+        float dielectric_f0      = 0.04;
+        float dielectric_fresnel = dielectric_f0 + (1.0 - dielectric_f0) * fresnel_w;
+        float3 dielectric_brdf   = lerp(diffuse_brdf, float3(specular_brdf), dielectric_fresnel);
+
+        float3 metal_fresnel = baseColor.rgb + (1.0 - baseColor.rgb) * fresnel_w;
+        float3 metal_brdf    = metal_fresnel * specular_brdf;
+
+        float3 material = lerp(dielectric_brdf, metal_brdf, metallic);
+
+        color =
+            material
+            * g_frame.directionalLight.color
+            * g_frame.directionalLight.intensity
+            * NdotL;
+    }
+
+    output.color = float4(color, alpha);
     return output;
 }
 

@@ -14,8 +14,8 @@ WIP C++26 real-time 3D renderer and glTF 2.0 viewer targeting Vulkan 1.4
   * texture samplers (wrap and filter modes)
   * embedded and external images
   * perspective and orthographic cameras, plus a default camera that frames the whole scene
-* Lambert diffuse directional light
-* simple debug views (normals, wireframe), cycled with `]`
+* glTF metallic-roughness BRDF, one directional light
+* simple debug views (normals, tangents, wireframe, metallic, roughness), cycled with `]`
 * puts triangles on screen
   * many of them, in fact
 

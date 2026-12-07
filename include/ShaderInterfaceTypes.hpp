@@ -72,6 +72,7 @@ struct PointLight {
 
 struct FrameUniforms {
     mat4             viewProjectionMatrix NIENNA_INIT(1.0f);
+    vec3             viewPosition         NIENNA_INIT(0.0f, 0.0f, 0.0f);
     DirectionalLight directionalLight     NIENNA_INIT();
     PointLight       pointLight           NIENNA_INIT();
 };
@@ -81,7 +82,7 @@ struct MeshInstanceData {
     mat3 normalMatrix NIENNA_INIT(1.0f);
 };
 
-enum class ViewMode : u32 { Shaded = 0, Normals = 1, Tangents = 2, Wireframe = 3 };
+enum class ViewMode : u32 { Shaded = 0, Normals = 1, Tangents = 2, Wireframe = 3, Metallic = 4, Roughness = 5 };
 
 struct PushConstants {
     u32 meshInstanceIndex NIENNA_INIT(0u);

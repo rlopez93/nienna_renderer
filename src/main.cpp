@@ -378,6 +378,7 @@ auto main(
 
         auto frameUniforms = FrameUniforms{
             .viewProjectionMatrix = view.viewProjectionMatrix,
+            .viewPosition         = viewTransform.translation,
             .directionalLight     = DirectionalLight{},
             .pointLight           = PointLight{},
         };

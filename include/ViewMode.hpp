@@ -11,4 +11,6 @@ inline constexpr auto kViewModeNames = std::array{
     std::pair{std::string_view{"normals"}, ViewMode::Normals},
     std::pair{std::string_view{"tangents"}, ViewMode::Tangents},
     std::pair{std::string_view{"wireframe"}, ViewMode::Wireframe},
+    std::pair{std::string_view{"metallic"}, ViewMode::Metallic},
+    std::pair{std::string_view{"roughness"}, ViewMode::Roughness},
 };
