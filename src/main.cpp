@@ -377,11 +377,18 @@ auto main(
             viewportAspect);
         view.transparentOrder = computeTransparentOrder(view, scene, asset);
 
+        constexpr auto kAmbientColor     = glm::vec3{1.0f, 1.0f, 1.0f};
+        constexpr auto kAmbientIntensity = 1.0f;
+        constexpr auto kExposure         = 1.0f;
+
         auto frameUniforms = FrameUniforms{
             .viewProjectionMatrix = view.viewProjectionMatrix,
             .viewPosition         = viewTransform.translation,
             .directionalLight     = DirectionalLight{},
             .pointLight           = PointLight{},
+            .ambientColor         = kAmbientColor,
+            .ambientIntensity     = kAmbientIntensity,
+            .exposure             = kExposure,
         };
 
         updatePerFrameUniformBuffers(

@@ -58,6 +58,12 @@ NIENNA_CONST u32 kBindingImagesSrgb    = 3u;
 NIENNA_CONST u32 kBindingImagesLinear  = 4u;
 NIENNA_CONST u32 kBindingSamplers      = 5u;
 
+NIENNA_CONST u32 kTexWhiteSrgb   = 0u;
+NIENNA_CONST u32 kTexWhiteLinear = 1u;
+NIENNA_CONST u32 kTexFlatNormals = 2u;
+
+NIENNA_CONST u32 kDefaultTextureCount = 3u;
+
 struct DirectionalLight {
     vec3  direction NIENNA_INIT(0.0f, -1.0f, -1.0f);
     float intensity NIENNA_INIT(1.0f);
@@ -75,6 +81,9 @@ struct FrameUniforms {
     vec3             viewPosition         NIENNA_INIT(0.0f, 0.0f, 0.0f);
     DirectionalLight directionalLight     NIENNA_INIT();
     PointLight       pointLight           NIENNA_INIT();
+    vec3             ambientColor         NIENNA_INIT(1.0f, 1.0f, 1.0f);
+    float            ambientIntensity     NIENNA_INIT(1.0f);
+    float            exposure             NIENNA_INIT(1.0f);
 };
 
 struct MeshInstanceData {
@@ -82,7 +91,7 @@ struct MeshInstanceData {
     mat3 normalMatrix NIENNA_INIT(1.0f);
 };
 
-enum class ViewMode : u32 { Shaded = 0, Normals = 1, Tangents = 2, Wireframe = 3, Metallic = 4, Roughness = 5 };
+enum class ViewMode : u32 { Shaded, Normals, Tangents, Wireframe, Metallic, Roughness, Bitangents, Emissive, Occlusion };
 
 struct PushConstants {
     u32 meshInstanceIndex NIENNA_INIT(0u);

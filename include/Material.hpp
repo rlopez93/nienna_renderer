@@ -1,17 +1,11 @@
 #pragma once
 
+#include "ShaderInterfaceTypes.hpp"
+
 #include <cstdint>
 
 #include <glm/glm.hpp>
 #include <vulkan/vulkan.hpp>
-
-enum DefaultTextureIndex : std::uint32_t {
-    kTexWhiteSrgb   = 0u,
-    kTexWhiteLinear = 1u,
-    kTexFlatNormals = 2u,
-
-    kDefaultTextureCount = 3u,
-};
 
 struct TextureTransform {
     glm::vec2 offset{0.0f};

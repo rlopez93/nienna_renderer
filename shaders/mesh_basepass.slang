@@ -138,7 +138,22 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
 {
     PSOutput output;
 
+    MaterialData mat = g_materials[g_pc.materialIndex];
+
     float3 N = normalize(input.normal);
+
+    if (mat.normalTexture.textureIndex != kTexFlatNormals)
+    {
+        float3 T = normalize(input.tangent.xyz);
+        float3 B = cross(N, T) * input.tangent.w;
+
+        float3 n =
+            (sampleLinear(mat.normalTexture, input).rgb * 2.0 - 1.0)
+            * float3(mat.normalScale, mat.normalScale, 1.0);
+        n = normalize(n);
+
+        N = normalize(T * n.x + B * n.y + N * n.z);
+    }
 
     if (!isFrontFace)
     {
@@ -161,7 +176,15 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
         return output;
     }
 
-    MaterialData mat = g_materials[g_pc.materialIndex];
+    if (g_pc.viewMode == ViewMode::Bitangents)
+    {
+        float3 B = cross(normalize(input.normal), input.tangent.xyz) * input.tangent.w;
+
+        output.color = dot(B, B) < 1e-8
+            ? float4(1.0, 0.0, 1.0, 1.0)
+            : float4(normalize(B) * 0.5 + 0.5, 1.0);
+        return output;
+    }
 
     float4 baseColor =
         input.color
@@ -182,6 +205,12 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
     float metallic  = mat.metallicFactor * metallicRoughness.b;
     float roughness = mat.roughnessFactor * metallicRoughness.g;
 
+    float3 emissive =
+        mat.emissiveFactor * sampleSrgb(mat.emissiveTexture, input).rgb;
+
+    float occlusion =
+        1.0 + mat.occlusionStrength * (sampleLinear(mat.occlusionTexture, input).r - 1.0);
+
     if (g_pc.viewMode == ViewMode::Metallic)
     {
         output.color = float4(metallic, metallic, metallic, alpha);
@@ -191,6 +220,18 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
     if (g_pc.viewMode == ViewMode::Roughness)
     {
         output.color = float4(roughness, roughness, roughness, alpha);
+        return output;
+    }
+
+    if (g_pc.viewMode == ViewMode::Emissive)
+    {
+        output.color = float4(emissive, alpha);
+        return output;
+    }
+
+    if (g_pc.viewMode == ViewMode::Occlusion)
+    {
+        output.color = float4(occlusion, occlusion, occlusion, alpha);
         return output;
     }
 
@@ -240,7 +281,14 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
             * NdotL;
     }
 
-    output.color = float4(color, alpha);
+    float3 ambient =
+        g_frame.ambientColor
+        * g_frame.ambientIntensity
+        * baseColor.rgb
+        * (1.0 - metallic)
+        * occlusion;
+
+    output.color = float4((color + ambient + emissive) * g_frame.exposure, alpha);
     return output;
 }
 
