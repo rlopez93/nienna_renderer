@@ -1,21 +1,22 @@
 #include "Scene.hpp"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <limits>
-#include <ranges>
-#include <span>
-#include <stdexcept>
+#include "AABB.hpp"
+#include "Asset.hpp"
 
+#include <glm/common.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/matrix.hpp>
 #include <glm/trigonometric.hpp>
 
-#include "AABB.hpp"
-#include "Asset.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <ranges>
+#include <span>
+
+#include <tracy/Tracy.hpp>
 
 namespace
 {
@@ -41,35 +42,18 @@ auto makeLocalTransform(Node const& node) -> glm::mat4
     return t * r * s;
 }
 
-struct CameraTR {
-    glm::vec3 translation{0.0f};
-    glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
-};
-
-auto extractCameraTranslationRotation(glm::mat4 const& globalTransform) -> CameraTR
+auto makeCameraInstance(
+    Camera const&    camera,
+    glm::mat4 const& globalTransform) -> CameraInstance
 {
-    constexpr auto eps = 1e-8f;
+    auto const x = glm::normalize(glm::vec3{globalTransform[0]});
+    auto const y = glm::normalize(glm::vec3{globalTransform[1]});
+    auto const z = glm::normalize(glm::vec3{globalTransform[2]});
 
-    auto const column0 = glm::vec3{globalTransform[0]};
-    auto const column1 = glm::vec3{globalTransform[1]};
-
-    if (glm::length(column0) < eps) {
-        throw std::runtime_error{"camera basis degenerate (x)"};
-    }
-
-    auto const x = glm::normalize(column0);
-
-    auto const yOrthogonal = column1 - x * glm::dot(column1, x);
-
-    if (glm::length(yOrthogonal) < eps) {
-        throw std::runtime_error{"camera basis degenerate (y)"};
-    }
-
-    auto const y = glm::normalize(yOrthogonal);
-
-    return CameraTR{
+    return CameraInstance{
+        .camera      = camera,
         .translation = glm::vec3{globalTransform[3]},
-        .rotation = glm::normalize(glm::quat_cast(glm::mat3{x, y, glm::cross(x, y)})),
+        .rotation    = glm::quat_cast(glm::mat3{x, y, z}),
     };
 }
 
@@ -79,28 +63,16 @@ auto visitNode(
     std::uint32_t    nodeIndex,
     glm::mat4 const& parentGlobalTransform) -> void
 {
-    auto const& node = asset.nodes[nodeIndex];
+    auto const& node            = asset.nodes[nodeIndex];
+    auto const  globalTransform = parentGlobalTransform * makeLocalTransform(node);
 
-    auto const localTransform = makeLocalTransform(node);
-
-    auto const globalTransform = parentGlobalTransform * localTransform;
-
-    if (node.cameraIndex.has_value()) {
-
-        auto const cameraTR = extractCameraTranslationRotation(globalTransform);
-
+    if (node.cameraIndex) {
         scene.cameraInstances.push_back(
-            CameraInstance{
-                .camera      = asset.cameras[*node.cameraIndex],
-                .translation = cameraTR.translation,
-                .rotation    = cameraTR.rotation,
-                .nodeIndex   = nodeIndex,
-            });
+            makeCameraInstance(asset.cameras[*node.cameraIndex], globalTransform));
     }
 
-    if (node.meshIndex.has_value()) {
-
-        auto const meshIndex = node.meshIndex.value();
+    if (node.meshIndex) {
+        auto const meshIndex = *node.meshIndex;
 
         auto const meshInstanceIndex =
             static_cast<std::uint32_t>(scene.meshInstances.size());
@@ -156,21 +128,22 @@ auto visitNode(
         visitNode(scene, asset, childIndex, globalTransform);
     }
 }
+
 } // namespace
 
 auto buildScene(
     Asset const&        asset,
     std::uint32_t const sceneIndex) -> Scene
 {
+    ZoneScoped;
+
     auto scene = Scene{};
 
     if (asset.scenes.empty()) {
         return scene;
     }
 
-    auto const& sceneRoots = asset.scenes[sceneIndex];
-
-    for (auto const rootIndex : sceneRoots.rootNodeIndices) {
+    for (auto const rootIndex : asset.scenes[sceneIndex].rootNodeIndices) {
         visitNode(scene, asset, rootIndex, glm::mat4{1.0f});
     }
 
@@ -196,14 +169,11 @@ auto addDefaultCameraInstance(
 
     auto const rotation =
         glm::angleAxis(glm::radians(-30.0f), glm::vec3{1.0f, 0.0f, 0.0f});
-    auto const translation =
-        boxCenter + rotation * glm::vec3{0.0f, 0.0f, idealDistance};
 
     scene.cameraInstances.push_back(
         CameraInstance{
             .camera      = Camera{.projection = projection},
-            .translation = translation,
+            .translation = boxCenter + rotation * glm::vec3{0.0f, 0.0f, idealDistance},
             .rotation    = rotation,
-            .nodeIndex   = std::numeric_limits<std::uint32_t>::max(),
         });
 }

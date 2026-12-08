@@ -7,7 +7,7 @@
 
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/quaternion_float.hpp>
-#include <glm/ext/vector_float4.hpp>
+#include <glm/ext/vector_float3.hpp>
 
 #include <cstdint>
 #include <vector>
@@ -16,16 +16,14 @@ struct Asset;
 
 // One camera node's camera this frame, placed in world space.
 struct CameraInstance {
-    Camera camera;
-
+    Camera    camera;
     glm::vec3 translation{0.0f};
     glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
-
-    std::uint32_t nodeIndex = 0u;
 };
 
 // One mesh node's placement this frame.
 struct MeshInstance {
+
     glm::mat4 globalMatrix{1.0f};
 };
 
@@ -36,7 +34,7 @@ struct LightInstance {
     glm::vec3 direction{0.0f, 0.0f, -1.0f};
 };
 
-// Draws for this frame, built from an Asset; holds no Asset.
+// Draws for this frame, built from an Asset and a scene index; holds no Asset.
 struct Scene {
     std::vector<MeshInstance> meshInstances;
     std::vector<DrawItem>     opaqueDraws;
@@ -47,13 +45,6 @@ struct Scene {
     std::vector<LightInstance> lights;
 
     AABB bounds;
-
-    std::uint32_t activeCameraInstanceIndex = 0u;
-
-    auto activeCameraInstance() -> CameraInstance&
-    {
-        return cameraInstances[activeCameraInstanceIndex];
-    }
 };
 
 auto buildScene(

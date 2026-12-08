@@ -1,4 +1,3 @@
-#include "Camera.hpp"
 #include "DeviceAsset.hpp"
 #include "FrameClock.hpp"
 #include "GltfLoader.hpp"
@@ -132,38 +131,40 @@ auto main(
         return EXIT_FAILURE;
     }
 
-    auto gltfDirectory = gltfPath.parent_path();
+    auto window = createWindow(windowSize[0], windowSize[1]);
 
-    auto window           = createWindow(windowSize[0], windowSize[1]);
-    auto deviceExtensions = std::vector{
-        VK_KHR_SWAPCHAIN_EXTENSION_NAME,
-        VK_KHR_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME,
-        VK_KHR_DEVICE_FAULT_EXTENSION_NAME,
-        VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME,
-        VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME,
-        VK_EXT_SHADER_OBJECT_EXTENSION_NAME,
-        VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME,
-        VK_EXT_DESCRIPTOR_HEAP_EXTENSION_NAME,
-        VK_KHR_SHADER_UNTYPED_POINTERS_EXTENSION_NAME};
+    auto core = [enableValidationLayer] -> RenderCore {
+        auto deviceExtensions = std::vector{
+            VK_KHR_SWAPCHAIN_EXTENSION_NAME,
+            VK_KHR_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME,
+            VK_KHR_DEVICE_FAULT_EXTENSION_NAME,
+            VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME,
+            VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME,
+            VK_EXT_SHADER_OBJECT_EXTENSION_NAME,
+            VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME,
+            VK_EXT_DESCRIPTOR_HEAP_EXTENSION_NAME,
+            VK_KHR_SHADER_UNTYPED_POINTERS_EXTENSION_NAME};
 
 #ifdef TRACY_ENABLE
-    deviceExtensions.push_back(VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME);
+        deviceExtensions.push_back(VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME);
 #endif
 
-    auto rendererConfig = RendererConfig{
+        auto instanceExtensions = getSurfaceInstanceExtensions();
+        instanceExtensions.append_range(
+            std::array{
+                VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME,
+                VK_KHR_SURFACE_MAINTENANCE_1_EXTENSION_NAME});
+
+        return RenderCore{instanceExtensions, deviceExtensions, enableValidationLayer};
+    }();
+
+    auto const rendererConfig = RendererConfig{
         .shaderPath        = shaderPath,
         .maxFramesInFlight = 2,
         .viewMode          = viewMode,
         .nullRenderer      = nullRenderer,
     };
 
-    auto instanceExtensions = getSurfaceInstanceExtensions();
-    instanceExtensions.append_range(
-        std::array{
-            VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME,
-            VK_KHR_SURFACE_MAINTENANCE_1_EXTENSION_NAME});
-
-    auto core = RenderCore{instanceExtensions, deviceExtensions, enableValidationLayer};
     auto presentation = Presentation{core, window, rendererConfig.maxFramesInFlight};
 
 #ifdef TRACY_ENABLE
@@ -190,13 +191,6 @@ auto main(
     auto const asset = getAsset(gltfPath);
 
     auto sceneIndex = asset.defaultScene;
-    auto scene      = buildScene(asset, sceneIndex);
-
-    auto const initialExtent         = presentation.swapchain.extent();
-    auto const initialViewportAspect = static_cast<float>(initialExtent.width)
-                                     / static_cast<float>(initialExtent.height);
-
-    addDefaultCameraInstance(scene, initialViewportAspect);
 
     auto deviceAsset = [&asset, &core] -> DeviceAsset {
         auto uploadCmd =
@@ -276,13 +270,22 @@ auto main(
         if (started("cycle_scene") && !asset.scenes.empty()) {
             sceneIndex =
                 (sceneIndex + 1) % static_cast<std::uint32_t>(asset.scenes.size());
-            scene = buildScene(asset, sceneIndex);
-
-            auto const extent = presentation.swapchain.extent();
-            addDefaultCameraInstance(
-                scene,
-                static_cast<float>(extent.width) / static_cast<float>(extent.height));
         }
+
+        auto const extent = presentation.swapchain.extent();
+        auto const aspect =
+            static_cast<float>(extent.width) / static_cast<float>(extent.height);
+
+        auto const scene = [&asset, sceneIndex, aspect] -> Scene {
+            ZoneScopedN("update");
+
+            auto result = buildScene(asset, sceneIndex);
+            addDefaultCameraInstance(result, aspect);
+
+            return result;
+        }();
+
+        auto const view = makeView(scene.cameraInstances.front());
 
         if (!renderer.beginFrame()) {
             continue;
@@ -312,8 +315,6 @@ auto main(
             }
             ImGui::End();
         }
-
-        auto const view = makeView(scene.activeCameraInstance());
 
         renderer.render(view, scene, deviceAsset);
 
