@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <limits>
+#include <numbers>
 #include <numeric>
 #include <utility>
 #include <variant>
@@ -173,7 +174,7 @@ auto Renderer::render(
     ZoneScoped;
 
     constexpr auto kAmbientColor     = glm::vec3{1.0f, 1.0f, 1.0f};
-    constexpr auto kAmbientIntensity = 1.0f;
+    constexpr auto kAmbientIntensity = 0.2f;
     constexpr auto kExposure         = 1.0f;
 
     auto const viewportAspect =
@@ -183,11 +184,11 @@ auto Renderer::render(
     auto const frameUniforms = FrameUniforms{
         .viewProjectionMatrix = makeViewProjectionMatrix(view, viewportAspect),
         .viewPosition         = view.pose.translation,
-        .directionalLight     = DirectionalLight{},
-        .pointLight           = PointLight{},
-        .ambientColor         = kAmbientColor,
-        .ambientIntensity     = kAmbientIntensity,
-        .exposure             = kExposure,
+        .directionalLight = DirectionalLight{.intensity = std::numbers::pi_v<float>},
+        .pointLight       = PointLight{},
+        .ambientColor     = kAmbientColor,
+        .ambientIntensity = kAmbientIntensity,
+        .exposure         = kExposure,
     };
 
     frames.frameUBO[frames.current()].getAllocation().copyFromMemory(
