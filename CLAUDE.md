@@ -31,4 +31,4 @@ There are no unit tests. `tools/smoke.sh [binary]` runs every listed model and f
 
 ## Architecture
 
-`include/ShaderInterfaceTypes.hpp` is shared by C++ and Slang with scalar layout: no implicit padding (an explicit `u32 pad` field is fine) and no `bool`. When changing its structs, keep in sync `PushData` as filled in `Renderer::render` and `recordDraw`, `TextureInfoData` as filled in `MaterialPacking.cpp`, and the vertex input layout in `Renderer::render`, which must match the shader's `VSInput` locations.
+`include/ShaderInterfaceTypes.hpp` is shared by C++ and Slang with scalar layout: no implicit padding (an explicit `u32 pad` field is fine) and no `bool`. When changing its structs, keep in sync `PushData` as filled in `Renderer::render` and `recordDraw`, `TextureInfoData` as filled in `DeviceAsset.cpp`, and the vertex input layout in `Renderer::render`, which must match the shader's `VSInput` locations.

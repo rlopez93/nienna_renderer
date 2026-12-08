@@ -34,7 +34,6 @@ add_executable(nienna
     src/InputAction.cpp
     src/InputState.cpp
     src/Instance.cpp
-    src/MaterialPacking.cpp
     src/PhysicalDevice.cpp
     src/DeviceAsset.cpp
     src/Presentation.cpp
