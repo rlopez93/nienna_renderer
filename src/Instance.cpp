@@ -22,6 +22,9 @@ Instance::Instance(
 {
 }
 
+namespace
+{
+
 // taken from Vulkan-Hpp
 VKAPI_ATTR VkBool32 VKAPI_CALL debugMessageFunc(
     vk::DebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
@@ -77,6 +80,8 @@ VKAPI_ATTR VkBool32 VKAPI_CALL debugMessageFunc(
 
     return false;
 }
+
+} // namespace
 
 auto Instance::createDebugUtilsMessenger(vk::raii::Instance const& instance)
     -> vk::raii::DebugUtilsMessengerEXT

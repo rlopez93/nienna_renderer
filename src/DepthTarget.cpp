@@ -8,13 +8,11 @@ namespace
 [[nodiscard]]
 auto depthAspectMask(vk::Format fmt) -> vk::ImageAspectFlags
 {
-    switch (fmt) {
-    case vk::Format::eD32SfloatS8Uint:
-    case vk::Format::eD24UnormS8Uint:
+    if (fmt == vk::Format::eD32SfloatS8Uint || fmt == vk::Format::eD24UnormS8Uint) {
         return vk::ImageAspectFlagBits::eDepth | vk::ImageAspectFlagBits::eStencil;
-    default:
-        return vk::ImageAspectFlagBits::eDepth;
     }
+
+    return vk::ImageAspectFlagBits::eDepth;
 }
 
 [[nodiscard]]

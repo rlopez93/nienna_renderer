@@ -78,7 +78,7 @@ auto Allocator::createImage(vk::ImageCreateInfo const& imageInfo) const
 
 auto Allocator::createStagingBuffer(std::span<std::byte const> data) -> vk::Buffer
 {
-    auto const bufferSize = static_cast<vk::DeviceSize>(data.size_bytes());
+    auto const bufferSize = vk::DeviceSize{data.size_bytes()};
 
     auto const& stagingBuffer = stagingBuffers.emplace_back(createBuffer(
         bufferSize,
@@ -99,7 +99,7 @@ auto Allocator::uploadBuffer(
 {
     auto const stagingBuffer = createStagingBuffer(data);
 
-    auto const bufferSize = static_cast<vk::DeviceSize>(data.size_bytes());
+    auto const bufferSize = vk::DeviceSize{data.size_bytes()};
 
     auto buffer = createBuffer(
         bufferSize,

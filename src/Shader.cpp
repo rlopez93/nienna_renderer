@@ -12,7 +12,7 @@ auto readShaders(std::string const& filename) -> std::vector<char>
     }
 
     auto fileSize = file.tellg();
-    auto buffer   = std::vector<char>(fileSize);
+    auto buffer   = std::vector<char>(static_cast<std::size_t>(fileSize));
 
     file.seekg(0);
     file.read(buffer.data(), fileSize);

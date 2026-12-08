@@ -30,7 +30,6 @@ struct MeshInstance {
 
 // Draws for this frame, built from an Asset; holds no Asset.
 struct Scene {
-    std::uint32_t             sceneIndex = 0u;
     std::vector<MeshInstance> meshInstances;
     std::vector<DrawItem>     opaqueDraws;
     std::vector<DrawItem>     transparentDraws;

@@ -13,8 +13,7 @@ auto createMeshInstancesSSBO(
     uint32_t         capacity) -> vma::raii::Buffer
 {
     return allocator.createBuffer(
-        static_cast<vk::DeviceSize>(sizeof(MeshInstanceData))
-            * static_cast<vk::DeviceSize>(capacity),
+        sizeof(MeshInstanceData) * static_cast<vk::DeviceSize>(capacity),
         vk::BufferUsageFlagBits2::eTransferDst,
         vma::MemoryUsage::eAuto,
         vma::AllocationCreateFlagBits::eHostAccessSequentialWrite

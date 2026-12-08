@@ -60,20 +60,28 @@ ImGuiLayer::ImGuiLayer(
         .Device             = *core.device.handle,
         .QueueFamily        = core.device.graphicsQueueFamily,
         .Queue              = *core.device.graphicsQueue,
+        .DescriptorPool     = VK_NULL_HANDLE,
         .DescriptorPoolSize = IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE,
         .MinImageCount      = 2u,
         .ImageCount         = std::max(framesInFlight, 2u),
+        .PipelineCache      = VK_NULL_HANDLE,
         .PipelineInfoMain =
             {
+                .RenderPass = VK_NULL_HANDLE,
+                .Subpass    = 0u,
                 .MSAASamples =
                     static_cast<VkSampleCountFlagBits>(vk::SampleCountFlagBits::e1),
+                .ExtraDynamicStates = {},
                 .PipelineRenderingCreateInfo =
                     vk::PipelineRenderingCreateInfo{}.setColorAttachmentFormats(
                         colorFormat),
             },
-        .UseDynamicRendering = true,
-        .CheckVkResultFn     = checkVkResult,
-        .MinAllocationSize   = 1024u * 1024u,
+        .UseDynamicRendering        = true,
+        .Allocator                  = nullptr,
+        .CheckVkResultFn            = checkVkResult,
+        .MinAllocationSize          = 1024u * 1024u,
+        .CustomShaderVertCreateInfo = {},
+        .CustomShaderFragCreateInfo = {},
     };
 
     if (!ImGui_ImplVulkan_Init(&initInfo)) {

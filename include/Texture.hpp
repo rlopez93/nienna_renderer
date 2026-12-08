@@ -22,7 +22,7 @@ struct Texture {
 
         auto const h = static_cast<std::size_t>(extent.height);
 
-        auto const expectedBytes = static_cast<std::size_t>(w * h * 4u);
+        auto const expectedBytes = w * h * 4u;
 
         return rgba8.size() == expectedBytes;
     }

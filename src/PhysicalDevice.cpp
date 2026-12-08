@@ -72,7 +72,7 @@ auto PhysicalDevice::choosePhysicalDevice(
         else if (
             properties.deviceType == vk::PhysicalDeviceType::eDiscreteGpu
             || properties.deviceType == vk::PhysicalDeviceType::eIntegratedGpu) {
-            return std::move(physicalDevice);
+            return physicalDevice;
         }
     }
 

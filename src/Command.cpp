@@ -34,7 +34,8 @@ auto Command::endSingleTime(Device& device) -> void
     device.graphicsQueue.submit2(
         vk::SubmitInfo2{}.setCommandBufferInfos(commandBufferSubmitInfo),
         fence);
-    auto result =
+    [[maybe_unused]]
+    auto const result =
         device.handle.waitForFences(*fence, true, std::numeric_limits<uint64_t>::max());
 
     assert(result == vk::Result::eSuccess);

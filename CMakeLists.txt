@@ -57,6 +57,35 @@ add_executable(nienna
 
 target_compile_features(nienna PRIVATE cxx_std_26)
 
+target_compile_options(nienna PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Wshadow
+    -Wold-style-cast
+    -Wcast-qual
+    -Wuseless-cast
+    -Wmissing-declarations
+    -Wduplicated-cond
+    -Wduplicated-branches
+    -Wlogical-op
+    -Wformat=2
+    -Wextra-semi
+    -Wredundant-decls
+    -Wzero-as-null-pointer-constant
+    -Wconversion
+    -Wsign-conversion
+    -Wdouble-promotion
+    -Wswitch-enum
+)
+
+set_source_files_properties(
+    ${IMGUI_SOURCES}
+    third_party/imgui/backends/imgui_impl_vulkan.cpp
+    third_party/imgui/backends/imgui_impl_sdl3.cpp
+    PROPERTIES COMPILE_OPTIONS -w
+)
+
 target_compile_definitions(nienna PRIVATE
     VULKAN_HPP_HANDLE_ERROR_OUT_OF_DATE_AS_SUCCESS
     VULKAN_HPP_NO_STRUCT_CONSTRUCTORS

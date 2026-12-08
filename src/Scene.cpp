@@ -150,15 +150,13 @@ auto visitNode(
 
 auto buildScene(Asset const& asset) -> Scene
 {
-    auto scene = Scene{
-        .sceneIndex = asset.defaultScene,
-    };
+    auto scene = Scene{};
 
     if (asset.scenes.empty()) {
         return scene;
     }
 
-    auto const& sceneRoots = asset.scenes[scene.sceneIndex];
+    auto const& sceneRoots = asset.scenes[asset.defaultScene];
 
     for (auto const rootIndex : sceneRoots.rootNodeIndices) {
         visitNode(scene, asset, rootIndex, glm::mat4{1.0f});

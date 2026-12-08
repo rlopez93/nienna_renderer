@@ -212,8 +212,7 @@ auto Renderer::render(
         frames.meshInstancesSSBO[frames.current()].getAllocation().copyFromMemory(
             meshInstances.data(),
             0,
-            static_cast<vk::DeviceSize>(sizeof(MeshInstanceData))
-                * static_cast<vk::DeviceSize>(meshInstances.size()));
+            sizeof(MeshInstanceData) * meshInstances.size());
     }
 
     auto renderingColorAttachmentInfo = vk::RenderingAttachmentInfo{
