@@ -190,7 +190,9 @@ auto main(
     auto uploadCmd = Command{core.device, vk::CommandPoolCreateFlagBits::eTransient};
 
     auto const asset = getAsset(gltfPath);
-    auto       scene = buildScene(asset);
+
+    auto sceneIndex = asset.defaultScene;
+    auto scene      = buildScene(asset, sceneIndex);
 
     auto renderer = Renderer{core, presentation, rendererConfig};
 
@@ -215,6 +217,8 @@ auto main(
          .action = "quit"},
         {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_RIGHTBRACKET},
          .action = "cycle_view_mode"},
+        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_F6},
+         .action = "cycle_scene"},
     };
 
     auto input   = InputState{};
@@ -272,6 +276,17 @@ auto main(
 
         if (started("cycle_view_mode")) {
             renderer.cycleViewMode();
+        }
+
+        if (started("cycle_scene") && !asset.scenes.empty()) {
+            sceneIndex =
+                (sceneIndex + 1) % static_cast<std::uint32_t>(asset.scenes.size());
+            scene = buildScene(asset, sceneIndex);
+
+            auto const extent = presentation.swapchain.extent();
+            addDefaultCameraInstance(
+                scene,
+                static_cast<float>(extent.width) / static_cast<float>(extent.height));
         }
 
         if (!renderer.beginFrame()) {

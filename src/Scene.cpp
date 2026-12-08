@@ -148,7 +148,9 @@ auto visitNode(
 }
 } // namespace
 
-auto buildScene(Asset const& asset) -> Scene
+auto buildScene(
+    Asset const&        asset,
+    std::uint32_t const sceneIndex) -> Scene
 {
     auto scene = Scene{};
 
@@ -156,7 +158,7 @@ auto buildScene(Asset const& asset) -> Scene
         return scene;
     }
 
-    auto const& sceneRoots = asset.scenes[asset.defaultScene];
+    auto const& sceneRoots = asset.scenes[sceneIndex];
 
     for (auto const rootIndex : sceneRoots.rootNodeIndices) {
         visitNode(scene, asset, rootIndex, glm::mat4{1.0f});

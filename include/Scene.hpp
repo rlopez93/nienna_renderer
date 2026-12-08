@@ -46,7 +46,9 @@ struct Scene {
     }
 };
 
-auto buildScene(Asset const& asset) -> Scene;
+auto buildScene(
+    Asset const&        asset,
+    std::uint32_t const sceneIndex) -> Scene;
 
 auto addDefaultCameraInstance(
     Scene& scene,
