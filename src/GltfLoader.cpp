@@ -6,10 +6,15 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <limits>
+#include <numbers>
 #include <numeric>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -96,7 +101,7 @@ auto makeDefaultSamplerInfo() -> vk::SamplerCreateInfo
         .maxLod     = VK_LOD_CLAMP_NONE};
 }
 
-auto mapWrap(fastgltf::Wrap wrap) -> vk::SamplerAddressMode
+auto mapWrap(fastgltf::Wrap const wrap) -> vk::SamplerAddressMode
 {
     switch (wrap) {
     case fastgltf::Wrap::ClampToEdge:
@@ -111,7 +116,7 @@ auto mapWrap(fastgltf::Wrap wrap) -> vk::SamplerAddressMode
     return vk::SamplerAddressMode::eRepeat;
 }
 
-auto mapMagFilter(fastgltf::Filter magFilter) -> vk::Filter
+auto mapMagFilter(fastgltf::Filter const magFilter) -> vk::Filter
 {
     return magFilter == fastgltf::Filter::Nearest ? vk::Filter::eNearest
                                                   : vk::Filter::eLinear;
@@ -123,7 +128,7 @@ struct MinFilter {
     float                 maxLod;
 };
 
-auto mapMinFilter(fastgltf::Filter minFilter) -> MinFilter
+auto mapMinFilter(fastgltf::Filter const minFilter) -> MinFilter
 {
     switch (minFilter) {
     case fastgltf::Filter::Nearest:
@@ -195,10 +200,10 @@ auto makeSamplerInfo(
 }
 
 auto textureFromStbi(
-    stbi_uc*         pixels,
-    int              width,
-    int              height,
-    std::string_view source) -> Texture
+    stbi_uc* const         pixels,
+    int const              width,
+    int const              height,
+    std::string_view const source) -> Texture
 {
     if (!pixels) {
         throw std::runtime_error{
@@ -234,7 +239,7 @@ auto decodeImageFromFile(std::filesystem::path const& path) -> Texture
     return textureFromStbi(pixels, width, height, path.string());
 }
 
-auto decodeImageFromMemory(std::span<std::byte const> bytes) -> Texture
+auto decodeImageFromMemory(std::span<std::byte const> const bytes) -> Texture
 {
     auto width    = 0;
     auto height   = 0;
@@ -253,7 +258,7 @@ auto decodeImageFromMemory(std::span<std::byte const> bytes) -> Texture
 
 auto getBufferBytes(
     fastgltf::Asset const& gltfAsset,
-    std::size_t            bufferIndex) -> std::span<std::byte const>
+    std::size_t const      bufferIndex) -> std::span<std::byte const>
 {
     auto const visitor = overloads{
         [](HasBytes auto const& source) -> std::span<std::byte const> {
@@ -273,7 +278,7 @@ auto decodeImage(
     std::filesystem::path const& directory) -> Texture
 {
     auto const visitor = overloads{
-        [&](fastgltf::sources::URI const& uri) -> Texture {
+        [&directory](fastgltf::sources::URI const& uri) -> Texture {
             if (!uri.uri.isLocalPath()) {
                 throw std::runtime_error{"image URI unsupported"};
             }
@@ -287,7 +292,7 @@ auto decodeImage(
         [](HasBytes auto const& source) -> Texture {
             return decodeImageFromMemory({source.bytes.data(), source.bytes.size()});
         },
-        [&](fastgltf::sources::BufferView const& view) -> Texture {
+        [&gltfAsset](fastgltf::sources::BufferView const& view) -> Texture {
             auto const& bufferView  = gltfAsset.bufferViews[view.bufferViewIndex];
             auto const  bufferBytes = getBufferBytes(gltfAsset, bufferView.bufferIndex);
 
@@ -304,7 +309,9 @@ auto decodeImage(
 
 auto makeDefaultTextures(Asset& asset) -> void
 {
-    auto const solid = [](std::uint8_t r, std::uint8_t g, std::uint8_t b) -> Texture {
+    auto const solid = [](std::uint8_t const r,
+                          std::uint8_t const g,
+                          std::uint8_t const b) -> Texture {
         return Texture{
             .rgba8       = {std::byte{r}, std::byte{g}, std::byte{b}, std::byte{255u}},
             .extent      = {.width = 1u, .height = 1u},
@@ -425,44 +432,75 @@ auto loadMaterials(
     return matRemap;
 }
 
-auto generateFlatNormals(Primitive& primitive) -> void
+auto forEachVertexArray(
+    auto&       primitive,
+    auto const& function) -> void
 {
-    auto vertices = std::vector<Vertex>{};
-    vertices.reserve(primitive.indices.size());
+    function(primitive.vertices);
+}
 
-    for (auto const index : primitive.indices) {
-        vertices.push_back(primitive.vertices[index]);
+template <typename T>
+auto gatherCorners(
+    std::vector<T> const&             values,
+    std::vector<std::uint32_t> const& indices) -> std::vector<T>
+{
+    if (values.empty()) {
+        return {};
     }
 
+    auto corners = std::vector<T>{};
+    corners.reserve(indices.size());
+    for (auto const index : indices) {
+        corners.push_back(values[index]);
+    }
+    return corners;
+}
+
+auto faceNormal(
+    glm::vec3 const& p0,
+    glm::vec3 const& p1,
+    glm::vec3 const& p2) -> glm::vec3
+{
+    return glm::normalize(glm::cross(p1 - p0, p2 - p0));
+}
+
+auto generateFlatNormals(Primitive& primitive) -> void
+{
+    auto const indices = std::move(primitive.indices);
+    forEachVertexArray(
+        primitive,
+        [&indices]<typename T>(std::vector<T>& values) -> void {
+            values = gatherCorners(values, indices);
+        });
+
+    auto& vertices = primitive.vertices;
+
     for (auto const triangle : std::views::iota(0uz, vertices.size() / 3u)) {
-        auto const  first  = 3u * triangle;
-        auto const& p0     = vertices[first].position;
-        auto const& p1     = vertices[first + 1u].position;
-        auto const& p2     = vertices[first + 2u].position;
-        auto const  normal = glm::normalize(glm::cross(p1 - p0, p2 - p0));
+        auto const first  = 3u * triangle;
+        auto const normal = faceNormal(
+            vertices[first].position,
+            vertices[first + 1u].position,
+            vertices[first + 2u].position);
 
         vertices[first].normal      = normal;
         vertices[first + 1u].normal = normal;
         vertices[first + 2u].normal = normal;
     }
 
-    primitive.vertices = std::move(vertices);
-    primitive.indices.resize(primitive.vertices.size());
+    primitive.indices.resize(vertices.size());
     std::iota(primitive.indices.begin(), primitive.indices.end(), 0u);
 }
 
-auto generateTangents(
-    Primitive&    primitive,
-    std::uint32_t texCoord) -> void
+auto cornerTangents(
+    std::vector<Vertex> const&        vertices,
+    std::vector<std::uint32_t> const& indices,
+    glm::vec2 Vertex::* const uvField) -> std::vector<glm::vec4>
 {
-    auto const& vertices = primitive.vertices;
-    auto const  uvField  = texCoord == 0u ? &Vertex::uv0 : &Vertex::uv1;
-
-    auto tangents = std::vector<glm::vec4>(primitive.indices.size());
+    auto tangents = std::vector<glm::vec4>(indices.size());
     meshopt_generateTangents(
         glm::value_ptr(tangents.front()),
-        primitive.indices.data(),
-        primitive.indices.size(),
+        indices.data(),
+        indices.size(),
         glm::value_ptr(vertices.front().position),
         vertices.size(),
         sizeof(Vertex),
@@ -471,36 +509,81 @@ auto generateTangents(
         glm::value_ptr(vertices.front().*uvField),
         sizeof(Vertex),
         meshopt_TangentCompatible);
+    return tangents;
+}
 
-    auto corners = std::vector<Vertex>{};
-    corners.reserve(primitive.indices.size());
+auto sameVertex(
+    Primitive const&    primitive,
+    std::uint32_t const lhs,
+    std::uint32_t const rhs) -> bool
+{
+    auto same = true;
+    forEachVertexArray(
+        primitive,
+        [&same, lhs, rhs]<typename T>(std::vector<T> const& values) -> void {
+            same = same
+                && (values.empty()
+                    || std::memcmp(&values[lhs], &values[rhs], sizeof(T)) == 0);
+        });
+    return same;
+}
 
-    for (auto const [index, tangent] : std::views::zip(primitive.indices, tangents)) {
-        auto corner    = vertices[index];
-        corner.tangent = glm::vec4{glm::vec3{tangent}, -tangent.w};
-        corners.push_back(corner);
+auto generateTangents(
+    Primitive&          primitive,
+    std::uint32_t const texCoord) -> void
+{
+    auto const uvField = texCoord == 0u ? &Vertex::uv0 : &Vertex::uv1;
+
+    auto const tangents =
+        cornerTangents(primitive.vertices, primitive.indices, uvField);
+
+    auto const indices = std::move(primitive.indices);
+    forEachVertexArray(
+        primitive,
+        [&indices]<typename T>(std::vector<T>& values) -> void {
+            values = gatherCorners(values, indices);
+        });
+
+    for (auto const [vertex, tangent] : std::views::zip(primitive.vertices, tangents)) {
+        vertex.tangent = glm::vec4{glm::vec3{tangent}, -tangent.w};
     }
 
-    auto       remap       = std::vector<std::uint32_t>(corners.size());
-    auto const vertexCount = meshopt_generateVertexRemap(
+    auto const cornerCount = indices.size();
+    auto       remap       = std::vector<std::uint32_t>(cornerCount);
+    auto const vertexCount = meshopt_generateVertexRemapCustom(
         remap.data(),
         nullptr,
-        corners.size(),
-        corners.data(),
-        corners.size(),
-        sizeof(Vertex));
-
-    primitive.vertices.resize(vertexCount);
-    meshopt_remapVertexBuffer(
-        primitive.vertices.data(),
-        corners.data(),
-        corners.size(),
+        cornerCount,
+        glm::value_ptr(primitive.vertices.front().position),
+        cornerCount,
         sizeof(Vertex),
-        remap.data());
+        [](void* const context, unsigned int const lhs, unsigned int const rhs) -> int {
+            return sameVertex(*static_cast<Primitive const*>(context), lhs, rhs) ? 1
+                                                                                 : 0;
+        },
+        &primitive);
+
+    forEachVertexArray(
+        primitive,
+        [&remap, vertexCount]<typename T>(std::vector<T>& values) -> void {
+            if (values.empty()) {
+                return;
+            }
+            auto remapped = std::vector<T>(vertexCount);
+            meshopt_remapVertexBuffer(
+                remapped.data(),
+                values.data(),
+                values.size(),
+                sizeof(T),
+                remap.data());
+            values = std::move(remapped);
+        });
+
+    primitive.indices.resize(cornerCount);
     meshopt_remapIndexBuffer(
         primitive.indices.data(),
         nullptr,
-        corners.size(),
+        cornerCount,
         remap.data());
 }
 
@@ -532,15 +615,14 @@ auto loadMeshes(
                 primitive.materialIndex = matRemap[*gltfPrimitive.materialIndex];
             }
 
-            auto const copyAttribute = [&]<typename T>(
+            auto const copyAttribute = [&gltfAsset, &primitive]<typename T>(
                                            fastgltf::Accessor const& accessor,
-                                           T Vertex::* field) -> void {
+                                           T Vertex::* const field) -> void {
                 fastgltf::iterateAccessorWithIndex<T>(
                     gltfAsset,
                     accessor,
-                    [&](T const value, std::size_t element) -> void {
-                        primitive.vertices[element].*field = value;
-                    });
+                    [&primitive, field](T const value, std::size_t const element)
+                        -> void { primitive.vertices[element].*field = value; });
             };
 
             auto const& positionAccessor =
@@ -557,9 +639,8 @@ auto loadMeshes(
             fastgltf::iterateAccessorWithIndex<std::uint32_t>(
                 gltfAsset,
                 indexAccessor,
-                [&](std::uint32_t const index, std::size_t element) -> void {
-                    primitive.indices[element] = index;
-                });
+                [&primitive](std::uint32_t const index, std::size_t const element)
+                    -> void { primitive.indices[element] = index; });
 
             auto hasNormals   = false;
             auto hasTangents  = false;
@@ -584,7 +665,9 @@ auto loadMeshes(
                         fastgltf::iterateAccessorWithIndex<glm::vec3>(
                             gltfAsset,
                             accessor,
-                            [&](glm::vec3 const color, std::size_t element) -> void {
+                            [&primitive](
+                                glm::vec3 const   color,
+                                std::size_t const element) -> void {
                                 primitive.vertices[element].color =
                                     glm::vec4(color, 1.0f);
                             });
@@ -644,6 +727,41 @@ auto loadCameras(
     }
 }
 
+auto mapLightType(fastgltf::LightType const type) -> Light::Type
+{
+    switch (type) {
+    case fastgltf::LightType::Directional:
+        return Light::Type::Directional;
+    case fastgltf::LightType::Point:
+        return Light::Type::Point;
+    case fastgltf::LightType::Spot:
+        return Light::Type::Spot;
+    }
+
+    throw std::runtime_error{"unknown light type"};
+}
+
+auto loadLights(
+    Asset&                 asset,
+    fastgltf::Asset const& gltfAsset) -> void
+{
+    asset.lights.reserve(gltfAsset.lights.size());
+
+    for (auto const& gltfLight : gltfAsset.lights) {
+        asset.lights.push_back(
+            Light{
+                .type      = mapLightType(gltfLight.type),
+                .color     = toGlm(gltfLight.color),
+                .intensity = gltfLight.intensity,
+                .range =
+                    gltfLight.range.value_or(std::numeric_limits<float>::infinity()),
+                .innerConeAngle = gltfLight.innerConeAngle.value_or(0.0f),
+                .outerConeAngle =
+                    gltfLight.outerConeAngle.value_or(std::numbers::pi_v<float> / 4.0f),
+            });
+    }
+}
+
 auto loadNodes(
     Asset&                 asset,
     fastgltf::Asset const& gltfAsset) -> void
@@ -660,12 +778,12 @@ auto loadNodes(
         }
 
         auto const visitor = overloads{
-            [&](fastgltf::TRS const& trs) -> void {
+            [&node](fastgltf::TRS const& trs) -> void {
                 node.translation = toGlm(trs.translation);
                 node.rotation    = toGlm(trs.rotation);
                 node.scale       = toGlm(trs.scale);
             },
-            [&](fastgltf::math::fmat4x4 const&) -> void {
+            [](fastgltf::math::fmat4x4 const&) -> void {
                 throw std::runtime_error{"node transform not TRS"};
             },
         };
@@ -678,6 +796,10 @@ auto loadNodes(
 
         if (gltfNode.cameraIndex) {
             node.cameraIndex = static_cast<std::uint32_t>(*gltfNode.cameraIndex);
+        }
+
+        if (gltfNode.lightIndex) {
+            node.lightIndex = static_cast<std::uint32_t>(*gltfNode.lightIndex);
         }
 
         asset.nodes.push_back(std::move(node));
@@ -720,6 +842,7 @@ auto getAsset(std::filesystem::path const& gltfPath) -> Asset
 
     loadMeshes(asset, gltfAsset, matRemap);
     loadCameras(asset, gltfAsset);
+    loadLights(asset, gltfAsset);
     loadNodes(asset, gltfAsset);
     loadScenes(asset, gltfAsset);
 

@@ -3,6 +3,7 @@
 #include "AABB.hpp"
 #include "Camera.hpp"
 #include "DrawItem.hpp"
+#include "Light.hpp"
 
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/quaternion_float.hpp>
@@ -28,6 +29,13 @@ struct MeshInstance {
     glm::mat4 globalMatrix{1.0f};
 };
 
+// One light node's light this frame, placed in world space.
+struct LightInstance {
+    Light     light;
+    glm::vec3 position{0.0f};
+    glm::vec3 direction{0.0f, 0.0f, -1.0f};
+};
+
 // Draws for this frame, built from an Asset; holds no Asset.
 struct Scene {
     std::vector<MeshInstance> meshInstances;
@@ -35,6 +43,8 @@ struct Scene {
     std::vector<DrawItem>     transparentDraws;
 
     std::vector<CameraInstance> cameraInstances;
+
+    std::vector<LightInstance> lights;
 
     AABB bounds;
 

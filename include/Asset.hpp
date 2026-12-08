@@ -9,6 +9,7 @@
 
 #include "Camera.hpp"
 #include "Geometry.hpp"
+#include "Light.hpp"
 #include "Material.hpp"
 #include "Texture.hpp"
 
@@ -23,6 +24,7 @@ struct Node {
 
     std::optional<std::uint32_t> meshIndex;
     std::optional<std::uint32_t> cameraIndex;
+    std::optional<std::uint32_t> lightIndex;
 
     std::vector<std::uint32_t> childNodeIndices;
 };
@@ -40,4 +42,5 @@ struct Asset {
     std::vector<Texture>  textures;
 
     std::vector<Camera> cameras;
+    std::vector<Light>  lights;
 };

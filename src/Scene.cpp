@@ -142,6 +142,16 @@ auto visitNode(
         }
     }
 
+    if (node.lightIndex) {
+        scene.lights.push_back(
+            LightInstance{
+                .light     = asset.lights[*node.lightIndex],
+                .position  = glm::vec3{globalTransform[3]},
+                .direction = glm::normalize(
+                    glm::mat3{globalTransform} * glm::vec3{0.0f, 0.0f, -1.0f}),
+            });
+    }
+
     for (auto const childIndex : node.childNodeIndices) {
         visitNode(scene, asset, childIndex, globalTransform);
     }
