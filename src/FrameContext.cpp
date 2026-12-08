@@ -40,7 +40,7 @@ FrameContext::FrameContext(
     Allocator const& allocator_,
     uint32_t         maxFrames)
     : allocator{allocator_},
-      frameIndex(0),
+      frameSlot(0),
       maxFramesInFlight(maxFrames),
       timelineSemaphoreHandle{createTimelineSemaphore(
           device,
@@ -72,9 +72,9 @@ FrameContext::FrameContext(
     std::iota(timelineValues.begin(), timelineValues.end(), 0u);
 }
 
-auto FrameContext::current() const -> uint32_t
+auto FrameContext::currentFrameSlot() const -> uint32_t
 {
-    return frameIndex;
+    return frameSlot;
 }
 
 auto FrameContext::maxFrames() const -> uint32_t
@@ -83,27 +83,27 @@ auto FrameContext::maxFrames() const -> uint32_t
 }
 auto FrameContext::advance() -> void
 {
-    frameIndex = (frameIndex + 1) % maxFramesInFlight;
+    frameSlot = (frameSlot + 1) % maxFramesInFlight;
 }
 
 auto FrameContext::cmd() -> vk::raii::CommandBuffer&
 {
-    return commands[frameIndex].buffer;
+    return commands[frameSlot].buffer;
 }
 
 auto FrameContext::cmdPool() -> vk::raii::CommandPool&
 {
-    return commands[frameIndex].pool;
+    return commands[frameSlot].pool;
 }
 
 auto FrameContext::timelineValue() const -> uint64_t const&
 {
-    return timelineValues[frameIndex];
+    return timelineValues[frameSlot];
 }
 
 auto FrameContext::timelineValue() -> uint64_t&
 {
-    return timelineValues[frameIndex];
+    return timelineValues[frameSlot];
 }
 
 auto FrameContext::timelineSemaphore() const -> vk::Semaphore
@@ -113,12 +113,12 @@ auto FrameContext::timelineSemaphore() const -> vk::Semaphore
 
 auto FrameContext::reserveMeshInstances(uint32_t meshInstanceCount) -> void
 {
-    if (meshInstanceCount <= meshInstancesCapacity[frameIndex]) {
+    if (meshInstanceCount <= meshInstancesCapacity[frameSlot]) {
         return;
     }
 
     auto const capacity = std::bit_ceil(meshInstanceCount);
 
-    meshInstancesSSBO[frameIndex]     = createMeshInstancesSSBO(allocator, capacity);
-    meshInstancesCapacity[frameIndex] = capacity;
+    meshInstancesSSBO[frameSlot]     = createMeshInstancesSSBO(allocator, capacity);
+    meshInstancesCapacity[frameSlot] = capacity;
 }

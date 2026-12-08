@@ -19,7 +19,7 @@ class FrameContext
         uint32_t         maxFramesInFlight);
 
     [[nodiscard]]
-    auto current() const -> uint32_t;
+    auto currentFrameSlot() const -> uint32_t;
     auto maxFrames() const -> uint32_t;
 
     auto advance() -> void;
@@ -34,7 +34,7 @@ class FrameContext
     [[nodiscard]]
     auto timelineSemaphore() const -> vk::Semaphore;
 
-    // Indexed by frame; capacities count elements.
+    // Indexed by frame slot; capacities count elements.
     std::vector<vma::raii::Buffer> frameUBO;
     std::vector<vma::raii::Buffer> meshInstancesSSBO;
     std::vector<uint32_t>          meshInstancesCapacity;
@@ -48,7 +48,7 @@ class FrameContext
 
     Allocator const& allocator;
 
-    uint32_t frameIndex        = 0;
+    uint32_t frameSlot         = 0;
     uint32_t maxFramesInFlight = 0;
 
     vk::raii::Semaphore timelineSemaphoreHandle;

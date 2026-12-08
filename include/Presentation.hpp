@@ -19,9 +19,9 @@ struct Presentation {
         std::uint32_t framesInFlight);
 
     [[nodiscard]]
-    auto imageAvailableSemaphore(std::uint32_t frame) const -> vk::Semaphore;
+    auto imageAvailableSemaphore(std::uint32_t frameSlot) const -> vk::Semaphore;
 
-    auto present(std::uint32_t frame) -> void;
+    auto present(std::uint32_t frameSlot) -> void;
 
     auto recreateSwapchain() -> void;
 

@@ -142,7 +142,7 @@ try {
     frames.cmd().begin({});
 
     auto acquireResult = presentation.swapchain.acquireNextImage(
-        presentation.imageAvailableSemaphore(frames.current()));
+        presentation.imageAvailableSemaphore(frames.currentFrameSlot()));
 
     if (acquireResult == vk::Result::eSuboptimalKHR) {
         DEBUG_PRINTLN(
@@ -191,7 +191,7 @@ auto Renderer::render(
         .exposure         = kExposure,
     };
 
-    frames.frameUBO[frames.current()].getAllocation().copyFromMemory(
+    frames.frameUBO[frames.currentFrameSlot()].getAllocation().copyFromMemory(
         &frameUniforms,
         0,
         sizeof(FrameUniforms));
@@ -210,10 +210,12 @@ auto Renderer::render(
     frames.reserveMeshInstances(static_cast<uint32_t>(meshInstances.size()));
 
     if (!meshInstances.empty()) {
-        frames.meshInstancesSSBO[frames.current()].getAllocation().copyFromMemory(
-            meshInstances.data(),
-            0,
-            sizeof(MeshInstanceData) * meshInstances.size());
+        frames.meshInstancesSSBO[frames.currentFrameSlot()]
+            .getAllocation()
+            .copyFromMemory(
+                meshInstances.data(),
+                0,
+                sizeof(MeshInstanceData) * meshInstances.size());
     }
 
     auto renderingColorAttachmentInfo = vk::RenderingAttachmentInfo{
@@ -373,10 +375,11 @@ auto Renderer::render(
 
     auto const pushData = PushData{
         .frameUniforms = core.device.handle.getBufferAddress(
-            vk::BufferDeviceAddressInfo{.buffer = *frames.frameUBO[frames.current()]}),
+            vk::BufferDeviceAddressInfo{
+                .buffer = *frames.frameUBO[frames.currentFrameSlot()]}),
         .meshInstances = core.device.handle.getBufferAddress(
             vk::BufferDeviceAddressInfo{
-                .buffer = *frames.meshInstancesSSBO[frames.current()]}),
+                .buffer = *frames.meshInstancesSSBO[frames.currentFrameSlot()]}),
         .materials = core.device.handle.getBufferAddress(
             vk::BufferDeviceAddressInfo{.buffer = *deviceAsset.materialsSSBO}),
         .viewMode = viewMode};
@@ -515,7 +518,7 @@ auto Renderer::submit() -> void
     frames.timelineValue()    = signalFrameValue;
 
     auto waitSemaphoreSubmitInfo = vk::SemaphoreSubmitInfo{
-        .semaphore = presentation.imageAvailableSemaphore(frames.current()),
+        .semaphore = presentation.imageAvailableSemaphore(frames.currentFrameSlot()),
         .stageMask = vk::PipelineStageFlagBits2::eAllCommands};
 
     auto signalSemaphoreSubmitInfos = std::array{
@@ -540,7 +543,7 @@ auto Renderer::submit() -> void
 auto Renderer::endFrame() -> void
 try {
     submit();
-    presentation.present(frames.current());
+    presentation.present(frames.currentFrameSlot());
     frames.advance();
 } catch (vk::DeviceLostError const&) {
     core.device.printFaultReports();

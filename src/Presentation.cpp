@@ -36,16 +36,17 @@ Presentation::Presentation(
     }
 }
 
-auto Presentation::imageAvailableSemaphore(std::uint32_t frame) const -> vk::Semaphore
+auto Presentation::imageAvailableSemaphore(std::uint32_t frameSlot) const
+    -> vk::Semaphore
 {
-    return *imageAvailableSemaphores[frame];
+    return *imageAvailableSemaphores[frameSlot];
 }
 
-auto Presentation::present(std::uint32_t frame) -> void
+auto Presentation::present(std::uint32_t frameSlot) -> void
 {
     ZoneScoped;
 
-    auto const presentFence = *presentFences[frame];
+    auto const presentFence = *presentFences[frameSlot];
 
     [[maybe_unused]]
     auto const waitResult = core.device.handle.waitForFences(
