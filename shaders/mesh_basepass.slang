@@ -1,6 +1,6 @@
 #include "ShaderInterfaceTypes.hpp"
 
-// Vertex input must match Renderer::setSceneState() attribute locations:
+// Vertex input must match Renderer::render() attribute locations:
 // 0: position (float3)
 // 1: normal   (float3)
 // 2: tangent  (float4)

@@ -2,38 +2,49 @@
 
 #include <vulkan/vulkan_to_string.hpp>
 
+#include <algorithm>
 #include <fmt/base.h>
-#include <set>
+#include <ranges>
+#include <stdexcept>
 #include <string_view>
 #include <vector>
 
+namespace
+{
+
+auto findGraphicsQueueFamily(PhysicalDevice const& physicalDevice) -> std::uint32_t
+{
+    auto const queueFamilyProperties = physicalDevice.handle.getQueueFamilyProperties();
+
+    for (auto const index : std::views::iota(0uz, queueFamilyProperties.size())) {
+        if (queueFamilyProperties[index].queueFlags & vk::QueueFlagBits::eGraphics) {
+            return static_cast<std::uint32_t>(index);
+        }
+    }
+
+    throw std::runtime_error{"Device has no graphics queue"};
+}
+
+} // namespace
+
 Device::Device(
     PhysicalDevice const&           physicalDevice,
-    Window const&                   window,
-    Surface const&                  surface,
     std::vector<char const*> const& requiredExtensions)
-    : window{window},
-      queueFamilyIndices{findQueueFamilies(
-          physicalDevice,
-          surface)},
+    : graphicsQueueFamily{findGraphicsQueueFamily(physicalDevice)},
       handle{createDevice(
           physicalDevice,
-          queueFamilyIndices,
+          graphicsQueueFamily,
           requiredExtensions)},
       graphicsQueue(
           handle,
-          queueFamilyIndices.graphicsIndex,
-          0),
-      presentQueue(
-          handle,
-          queueFamilyIndices.presentIndex,
+          graphicsQueueFamily,
           0)
 {
 }
 
 auto Device::createDevice(
     PhysicalDevice const&           physicalDevice,
-    QueueFamilyIndices const&       queueFamilyIndices,
+    std::uint32_t                   graphicsQueueFamily,
     std::vector<char const*> const& requiredExtensions) -> vk::raii::Device
 {
 
@@ -83,72 +94,25 @@ auto Device::createDevice(
     features.get<vk::PhysicalDeviceVulkan12Features>().hostQueryReset = vk::True;
 #endif
 
+    if (!std::ranges::contains(
+            requiredExtensions,
+            std::string_view{VK_KHR_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME})) {
+        features.unlink<vk::PhysicalDeviceSwapchainMaintenance1FeaturesKHR>();
+    }
+
     auto const queuePriority = 1.0f;
 
-    std::vector<vk::DeviceQueueCreateInfo> queueCreateInfos;
-    std::set<uint32_t>                     uniqueQueueFamilies = {
-        queueFamilyIndices.graphicsIndex,
-        queueFamilyIndices.presentIndex};
-
-    for (uint32_t familyIndex : uniqueQueueFamilies) {
-        queueCreateInfos.push_back(
-            vk::DeviceQueueCreateInfo{
-                .queueFamilyIndex = familyIndex,
-                .queueCount       = 1,
-                .pQueuePriorities = &queuePriority});
-    }
+    auto const queueCreateInfo = vk::DeviceQueueCreateInfo{
+        .queueFamilyIndex = graphicsQueueFamily,
+        .queueCount       = 1,
+        .pQueuePriorities = &queuePriority};
 
     auto deviceCreateInfo =
         vk::DeviceCreateInfo{.pNext = &features.get<vk::PhysicalDeviceFeatures2>()}
-            .setQueueCreateInfos(queueCreateInfos)
+            .setQueueCreateInfos(queueCreateInfo)
             .setPEnabledExtensionNames(requiredExtensions);
 
     return {physicalDevice.handle, deviceCreateInfo};
-}
-
-auto Device::findQueueFamilies(
-    PhysicalDevice const& physicalDevice,
-    Surface const&        surface) -> QueueFamilyIndices
-{
-    auto queueFamilyIndices = QueueFamilyIndices{};
-
-    auto const queueFamilyProperties = physicalDevice.handle.getQueueFamilyProperties();
-
-    for (uint32_t index = 0; index < queueFamilyProperties.size(); ++index) {
-        auto const& properties = queueFamilyProperties[index];
-
-        if ((properties.queueFlags & vk::QueueFlagBits::eGraphics)
-            && queueFamilyIndices.graphicsIndex
-                   == std::numeric_limits<uint32_t>::max()) {
-            queueFamilyIndices.graphicsIndex = index;
-        }
-
-        if (physicalDevice.handle.getSurfaceSupportKHR(index, *surface.handle)
-            && queueFamilyIndices.presentIndex
-                   == std::numeric_limits<uint32_t>::max()) {
-            queueFamilyIndices.presentIndex = index;
-        }
-
-        if (queueFamilyIndices.graphicsIndex != std::numeric_limits<uint32_t>::max()
-            && queueFamilyIndices.presentIndex
-                   != std::numeric_limits<uint32_t>::max()) {
-            break;
-        }
-    }
-
-    if (queueFamilyIndices.graphicsIndex == std::numeric_limits<uint32_t>::max()
-        && queueFamilyIndices.presentIndex == std::numeric_limits<uint32_t>::max()) {
-        throw std::runtime_error(
-            "Device does not have necessary graphics queue and present queue.");
-    }
-
-    else if (queueFamilyIndices.graphicsIndex != queueFamilyIndices.presentIndex) {
-        throw std::runtime_error(
-            "Device does not have unified graphics + present queue. Support for "
-            "separate queues not implemented yet.");
-    }
-
-    return queueFamilyIndices;
 }
 
 auto Device::printFaultReports() const -> void

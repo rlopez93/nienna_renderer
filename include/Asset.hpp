@@ -27,6 +27,7 @@ struct Node {
     std::vector<std::uint32_t> childNodeIndices;
 };
 
+// The loaded model, prepared for rendering and never changed after load.
 struct Asset {
     std::uint32_t defaultScene = 0u;
 

@@ -10,9 +10,10 @@
 Swapchain::Swapchain(
     Device const&         device,
     PhysicalDevice const& physicalDevice,
-    Surface const&        surface)
+    Surface const&        surface,
+    vk::Extent2D          framebufferExtent)
 {
-    create(device, physicalDevice, surface);
+    create(device, physicalDevice, surface, framebufferExtent);
 }
 
 auto Swapchain::chooseSurfaceFormat(
@@ -79,8 +80,15 @@ auto Swapchain::createSwapchain(
     Device const&         device,
     PhysicalDevice const& physicalDevice,
     Surface const&        surface,
+    vk::Extent2D          framebufferExtent,
     vk::SwapchainKHR      oldSwapchain) -> vk::raii::SwapchainKHR
 {
+    if (!physicalDevice.handle.getSurfaceSupportKHR(
+            device.graphicsQueueFamily,
+            *surface.handle)) {
+        throw std::runtime_error{"graphics queue family cannot present to the surface"};
+    }
+
     auto const capabilities =
         physicalDevice.handle.getSurfaceCapabilitiesKHR(surface.handle);
 
@@ -102,14 +110,13 @@ auto Swapchain::createSwapchain(
     auto const presentMode = choosePresentMode(presentModes);
     DEBUG_PRINTLN("swapchain present mode: {}", vk::to_string(presentMode));
 
-    auto const desiredExtent = getFramebufferExtent(device.window.get());
-    swapchainExtent          = chooseExtent(capabilities, desiredExtent);
+    swapchainExtent = chooseExtent(capabilities, framebufferExtent);
     DEBUG_PRINTLN(
         "swapchain extent: {}x{} (framebuffer {}x{})",
         swapchainExtent.width,
         swapchainExtent.height,
-        desiredExtent.width,
-        desiredExtent.height);
+        framebufferExtent.width,
+        framebufferExtent.height);
 
     if (swapchainExtent.width == 0 || swapchainExtent.height == 0) {
         throw std::runtime_error("Cannot create swapchain with zero extent");
@@ -121,14 +128,6 @@ auto Swapchain::createSwapchain(
         capabilities.maxImageCount > 0 ? capabilities.maxImageCount : UINT32_MAX);
     DEBUG_PRINTLN("swapchain min image count requested: {}", imageCount);
 
-    auto const graphicsFamilyQueueIndex = device.queueFamilyIndices.graphicsIndex;
-    auto const presentFamilyQueueIndex  = device.queueFamilyIndices.presentIndex;
-
-    auto const concurrent = (graphicsFamilyQueueIndex != presentFamilyQueueIndex);
-
-    auto const queueFamilies =
-        std::array{graphicsFamilyQueueIndex, presentFamilyQueueIndex};
-
     auto const createInfo = vk::SwapchainCreateInfoKHR{
         .surface          = surface.handle,
         .minImageCount    = imageCount,
@@ -138,16 +137,12 @@ auto Swapchain::createSwapchain(
         .imageArrayLayers = 1u,
         .imageUsage       = vk::ImageUsageFlagBits::eColorAttachment
                           | vk::ImageUsageFlagBits::eTransferDst,
-        .imageSharingMode =
-            concurrent ? vk::SharingMode::eConcurrent : vk::SharingMode::eExclusive,
-        .queueFamilyIndexCount =
-            concurrent ? static_cast<uint32_t>(queueFamilies.size()) : 0u,
-        .pQueueFamilyIndices = concurrent ? queueFamilies.data() : nullptr,
-        .preTransform        = capabilities.currentTransform,
-        .compositeAlpha      = vk::CompositeAlphaFlagBitsKHR::eOpaque,
-        .presentMode         = presentMode,
-        .clipped             = vk::True,
-        .oldSwapchain        = oldSwapchain};
+        .imageSharingMode = vk::SharingMode::eExclusive,
+        .preTransform     = capabilities.currentTransform,
+        .compositeAlpha   = vk::CompositeAlphaFlagBitsKHR::eOpaque,
+        .presentMode      = presentMode,
+        .clipped          = vk::True,
+        .oldSwapchain     = oldSwapchain};
 
     return vk::raii::SwapchainKHR(device.handle, createInfo);
 }
@@ -156,9 +151,15 @@ auto Swapchain::create(
     Device const&         device,
     PhysicalDevice const& physicalDevice,
     Surface const&        surface,
+    vk::Extent2D          framebufferExtent,
     vk::SwapchainKHR      oldSwapchain) -> void
 {
-    handle = createSwapchain(device, physicalDevice, surface, oldSwapchain);
+    handle = createSwapchain(
+        device,
+        physicalDevice,
+        surface,
+        framebufferExtent,
+        oldSwapchain);
 
     images = handle.getImages();
     DEBUG_PRINTLN("swapchain images created: {}", images.size());
@@ -189,12 +190,13 @@ auto Swapchain::create(
 auto Swapchain::recreate(
     Device const&         device,
     PhysicalDevice const& physicalDevice,
-    Surface const&        surface) -> void
+    Surface const&        surface,
+    vk::Extent2D          framebufferExtent) -> void
 {
     waitForLastPresent(device);
     imageViews.clear();
 
-    create(device, physicalDevice, surface, std::move(handle));
+    create(device, physicalDevice, surface, framebufferExtent, std::move(handle));
 
     needRecreate = false;
 }

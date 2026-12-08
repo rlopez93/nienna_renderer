@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AABB.hpp"
 #include "Camera.hpp"
 #include "DrawItem.hpp"
 
@@ -12,12 +13,7 @@
 
 struct Asset;
 
-struct MeshInstance {
-    glm::mat4 globalMatrix{1.0f};
-
-    std::uint32_t nodeIndex = 0u;
-};
-
+// One camera node's camera this frame, placed in world space.
 struct CameraInstance {
     Camera camera;
 
@@ -27,6 +23,12 @@ struct CameraInstance {
     std::uint32_t nodeIndex = 0u;
 };
 
+// One mesh node's placement this frame.
+struct MeshInstance {
+    glm::mat4 globalMatrix{1.0f};
+};
+
+// Draws for this frame, built from an Asset; holds no Asset.
 struct Scene {
     std::uint32_t             sceneIndex = 0u;
     std::vector<MeshInstance> meshInstances;
@@ -34,6 +36,8 @@ struct Scene {
     std::vector<DrawItem>     transparentDraws;
 
     std::vector<CameraInstance> cameraInstances;
+
+    AABB bounds;
 
     std::uint32_t activeCameraInstanceIndex = 0u;
 
@@ -46,6 +50,5 @@ struct Scene {
 auto buildScene(Asset const& asset) -> Scene;
 
 auto addDefaultCameraInstance(
-    Asset const& asset,
-    Scene&       scene,
-    float        viewportAspect) -> void;
+    Scene& scene,
+    float  viewportAspect) -> void;

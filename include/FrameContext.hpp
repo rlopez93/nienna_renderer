@@ -9,12 +9,14 @@
 #include "Command.hpp"
 #include "Device.hpp"
 
+// Per-frame resources; a frame's set is reused only after the timeline shows it done.
 class FrameContext
 {
   public:
     FrameContext(
-        Device&  device,
-        uint32_t maxFramesInFlight);
+        Device&          device,
+        Allocator const& allocator,
+        uint32_t         maxFramesInFlight);
 
     [[nodiscard]]
     auto current() const -> uint32_t;
@@ -32,22 +34,20 @@ class FrameContext
     [[nodiscard]]
     auto timelineSemaphore() const -> vk::Semaphore;
 
-    [[nodiscard]]
-    auto imageAvailableSemaphore() const -> vk::Semaphore;
-    [[nodiscard]]
-    auto presentFence() const -> vk::Fence;
-
+    // Indexed by frame; capacities count elements.
     std::vector<vma::raii::Buffer> frameUBO;
     std::vector<vma::raii::Buffer> meshInstancesSSBO;
+    std::vector<uint32_t>          meshInstancesCapacity;
 
-    auto initializePerFrameUniformBuffers(
-        Allocator& allocator,
-        uint32_t   meshInstanceCount) -> void;
+    auto reserveMeshInstances(uint32_t meshInstanceCount) -> void;
 
   private:
     static auto createTimelineSemaphore(
         Device&  device,
         uint32_t maxFramesInFlight) -> vk::raii::Semaphore;
+
+    Allocator const& allocator;
+
     uint32_t frameIndex        = 0;
     uint32_t maxFramesInFlight = 0;
 
@@ -56,7 +56,4 @@ class FrameContext
     std::vector<uint64_t> timelineValues;
 
     std::vector<Command> commands;
-
-    std::vector<vk::raii::Semaphore> imageAvailableSemaphores;
-    std::vector<vk::raii::Fence>     presentFences;
 };

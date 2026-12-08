@@ -4,22 +4,25 @@
 
 #include <vulkan/vulkan_raii.hpp>
 
-#include "DescriptorHeap.hpp"
+#include "DepthTarget.hpp"
 #include "DrawItem.hpp"
 #include "FrameContext.hpp"
-#include "RenderContext.hpp"
 #include "RendererConfig.hpp"
 #include "Shader.hpp"
 #include "ShaderInterfaceTypes.hpp"
 #include "ViewMode.hpp"
 
 struct DeviceAsset;
+struct Presentation;
+struct RenderCore;
 struct Scene;
 struct View;
 
+// Draws a View of a Scene into the output image; never sees the Asset.
 struct Renderer {
     Renderer(
-        RenderContext&        context,
+        RenderCore&           core,
+        Presentation&         presentation,
         RendererConfig const& config);
 
     // false: skip this frame (swapchain acquire failed, e.g. out of date)
@@ -38,27 +41,18 @@ struct Renderer {
 
     auto endFrame() -> void;
 
-    auto descriptorHeap() -> DescriptorHeap&;
-    auto currentFrameUBO() -> vma::raii::Buffer&;
-    auto currentMeshInstancesSSBO() -> vma::raii::Buffer&;
-
-    auto initializePerFrameUniformBuffers(
-        Allocator& allocator,
-        uint32_t   meshInstancesCount) -> void;
-
     void cycleViewMode();
 
   private:
-    RenderContext& context;
+    RenderCore&   core;
+    Presentation& presentation;
 
-    DescriptorHeap heap;
-    Shaders        shaders;
+    Shaders     shaders;
+    DepthTarget depth;
 
     FrameContext frames;
 
     ViewMode viewMode = ViewMode::Shaded;
-
-    auto setSceneState() -> void;
 
     auto recordDraw(
         DrawItem const&    draw,
@@ -66,5 +60,4 @@ struct Renderer {
         PushData           pushData) -> void;
 
     auto submit() -> void;
-    auto present() -> void;
 };

@@ -5,6 +5,8 @@
 
 // This header is shared between C++ and Slang: #included by shaders/mesh_basepass.slang.
 
+// Scalar layout on both sides: no implicit padding (a compile error) and no bool.
+
 #if defined(__SLANG__)
 
 typealias u32  = uint;
@@ -57,6 +59,15 @@ NIENNA_CONST u32 kTexWhiteLinear = 1u;
 NIENNA_CONST u32 kTexFlatNormals = 2u;
 
 NIENNA_CONST u32 kDefaultTextureCount = 3u;
+
+struct VertexData {
+    vec3 position NIENNA_INIT(0.0f);
+    vec3 normal   NIENNA_INIT(0.0f);
+    vec4 tangent  NIENNA_INIT(0.0f, 0.0f, 0.0f, 1.0f);
+    vec2 uv0      NIENNA_INIT(0.0f);
+    vec2 uv1      NIENNA_INIT(0.0f);
+    vec4 color    NIENNA_INIT(1.0f);
+};
 
 struct DirectionalLight {
     vec3  direction NIENNA_INIT(0.0f, -1.0f, -1.0f);

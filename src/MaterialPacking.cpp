@@ -6,17 +6,6 @@ namespace
 {
 
 [[nodiscard]]
-auto packTextureTransformData(TextureTransform const& transform) -> TextureTransformData
-{
-    return TextureTransformData{
-        .offset   = transform.offset,
-        .scale    = transform.scale,
-        .rotation = transform.rotation,
-        .enabled  = transform.enabled,
-    };
-}
-
-[[nodiscard]]
 auto packTextureInfoData(
     TextureInfo const&                textureInfo,
     std::vector<DeviceTexture> const& textures) -> TextureInfoData
@@ -28,7 +17,13 @@ auto packTextureInfoData(
         .linearSlot  = texture.linearSlot,
         .samplerSlot = texture.samplerSlot,
         .texCoord    = textureInfo.texCoord,
-        .transform   = packTextureTransformData(textureInfo.transform),
+        .transform =
+            TextureTransformData{
+                .offset   = textureInfo.transform.offset,
+                .scale    = textureInfo.transform.scale,
+                .rotation = textureInfo.transform.rotation,
+                .enabled  = textureInfo.transform.enabled,
+            },
     };
 }
 

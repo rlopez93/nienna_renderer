@@ -1,37 +1,25 @@
 #pragma once
 
-#include <limits>
+#include <cstdint>
+#include <vector>
+
 #include <vulkan/vulkan_raii.hpp>
 
 #include "PhysicalDevice.hpp"
-#include "Surface.hpp"
-
-struct QueueFamilyIndices {
-    uint32_t graphicsIndex = std::numeric_limits<uint32_t>::max();
-    uint32_t presentIndex  = std::numeric_limits<uint32_t>::max();
-};
 
 struct Device {
     Device(
         PhysicalDevice const&           physicalDevice,
-        Window const&                   window,
-        Surface const&                  surface,
         std::vector<char const*> const& requiredExtensions);
 
     static auto createDevice(
         PhysicalDevice const&           physicalDevice,
-        QueueFamilyIndices const&       queueFamilyIndices,
+        std::uint32_t                   graphicsQueueFamily,
         std::vector<char const*> const& requiredExtensions) -> vk::raii::Device;
-
-    static auto findQueueFamilies(
-        PhysicalDevice const& physicalDevice,
-        Surface const&        surface) -> QueueFamilyIndices;
 
     auto printFaultReports() const -> void;
 
-    Window const&      window;
-    QueueFamilyIndices queueFamilyIndices;
-    vk::raii::Device   handle;
-    vk::raii::Queue    graphicsQueue;
-    vk::raii::Queue    presentQueue;
+    std::uint32_t    graphicsQueueFamily;
+    vk::raii::Device handle;
+    vk::raii::Queue  graphicsQueue;
 };

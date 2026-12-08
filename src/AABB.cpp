@@ -1,14 +1,9 @@
 #include "AABB.hpp"
 
 #include <initializer_list>
-#include <ranges>
 
 #include <glm/common.hpp>
 #include <glm/ext/vector_float4.hpp>
-
-#include "Asset.hpp"
-#include "Geometry.hpp"
-#include "Scene.hpp"
 
 auto AABB::isValid() const -> bool
 {
@@ -44,36 +39,4 @@ auto computeGlobalAABBFromLocalAABB(
     }
 
     return globalAABB;
-}
-
-auto computeLocalAABB(Primitive const& primitive) -> AABB
-{
-    auto localAABB = AABB{};
-
-    for (auto const& vertex : primitive.vertices) {
-        localAABB.min = glm::min(localAABB.min, vertex.position);
-        localAABB.max = glm::max(localAABB.max, vertex.position);
-    }
-
-    return localAABB;
-}
-
-auto computeSceneAABB(
-    Asset const& asset,
-    Scene const& scene) -> AABB
-{
-    auto sceneAABB = AABB{};
-
-    for (auto const& draw :
-         std::views::concat(scene.opaqueDraws, scene.transparentDraws)) {
-        auto const& primitive =
-            asset.meshes[draw.meshIndex].primitives[draw.primitiveIndex];
-        auto const& globalMatrix =
-            scene.meshInstances[draw.meshInstanceIndex].globalMatrix;
-
-        sceneAABB.merge(
-            computeGlobalAABBFromLocalAABB(primitive.localBounds, globalMatrix));
-    }
-
-    return sceneAABB;
 }

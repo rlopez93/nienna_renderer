@@ -6,19 +6,15 @@
 
 #include <cstdint>
 
-struct RenderContext;
+struct RenderCore;
 
 struct ImGuiLayer {
     ImGuiLayer(
-        SDL_Window*    window,
-        RenderContext& context,
-        std::uint32_t  framesInFlight);
+        SDL_Window*   window,
+        RenderCore&   core,
+        vk::Format    colorFormat,
+        std::uint32_t framesInFlight);
     ~ImGuiLayer();
-
-    ImGuiLayer(ImGuiLayer const&)                    = delete;
-    auto operator=(ImGuiLayer const&) -> ImGuiLayer& = delete;
-    ImGuiLayer(ImGuiLayer&&)                         = delete;
-    auto operator=(ImGuiLayer&&) -> ImGuiLayer&      = delete;
 
     [[nodiscard]]
     auto processEvent(SDL_Event const& event) -> bool;

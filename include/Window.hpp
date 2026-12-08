@@ -5,6 +5,7 @@
 #include <SDL3/SDL_video.h>
 
 #include <memory>
+#include <vector>
 
 struct WindowDeleter {
     void operator()(SDL_Window* window) const;
@@ -17,3 +18,5 @@ auto createWindow(
     int height) -> Window;
 
 auto getFramebufferExtent(SDL_Window* window) -> vk::Extent2D;
+
+auto getSurfaceInstanceExtensions() -> std::vector<char const*>;

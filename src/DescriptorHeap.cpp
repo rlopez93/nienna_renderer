@@ -73,17 +73,6 @@ auto DescriptorHeap::takeSlot(
     return heap.next++;
 }
 
-auto DescriptorHeap::copyDescriptor(
-    Heap const&                   heap,
-    std::uint32_t                 slot,
-    std::vector<std::byte> const& descriptor) -> void
-{
-    heap.buffer.getAllocation().copyFromMemory(
-        descriptor.data(),
-        static_cast<vk::DeviceSize>(slot) * heap.descriptorSize,
-        descriptor.size());
-}
-
 DescriptorHeap::DescriptorHeap(
     Device&               device_,
     PhysicalDevice const& physicalDevice,
@@ -151,7 +140,10 @@ auto DescriptorHeap::addImage(vk::ImageViewCreateInfo const& view) -> std::uint3
             .address = descriptor.data(),
             .size    = descriptor.size()});
 
-    copyDescriptor(resources, slot, descriptor);
+    resources.buffer.getAllocation().copyFromMemory(
+        descriptor.data(),
+        static_cast<vk::DeviceSize>(slot) * resources.descriptorSize,
+        descriptor.size());
 
     return slot;
 }
@@ -168,7 +160,10 @@ auto DescriptorHeap::addSampler(vk::SamplerCreateInfo const& sampler) -> std::ui
             .address = descriptor.data(),
             .size    = descriptor.size()});
 
-    copyDescriptor(samplers, slot, descriptor);
+    samplers.buffer.getAllocation().copyFromMemory(
+        descriptor.data(),
+        static_cast<vk::DeviceSize>(slot) * samplers.descriptorSize,
+        descriptor.size());
 
     return slot;
 }

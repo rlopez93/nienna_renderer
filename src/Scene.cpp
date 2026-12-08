@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <limits>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 
 #include <glm/ext/matrix_transform.hpp>
@@ -18,6 +19,18 @@
 
 namespace
 {
+
+auto computeLocalAABB(std::span<Vertex const> const vertices) -> AABB
+{
+    auto localAABB = AABB{};
+
+    for (auto const& vertex : vertices) {
+        localAABB.min = glm::min(localAABB.min, vertex.position);
+        localAABB.max = glm::max(localAABB.max, vertex.position);
+    }
+
+    return localAABB;
+}
 
 auto makeLocalTransform(Node const& node) -> glm::mat4
 {
@@ -92,11 +105,7 @@ auto visitNode(
         auto const meshInstanceIndex =
             static_cast<std::uint32_t>(scene.meshInstances.size());
 
-        scene.meshInstances.push_back(
-            MeshInstance{
-                .globalMatrix = globalTransform,
-                .nodeIndex    = nodeIndex,
-            });
+        scene.meshInstances.push_back(MeshInstance{.globalMatrix = globalTransform});
 
         auto const frontFace = glm::determinant(globalTransform) < 0.0f
                                  ? vk::FrontFace::eClockwise
@@ -107,6 +116,13 @@ auto visitNode(
 
             auto const& material = asset.materials[primitive.materialIndex];
 
+            auto const localBounds = computeLocalAABB(primitive.vertices);
+
+            scene.bounds.merge(
+                computeGlobalAABBFromLocalAABB(localBounds, globalTransform));
+
+            auto const localBoundsCenter = (localBounds.min + localBounds.max) * 0.5f;
+
             auto const draw = DrawItem{
                 .meshIndex         = meshIndex,
                 .primitiveIndex    = static_cast<std::uint32_t>(primitiveIndex),
@@ -114,6 +130,8 @@ auto visitNode(
                 .materialIndex     = primitive.materialIndex,
                 .cullMode          = material.core.cullMode,
                 .frontFace         = frontFace,
+                .globalBoundsCenter =
+                    glm::vec3{globalTransform * glm::vec4{localBoundsCenter, 1.0f}},
             };
 
             if (material.core.alphaBlendEnable) {
@@ -152,15 +170,13 @@ auto buildScene(Asset const& asset) -> Scene
 // Distance fit from nvpro_core2 CameraManipulator::fit (Apache-2.0):
 // https://github.com/nvpro-samples/nvpro_core2/blob/main/nvutils/camera_manipulator.cpp
 auto addDefaultCameraInstance(
-    Asset const& asset,
-    Scene&       scene,
-    float        viewportAspect) -> void
+    Scene& scene,
+    float  viewportAspect) -> void
 {
     auto const projection = PerspectiveProjection{};
 
-    auto const bounds      = computeSceneAABB(asset, scene);
-    auto const boxHalfSize = 0.5f * (bounds.max - bounds.min);
-    auto const boxCenter   = 0.5f * (bounds.min + bounds.max);
+    auto const boxHalfSize = 0.5f * (scene.bounds.max - scene.bounds.min);
+    auto const boxCenter   = 0.5f * (scene.bounds.min + scene.bounds.max);
 
     auto const tanHalfFovY = std::tan(0.5f * projection.yfov);
     auto const tanHalfFovX = tanHalfFovY * viewportAspect;

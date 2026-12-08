@@ -4,9 +4,6 @@
 #include <optional>
 #include <variant>
 
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
-
 struct PerspectiveProjection {
     float yfov = std::numbers::pi_v<float> / 3.0f;
 
@@ -28,12 +25,4 @@ using Projection = std::variant<PerspectiveProjection, OrthographicProjection>;
 
 struct Camera {
     Projection projection;
-
-    [[nodiscard]]
-    auto getViewMatrix(
-        glm::vec3 const& translation,
-        glm::quat const& rotation) const -> glm::mat4;
-
-    [[nodiscard]]
-    auto getProjectionMatrix(float viewportAspect) const -> glm::mat4;
 };

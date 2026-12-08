@@ -1,30 +1,27 @@
 #pragma once
 
-#include "Camera.hpp"
 #include "RigidTransform.hpp"
 
-#include <glm/glm.hpp>
-
-#include <cstdint>
-#include <vector>
-
-struct Asset;
-struct Scene;
+#include <optional>
+#include <variant>
 
 struct View {
-    glm::mat4 viewProjectionMatrix{1.0f};
-    glm::vec3 position{0.0f};
-    glm::vec3 forward{0.0f, 0.0f, -1.0f};
+    struct Perspective {
+        float                yfov = 0.0f;
+        std::optional<float> aspectRatio;
+        float                znear = 0.0f;
+        std::optional<float> zfar;
+    };
 
-    std::vector<std::uint32_t> transparentOrder;
+    struct Orthographic {
+        float xmag  = 0.0f;
+        float ymag  = 0.0f;
+        float znear = 0.0f;
+        float zfar  = 0.0f;
+    };
+
+    using Projection = std::variant<Perspective, Orthographic>;
+
+    Projection     projection;
+    RigidTransform pose;
 };
-
-auto makeView(
-    Camera const&         camera,
-    RigidTransform const& transform,
-    float                 aspect) -> View;
-
-auto computeTransparentOrder(
-    View const&  view,
-    Scene const& scene,
-    Asset const& asset) -> std::vector<std::uint32_t>;

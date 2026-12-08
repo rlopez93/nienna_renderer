@@ -1,6 +1,6 @@
 #include "ImGuiLayer.hpp"
 
-#include "RenderContext.hpp"
+#include "RenderCore.hpp"
 
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
@@ -35,9 +35,10 @@ auto checkVkResult(VkResult result) -> void
 } // namespace
 
 ImGuiLayer::ImGuiLayer(
-    SDL_Window*    window,
-    RenderContext& context,
-    std::uint32_t  framesInFlight)
+    SDL_Window*   window,
+    RenderCore&   core,
+    vk::Format    colorFormat,
+    std::uint32_t framesInFlight)
 {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -52,15 +53,13 @@ ImGuiLayer::ImGuiLayer(
         throw std::runtime_error{"ImGui_ImplSDL3_InitForVulkan failed"};
     }
 
-    auto const colorFormat = context.colorFormat();
-
     auto initInfo = ImGui_ImplVulkan_InitInfo{
         .ApiVersion         = vk::ApiVersion14,
-        .Instance           = *context.instance.handle,
-        .PhysicalDevice     = *context.physicalDevice.handle,
-        .Device             = *context.device.handle,
-        .QueueFamily        = context.device.queueFamilyIndices.graphicsIndex,
-        .Queue              = *context.device.graphicsQueue,
+        .Instance           = *core.instance.handle,
+        .PhysicalDevice     = *core.physicalDevice.handle,
+        .Device             = *core.device.handle,
+        .QueueFamily        = core.device.graphicsQueueFamily,
+        .Queue              = *core.device.graphicsQueue,
         .DescriptorPoolSize = IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE,
         .MinImageCount      = 2u,
         .ImageCount         = std::max(framesInFlight, 2u),

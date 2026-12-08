@@ -5,16 +5,15 @@
 #include "ImGuiLayer.hpp"
 #include "InputAction.hpp"
 #include "InputState.hpp"
-#include "RenderContext.hpp"
+#include "Presentation.hpp"
+#include "RenderCore.hpp"
 #include "Renderer.hpp"
 #include "Scene.hpp"
-#include "ShaderInterfaceTypes.hpp"
 #include "View.hpp"
 #include "Window.hpp"
 
 #include <CLI/CLI.hpp>
 #include <SDL3/SDL_events.h>
-#include <glm/gtc/matrix_inverse.hpp>
 #include <imgui.h>
 #include <tracy/Tracy.hpp>
 #include <tracy/TracyVulkan.hpp>
@@ -30,52 +29,44 @@
 #include <optional>
 #include <string_view>
 
-// TODO: add SDL event polling
-void processEvents(bool& running)
+namespace
 {
+
+template <class... Ts> struct overloads : Ts... {
+    using Ts::operator()...;
+};
+
+auto makeView(CameraInstance const& instance) -> View
+{
+    return View{
+        .projection = instance.camera.projection.visit(
+            overloads{
+                [](PerspectiveProjection const& p) -> View::Projection {
+                    return View::Perspective{
+                        .yfov        = p.yfov,
+                        .aspectRatio = p.aspectRatio,
+                        .znear       = p.znear,
+                        .zfar        = p.zfar,
+                    };
+                },
+                [](OrthographicProjection const& o) -> View::Projection {
+                    return View::Orthographic{
+                        .xmag  = o.xmag,
+                        .ymag  = o.ymag,
+                        .znear = o.znear,
+                        .zfar  = o.zfar,
+                    };
+                },
+            }),
+        .pose =
+            RigidTransform{
+                .translation = instance.translation,
+                .rotation    = instance.rotation,
+            },
+    };
 }
 
-auto chooseSurfaceFormat(std::vector<vk::SurfaceFormatKHR> const& availableFormats)
-    -> vk::SurfaceFormatKHR
-{
-    constexpr auto preferredSurfaceFormats = std::array{
-        vk::Format::eR8G8B8A8Srgb,
-        vk::Format::eB8G8R8A8Unorm,
-        vk::Format::eR8G8B8A8Snorm};
-
-    constexpr auto preferredColorSpace = vk::ColorSpaceKHR::eSrgbNonlinear;
-
-    for (auto preferredSurfaceFormat : preferredSurfaceFormats) {
-        for (auto format : availableFormats) {
-            if (format.format == preferredSurfaceFormat
-                && format.colorSpace == preferredColorSpace) {
-                return format;
-            }
-        }
-    }
-
-    return availableFormats.front();
-}
-
-auto updatePerFrameUniformBuffers(
-    vma::raii::Buffer const&             frameUBO,
-    vma::raii::Buffer const&             meshInstancesSSBO,
-    FrameUniforms const&                 frame,
-    std::vector<MeshInstanceData> const& meshInstances) -> void
-{
-    ZoneScoped;
-
-    frameUBO.getAllocation().copyFromMemory(&frame, 0, sizeof(FrameUniforms));
-
-    if (meshInstances.empty()) {
-        return;
-    }
-
-    auto const bytes = static_cast<vk::DeviceSize>(sizeof(MeshInstanceData))
-                     * static_cast<vk::DeviceSize>(meshInstances.size());
-
-    meshInstancesSSBO.getAllocation().copyFromMemory(meshInstances.data(), 0, bytes);
-}
+} // namespace
 
 auto main(
     int   argc,
@@ -143,8 +134,8 @@ auto main(
 
     auto gltfDirectory = gltfPath.parent_path();
 
-    auto window             = createWindow(windowSize[0], windowSize[1]);
-    auto requiredExtensions = std::vector{
+    auto window           = createWindow(windowSize[0], windowSize[1]);
+    auto deviceExtensions = std::vector{
         VK_KHR_SWAPCHAIN_EXTENSION_NAME,
         VK_KHR_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME,
         VK_KHR_DEVICE_FAULT_EXTENSION_NAME,
@@ -156,15 +147,28 @@ auto main(
         VK_KHR_SHADER_UNTYPED_POINTERS_EXTENSION_NAME};
 
 #ifdef TRACY_ENABLE
-    requiredExtensions.push_back(VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME);
+    deviceExtensions.push_back(VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME);
 #endif
 
-    auto context = RenderContext{window, requiredExtensions, enableValidationLayer};
+    auto rendererConfig = RendererConfig{
+        .shaderPath        = shaderPath,
+        .maxFramesInFlight = 2,
+        .viewMode          = viewMode,
+    };
+
+    auto instanceExtensions = getSurfaceInstanceExtensions();
+    instanceExtensions.append_range(
+        std::array{
+            VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME,
+            VK_KHR_SURFACE_MAINTENANCE_1_EXTENSION_NAME});
+
+    auto core = RenderCore{instanceExtensions, deviceExtensions, enableValidationLayer};
+    auto presentation = Presentation{core, window, rendererConfig.maxFramesInFlight};
 
 #ifdef TRACY_ENABLE
     // Tracy's own check for this is an assert, compiled out in the profile preset.
     if (!std::ranges::contains(
-            context.physicalDevice.handle.getCalibrateableTimeDomainsKHR(),
+            core.physicalDevice.handle.getCalibrateableTimeDomainsKHR(),
             vk::TimeDomainKHR::eClockMonotonicRaw)) {
         fmt::println(
             stderr,
@@ -176,60 +180,35 @@ auto main(
 
     [[maybe_unused]]
     auto tracyContext = TracyVkContextHostCalibrated(
-        *context.physicalDevice.handle,
-        *context.device.handle,
-        context.device.handle.getDispatcher()->vkResetQueryPool,
-        context.physicalDevice.handle.getDispatcher()
+        *core.physicalDevice.handle,
+        *core.device.handle,
+        core.device.handle.getDispatcher()->vkResetQueryPool,
+        core.physicalDevice.handle.getDispatcher()
             ->vkGetPhysicalDeviceCalibrateableTimeDomainsKHR,
-        context.device.handle.getDispatcher()->vkGetCalibratedTimestampsKHR);
+        core.device.handle.getDispatcher()->vkGetCalibratedTimestampsKHR);
 
-    auto uploadCmd = Command{context.device, vk::CommandPoolCreateFlagBits::eTransient};
+    auto uploadCmd = Command{core.device, vk::CommandPoolCreateFlagBits::eTransient};
 
     auto const asset = getAsset(gltfPath);
     auto       scene = buildScene(asset);
 
-    auto rendererConfig = RendererConfig{
-        .shaderPath        = shaderPath,
-        .maxFramesInFlight = 2,
-        .viewMode          = viewMode,
-    };
-    auto renderer = Renderer{context, rendererConfig};
+    auto renderer = Renderer{core, presentation, rendererConfig};
 
-    auto ui = ImGuiLayer{window.get(), context, rendererConfig.maxFramesInFlight};
+    auto ui = ImGuiLayer{
+        window.get(),
+        core,
+        presentation.swapchain.imageFormat,
+        rendererConfig.maxFramesInFlight};
 
-    auto const initialExtent         = context.extent();
+    auto const initialExtent         = presentation.swapchain.extent();
     auto const initialViewportAspect = static_cast<float>(initialExtent.width)
                                      / static_cast<float>(initialExtent.height);
 
-    addDefaultCameraInstance(asset, scene, initialViewportAspect);
-
-    auto viewTransform = RigidTransform{
-        .translation = scene.activeCameraInstance().translation,
-        .rotation    = scene.activeCameraInstance().rotation,
-    };
+    addDefaultCameraInstance(scene, initialViewportAspect);
 
     auto deviceAsset = DeviceAsset{};
-    deviceAsset.create(
-        asset,
-        context.device,
-        uploadCmd,
-        context.allocator,
-        renderer.descriptorHeap());
-
-    auto meshInstancesData = std::vector<MeshInstanceData>{};
-    meshInstancesData.reserve(scene.meshInstances.size());
-
-    for (auto const& meshInstance : scene.meshInstances) {
-        meshInstancesData.push_back(
-            MeshInstanceData{
-                .globalMatrix = meshInstance.globalMatrix,
-                .normalMatrix =
-                    glm::inverseTranspose(glm::mat3{meshInstance.globalMatrix}),
-            });
-    }
-
-    auto const meshInstanceCount = static_cast<uint32_t>(meshInstancesData.size());
-    renderer.initializePerFrameUniformBuffers(context.allocator, meshInstanceCount);
+    deviceAsset
+        .create(asset, core.device, uploadCmd, core.allocator, core.descriptorHeap);
 
     auto const mappings = std::vector<KeyMapping>{
         {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_ESCAPE},
@@ -271,7 +250,7 @@ auto main(
 
                 if (e.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED && e.window.data1 > 0
                     && e.window.data2 > 0) {
-                    context.swapchain.needRecreate = true;
+                    presentation.swapchain.needRecreate = true;
                 }
 
                 if (!capturedByUi) {
@@ -326,35 +305,7 @@ auto main(
             ImGui::End();
         }
 
-        auto const extent = context.extent();
-        auto const viewportAspect =
-            static_cast<float>(extent.width) / static_cast<float>(extent.height);
-
-        auto view = makeView(
-            scene.activeCameraInstance().camera,
-            viewTransform,
-            viewportAspect);
-        view.transparentOrder = computeTransparentOrder(view, scene, asset);
-
-        constexpr auto kAmbientColor     = glm::vec3{1.0f, 1.0f, 1.0f};
-        constexpr auto kAmbientIntensity = 1.0f;
-        constexpr auto kExposure         = 1.0f;
-
-        auto frameUniforms = FrameUniforms{
-            .viewProjectionMatrix = view.viewProjectionMatrix,
-            .viewPosition         = viewTransform.translation,
-            .directionalLight     = DirectionalLight{},
-            .pointLight           = PointLight{},
-            .ambientColor         = kAmbientColor,
-            .ambientIntensity     = kAmbientIntensity,
-            .exposure             = kExposure,
-        };
-
-        updatePerFrameUniformBuffers(
-            renderer.currentFrameUBO(),
-            renderer.currentMeshInstancesSSBO(),
-            frameUniforms,
-            meshInstancesData);
+        auto const view = makeView(scene.activeCameraInstance());
 
         {
             renderer.cmd().beginDebugUtilsLabelEXT(
@@ -394,7 +345,7 @@ auto main(
             totalFrameCount);
     }
 
-    context.device.graphicsQueue.waitIdle();
-    context.swapchain.waitForLastPresent(context.device);
+    core.device.graphicsQueue.waitIdle();
+    presentation.swapchain.waitForLastPresent(core.device);
     TracyVkDestroy(tracyContext);
 }

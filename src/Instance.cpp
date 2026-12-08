@@ -1,7 +1,5 @@
 #include "Instance.hpp"
 
-#include <SDL3/SDL_vulkan.h>
-
 #include <vulkan/vulkan_to_string.hpp>
 
 #include <fmt/base.h>
@@ -12,10 +10,13 @@
 #include <string>
 #include <vector>
 
-Instance::Instance(bool enableValidationLayer)
+Instance::Instance(
+    std::vector<char const*> const& requiredExtensions,
+    bool                            enableValidationLayer)
     : context{},
       handle{createInstance(
           context,
+          requiredExtensions,
           enableValidationLayer)},
       debugUtils{createDebugUtilsMessenger(handle)}
 {
@@ -108,8 +109,9 @@ auto Instance::isValidationLayerAvailable() -> bool
 }
 
 auto Instance::createInstance(
-    vk::raii::Context const& context,
-    bool                     enableValidationLayer) -> vk::raii::Instance
+    vk::raii::Context const&        context,
+    std::vector<char const*> const& requiredExtensions,
+    bool                            enableValidationLayer) -> vk::raii::Instance
 {
     auto instanceLayers = std::vector<char const*>{};
 
@@ -117,26 +119,8 @@ auto Instance::createInstance(
         instanceLayers.push_back(kValidationLayerName);
     }
 
-    auto instanceExtensions = std::vector{
-        VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
-        VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME,
-        VK_KHR_SURFACE_MAINTENANCE_1_EXTENSION_NAME,
-    };
-
-    Uint32 sdlExtensionCount     = 0;
-    auto   sdlInstanceExtensions = SDL_Vulkan_GetInstanceExtensions(&sdlExtensionCount);
-    if (!sdlInstanceExtensions) {
-        fmt::print(
-            stderr,
-            "SDL_Vulkan_GetInstanceExtensions failed: {}\n",
-            SDL_GetError());
-        throw std::runtime_error("SDL Vulkan initialization failed.");
-    }
-
-    instanceExtensions.insert(
-        instanceExtensions.end(),
-        sdlInstanceExtensions,
-        sdlInstanceExtensions + sdlExtensionCount);
+    auto instanceExtensions = requiredExtensions;
+    instanceExtensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
 
     // for (auto instanceExtension : instanceExtensions) {
     //     fmt::println(stderr, "{}", std::string{instanceExtension});

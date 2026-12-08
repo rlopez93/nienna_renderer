@@ -5,23 +5,27 @@
 #include <vulkan/vulkan_raii.hpp>
 
 #include "Device.hpp"
+#include "Surface.hpp"
 
 struct Swapchain {
     explicit Swapchain(
         Device const&         device,
         PhysicalDevice const& physicalDevice,
-        Surface const&        surface);
+        Surface const&        surface,
+        vk::Extent2D          framebufferExtent);
 
     auto create(
         Device const&         device,
         PhysicalDevice const& physicalDevice,
         Surface const&        surface,
+        vk::Extent2D          framebufferExtent,
         vk::SwapchainKHR      oldSwapchain = {}) -> void;
 
     auto recreate(
         Device const&         device,
         PhysicalDevice const& physicalDevice,
-        Surface const&        surface) -> void;
+        Surface const&        surface,
+        vk::Extent2D          framebufferExtent) -> void;
 
     auto waitForLastPresent(Device const& device) const -> void;
 
@@ -43,13 +47,12 @@ struct Swapchain {
         Device const&         device,
         PhysicalDevice const& physicalDevice,
         Surface const&        surface,
+        vk::Extent2D          framebufferExtent,
         vk::SwapchainKHR      oldSwapchain) -> vk::raii::SwapchainKHR;
 
     [[nodiscard]]
     auto acquireNextImage(vk::Semaphore signalSemaphore) -> vk::Result;
 
-    [[nodiscard]]
-    auto imageAvailableSemaphore() const -> vk::Semaphore;
     [[nodiscard]]
     auto renderFinishedSemaphore() const -> vk::Semaphore;
 

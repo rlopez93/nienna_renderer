@@ -5,6 +5,8 @@
 #include <fmt/base.h>
 #include <fmt/format.h>
 
+#include <stdexcept>
+
 void WindowDeleter::operator()(SDL_Window* window) const
 {
     SDL_DestroyWindow(window);
@@ -52,4 +54,17 @@ auto getFramebufferExtent(SDL_Window* window) -> vk::Extent2D
     return {
         .width  = static_cast<uint32_t>(width),
         .height = static_cast<uint32_t>(height)};
+}
+
+auto getSurfaceInstanceExtensions() -> std::vector<char const*>
+{
+    auto       count      = Uint32{0};
+    auto const extensions = SDL_Vulkan_GetInstanceExtensions(&count);
+
+    if (!extensions) {
+        throw std::runtime_error{
+            fmt::format("SDL_Vulkan_GetInstanceExtensions failed: {}", SDL_GetError())};
+    }
+
+    return std::vector<char const*>(extensions, extensions + count);
 }

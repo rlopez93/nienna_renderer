@@ -27,6 +27,7 @@ struct DeviceTexture {
     std::uint32_t    samplerSlot = 0u;
 };
 
+// An Asset uploaded to the GPU; every array keeps the Asset's order.
 struct DeviceAsset {
     void create(
         Asset const&    asset,

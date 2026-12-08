@@ -1,7 +1,27 @@
 #include "FrameContext.hpp"
 #include "ShaderInterfaceTypes.hpp"
 
+#include <bit>
 #include <numeric>
+#include <ranges>
+
+namespace
+{
+
+auto createMeshInstancesSSBO(
+    Allocator const& allocator,
+    uint32_t         capacity) -> vma::raii::Buffer
+{
+    return allocator.createBuffer(
+        static_cast<vk::DeviceSize>(sizeof(MeshInstanceData))
+            * static_cast<vk::DeviceSize>(capacity),
+        vk::BufferUsageFlagBits2::eTransferDst,
+        vma::MemoryUsage::eAuto,
+        vma::AllocationCreateFlagBits::eHostAccessSequentialWrite
+            | vma::AllocationCreateFlagBits::eMapped);
+}
+
+} // namespace
 
 auto FrameContext::createTimelineSemaphore(
     Device&  device,
@@ -17,9 +37,11 @@ auto FrameContext::createTimelineSemaphore(
 }
 
 FrameContext::FrameContext(
-    Device&  device,
-    uint32_t maxFrames)
-    : frameIndex(0),
+    Device&          device,
+    Allocator const& allocator_,
+    uint32_t         maxFrames)
+    : allocator{allocator_},
+      frameIndex(0),
       maxFramesInFlight(maxFrames),
       timelineSemaphoreHandle{createTimelineSemaphore(
           device,
@@ -30,18 +52,22 @@ FrameContext::FrameContext(
     }
 
     commands.reserve(maxFramesInFlight);
-    imageAvailableSemaphores.reserve(maxFramesInFlight);
-    presentFences.reserve(maxFramesInFlight);
-    for (uint32_t i = 0; i < maxFramesInFlight; ++i) {
+    frameUBO.reserve(maxFramesInFlight);
+    meshInstancesSSBO.reserve(maxFramesInFlight);
+    for (auto const _ : std::views::iota(0u, maxFramesInFlight)) {
         commands.emplace_back(
             device,
             vk::CommandPoolCreateFlagBits::eResetCommandBuffer); // TODO : Why?
-        // Binary semaphores per frame
-        imageAvailableSemaphores.emplace_back(device.handle, vk::SemaphoreCreateInfo{});
-        presentFences.emplace_back(
-            device.handle,
-            vk::FenceCreateInfo{.flags = vk::FenceCreateFlagBits::eSignaled});
+        frameUBO.emplace_back(allocator.createBuffer(
+            sizeof(FrameUniforms),
+            vk::BufferUsageFlagBits2::eTransferDst,
+            vma::MemoryUsage::eAuto,
+            vma::AllocationCreateFlagBits::eHostAccessSequentialWrite
+                | vma::AllocationCreateFlagBits::eMapped));
+        meshInstancesSSBO.push_back(createMeshInstancesSSBO(allocator, 1u));
     }
+
+    meshInstancesCapacity.assign(maxFramesInFlight, 1u);
 
     timelineValues.resize(maxFramesInFlight);
     std::iota(timelineValues.begin(), timelineValues.end(), 0u);
@@ -86,44 +112,14 @@ auto FrameContext::timelineSemaphore() const -> vk::Semaphore
     return *timelineSemaphoreHandle;
 }
 
-auto FrameContext::imageAvailableSemaphore() const -> vk::Semaphore
+auto FrameContext::reserveMeshInstances(uint32_t meshInstanceCount) -> void
 {
-    return *imageAvailableSemaphores[frameIndex];
-}
-
-auto FrameContext::presentFence() const -> vk::Fence
-{
-    return *presentFences[frameIndex];
-}
-
-auto FrameContext::initializePerFrameUniformBuffers(
-    Allocator& allocator,
-    uint32_t   meshInstanceCount) -> void
-{
-    frameUBO.clear();
-    meshInstancesSSBO.clear();
-
-    frameUBO.reserve(maxFramesInFlight);
-    meshInstancesSSBO.reserve(maxFramesInFlight);
-
-    auto const elemCount         = (meshInstanceCount == 0u) ? 1u : meshInstanceCount;
-    auto const frameBytes        = static_cast<vk::DeviceSize>(sizeof(FrameUniforms));
-    auto const meshInstanceBytes = static_cast<vk::DeviceSize>(sizeof(MeshInstanceData))
-                                 * static_cast<vk::DeviceSize>(elemCount);
-
-    for (uint32_t i = 0u; i < maxFramesInFlight; ++i) {
-        frameUBO.emplace_back(allocator.createBuffer(
-            frameBytes,
-            vk::BufferUsageFlagBits2::eTransferDst,
-            vma::MemoryUsage::eAuto,
-            vma::AllocationCreateFlagBits::eHostAccessSequentialWrite
-                | vma::AllocationCreateFlagBits::eMapped));
-
-        meshInstancesSSBO.emplace_back(allocator.createBuffer(
-            meshInstanceBytes,
-            vk::BufferUsageFlagBits2::eTransferDst,
-            vma::MemoryUsage::eAuto,
-            vma::AllocationCreateFlagBits::eHostAccessSequentialWrite
-                | vma::AllocationCreateFlagBits::eMapped));
+    if (meshInstanceCount <= meshInstancesCapacity[frameIndex]) {
+        return;
     }
+
+    auto const capacity = std::bit_ceil(meshInstanceCount);
+
+    meshInstancesSSBO[frameIndex]     = createMeshInstancesSSBO(allocator, capacity);
+    meshInstancesCapacity[frameIndex] = capacity;
 }

@@ -23,9 +23,9 @@ file(GLOB IMGUI_SOURCES third_party/imgui/*.cpp)
 add_executable(nienna
     src/AABB.cpp
     src/Allocator.cpp
-    src/Camera.cpp
     src/Command.cpp
     src/DescriptorHeap.cpp
+    src/DepthTarget.cpp
     src/Device.cpp
     src/FrameClock.cpp
     src/FrameContext.cpp
@@ -37,15 +37,15 @@ add_executable(nienna
     src/MaterialPacking.cpp
     src/PhysicalDevice.cpp
     src/DeviceAsset.cpp
-    src/RenderContext.cpp
-    src/RenderTargets.cpp
+    src/Presentation.cpp
+    src/RenderCore.cpp
     src/Renderer.cpp
     src/Scene.cpp
     src/Shader.cpp
     src/Surface.cpp
     src/Swapchain.cpp
     src/Utility.cpp
-    src/View.cpp
+    src/VertexPacking.cpp
     src/Window.cpp
     src/main.cpp
     src/stb_image.cpp

@@ -1,7 +1,5 @@
 #include "GltfLoader.hpp"
 
-#include "AABB.hpp"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -611,8 +609,6 @@ auto loadMeshes(
                 && texCoord < hasTexCoords.size() && hasTexCoords[texCoord]) {
                 generateTangents(primitive, texCoord);
             }
-
-            primitive.localBounds = computeLocalAABB(primitive);
 
             mesh.primitives.push_back(std::move(primitive));
         }

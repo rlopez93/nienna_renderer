@@ -5,10 +5,6 @@
 
 #include <limits>
 
-struct Primitive;
-struct Asset;
-struct Scene;
-
 struct AABB {
     glm::vec3 min{std::numeric_limits<float>::infinity()};
     glm::vec3 max{-std::numeric_limits<float>::infinity()};
@@ -21,9 +17,3 @@ struct AABB {
 auto computeGlobalAABBFromLocalAABB(
     AABB const&      localAABB,
     glm::mat4 const& globalFromLocalTransform) -> AABB;
-
-auto computeLocalAABB(Primitive const& primitive) -> AABB;
-
-auto computeSceneAABB(
-    Asset const& asset,
-    Scene const& scene) -> AABB;

@@ -6,7 +6,7 @@ Command::Command(
           device.handle,
           vk::CommandPoolCreateInfo{
               .flags = poolFlags | vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
-              .queueFamilyIndex = device.queueFamilyIndices.graphicsIndex}},
+              .queueFamilyIndex = device.graphicsQueueFamily}},
       buffer{std::move(
           vk::raii::CommandBuffers{
               device.handle,

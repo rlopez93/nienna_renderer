@@ -2,6 +2,7 @@
 
 #include "Asset.hpp"
 #include "MaterialPacking.hpp"
+#include "VertexPacking.hpp"
 
 #include "ShaderInterfaceTypes.hpp"
 
@@ -187,7 +188,7 @@ auto DeviceAsset::create(
                 DevicePrimitive{
                     .vertexBuffer = allocator.createBufferAndUploadData(
                         command,
-                        primitive.vertices,
+                        packVertexData(primitive.vertices),
                         vk::BufferUsageFlagBits2::eVertexBuffer),
                     .indexBuffer = allocator.createBufferAndUploadData(
                         command,
@@ -263,12 +264,8 @@ auto DeviceAsset::create(
     std::vector<MaterialData> packedMaterials{};
     packedMaterials.reserve(asset.materials.size());
 
-    if (asset.materials.empty()) {
-        packedMaterials.push_back(packMaterialData(Material{}, textures));
-    } else {
-        for (Material const& material : asset.materials) {
-            packedMaterials.push_back(packMaterialData(material, textures));
-        }
+    for (auto const& material : asset.materials) {
+        packedMaterials.push_back(packMaterialData(material, textures));
     }
 
     materialsSSBO = allocator.createBufferAndUploadData(

@@ -1,9 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
 #include <string_view>
-#include <vector>
 
 #include <vulkan/vulkan_raii.hpp>
 
@@ -13,6 +11,7 @@ struct Allocator;
 struct Device;
 struct PhysicalDevice;
 
+// Slot counts, not bytes
 inline constexpr std::uint32_t kResourceHeapCapacity = 65536u;
 inline constexpr std::uint32_t kSamplerHeapCapacity  = 2048u;
 
@@ -59,11 +58,6 @@ struct DescriptorHeap {
     static auto takeSlot(
         Heap&            heap,
         std::string_view name) -> std::uint32_t;
-
-    static auto copyDescriptor(
-        Heap const&                   heap,
-        std::uint32_t                 slot,
-        std::vector<std::byte> const& descriptor) -> void;
 
     Device& device;
     Heap    resources;

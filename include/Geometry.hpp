@@ -1,12 +1,9 @@
 #pragma once
 
-#include "AABB.hpp"
-
 #include <cstdint>
 #include <vector>
 
 #include <glm/glm.hpp>
-#include <vulkan/vulkan.hpp>
 
 struct Vertex {
     glm::vec3 position{0.0f};
@@ -25,10 +22,6 @@ struct Primitive {
     std::vector<std::uint32_t> indices;
 
     std::uint32_t materialIndex = 0u;
-
-    AABB localBounds;
-
-    vk::PrimitiveTopology topology = vk::PrimitiveTopology::eTriangleList;
 };
 
 struct Mesh {
