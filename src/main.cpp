@@ -9,6 +9,7 @@
 #include "RenderCore.hpp"
 #include "Renderer.hpp"
 #include "Scene.hpp"
+#include "Utility.hpp"
 #include "View.hpp"
 #include "Window.hpp"
 
@@ -16,7 +17,6 @@
 #include <SDL3/SDL_events.h>
 #include <imgui.h>
 #include <tracy/Tracy.hpp>
-#include <tracy/TracyVulkan.hpp>
 
 #include <algorithm>
 #include <array>
@@ -31,10 +31,6 @@
 
 namespace
 {
-
-template <class... Ts> struct overloads : Ts... {
-    using Ts::operator()...;
-};
 
 auto makeView(CameraInstance const& instance) -> View
 {
@@ -117,6 +113,10 @@ auto main(
         ->transform(CLI::CheckedTransformer(kViewModeNames))
         ->capture_default_str();
 
+    auto nullRenderer = false;
+
+    app.add_flag("--null", nullRenderer, "Record no scene pass, only the UI");
+
     auto showUi = true;
 
     app.add_flag("!--no-ui", showUi, "Don't build or draw the UI");
@@ -154,6 +154,7 @@ auto main(
         .shaderPath        = shaderPath,
         .maxFramesInFlight = 2,
         .viewMode          = viewMode,
+        .nullRenderer      = nullRenderer,
     };
 
     auto instanceExtensions = getSurfaceInstanceExtensions();
@@ -178,22 +179,6 @@ auto main(
     }
 #endif
 
-    [[maybe_unused]]
-    auto tracyContext = TracyVkContextHostCalibrated(
-        *core.physicalDevice.handle,
-        *core.device.handle,
-        core.device.handle.getDispatcher()->vkResetQueryPool,
-        core.physicalDevice.handle.getDispatcher()
-            ->vkGetPhysicalDeviceCalibrateableTimeDomainsKHR,
-        core.device.handle.getDispatcher()->vkGetCalibratedTimestampsKHR);
-
-    auto uploadCmd = Command{core.device, vk::CommandPoolCreateFlagBits::eTransient};
-
-    auto const asset = getAsset(gltfPath);
-
-    auto sceneIndex = asset.defaultScene;
-    auto scene      = buildScene(asset, sceneIndex);
-
     auto renderer = Renderer{core, presentation, rendererConfig};
 
     auto ui = ImGuiLayer{
@@ -202,15 +187,25 @@ auto main(
         presentation.swapchain.imageFormat,
         rendererConfig.maxFramesInFlight};
 
+    auto const asset = getAsset(gltfPath);
+
+    auto sceneIndex = asset.defaultScene;
+    auto scene      = buildScene(asset, sceneIndex);
+
     auto const initialExtent         = presentation.swapchain.extent();
     auto const initialViewportAspect = static_cast<float>(initialExtent.width)
                                      / static_cast<float>(initialExtent.height);
 
     addDefaultCameraInstance(scene, initialViewportAspect);
 
-    auto deviceAsset = DeviceAsset{};
-    deviceAsset
-        .create(asset, core.device, uploadCmd, core.allocator, core.descriptorHeap);
+    auto deviceAsset = [&asset, &core] -> DeviceAsset {
+        auto uploadCmd =
+            Command{core.device, vk::CommandPoolCreateFlagBits::eTransient};
+        auto result = DeviceAsset{};
+        result
+            .create(asset, core.device, uploadCmd, core.allocator, core.descriptorHeap);
+        return result;
+    }();
 
     auto const mappings = std::vector<KeyMapping>{
         {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_ESCAPE},
@@ -232,7 +227,6 @@ auto main(
     auto       accFrameCount   = std::uint64_t{0};
     auto       fps             = std::optional<double>{};
 
-    SDL_Event e;
     while (running) {
         if (exitAfterFrames && totalFrameCount == *exitAfterFrames) {
             break;
@@ -245,6 +239,7 @@ auto main(
 
             input.beginFrame();
 
+            auto e = SDL_Event{};
             while (SDL_PollEvent(&e)) {
                 auto const capturedByUi = ui.processEvent(e);
 
@@ -293,8 +288,6 @@ auto main(
             continue;
         }
 
-        TracyVkCollect(tracyContext, *renderer.cmd());
-
         if (showUi) {
             ui.beginFrame();
         }
@@ -322,24 +315,10 @@ auto main(
 
         auto const view = makeView(scene.activeCameraInstance());
 
-        {
-            renderer.cmd().beginDebugUtilsLabelEXT(
-                vk::DebugUtilsLabelEXT{.pLabelName = "Scene pass"});
-            TracyVkZone(tracyContext, *renderer.cmd(), "Scene pass");
-            renderer.render(view, scene, deviceAsset);
-            renderer.cmd().endDebugUtilsLabelEXT();
-        }
+        renderer.render(view, scene, deviceAsset);
 
-        {
-            renderer.cmd().beginDebugUtilsLabelEXT(
-                vk::DebugUtilsLabelEXT{.pLabelName = "UI pass"});
-            TracyVkZone(tracyContext, *renderer.cmd(), "UI pass");
-            renderer.beginUiPass();
-            if (showUi) {
-                ui.record(renderer.cmd());
-            }
-            renderer.endUiPass();
-            renderer.cmd().endDebugUtilsLabelEXT();
+        if (showUi) {
+            renderer.recordUi(ui);
         }
 
         renderer.endFrame();
@@ -362,5 +341,4 @@ auto main(
 
     core.device.graphicsQueue.waitIdle();
     presentation.swapchain.waitForLastPresent(core.device);
-    TracyVkDestroy(tracyContext);
 }

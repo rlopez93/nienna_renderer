@@ -28,7 +28,7 @@ add_executable(nienna
     src/DepthTarget.cpp
     src/Device.cpp
     src/FrameClock.cpp
-    src/FrameContext.cpp
+    src/FrameRing.cpp
     src/GltfLoader.cpp
     src/ImGuiLayer.cpp
     src/InputAction.cpp
@@ -38,11 +38,13 @@ add_executable(nienna
     src/DeviceAsset.cpp
     src/Presentation.cpp
     src/RenderCore.cpp
+    src/ForwardRenderer.cpp
     src/Renderer.cpp
     src/Scene.cpp
     src/Shader.cpp
     src/Surface.cpp
     src/Swapchain.cpp
+    src/UploadBuffer.cpp
     src/Utility.cpp
     src/VertexPacking.cpp
     src/Window.cpp
@@ -84,6 +86,14 @@ set_source_files_properties(
     third_party/imgui/backends/imgui_impl_sdl3.cpp
     PROPERTIES COMPILE_OPTIONS -w
 )
+
+# Tracy's calibrated-context constructor trips -Wmaybe-uninitialized once inlined into Renderer
+if(TRACY_ENABLE)
+    set_source_files_properties(
+        src/Renderer.cpp
+        PROPERTIES COMPILE_OPTIONS -Wno-maybe-uninitialized
+    )
+endif()
 
 target_compile_definitions(nienna PRIVATE
     VULKAN_HPP_HANDLE_ERROR_OUT_OF_DATE_AS_SUCCESS

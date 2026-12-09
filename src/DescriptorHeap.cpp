@@ -3,6 +3,7 @@
 #include "Allocator.hpp"
 #include "Device.hpp"
 #include "PhysicalDevice.hpp"
+#include "Utility.hpp"
 
 #include <fmt/format.h>
 
@@ -10,19 +11,6 @@
 #include <stdexcept>
 #include <string_view>
 #include <vector>
-
-namespace
-{
-
-[[nodiscard]]
-auto alignUp(
-    vk::DeviceSize value,
-    vk::DeviceSize alignment) -> vk::DeviceSize
-{
-    return (value + alignment - 1u) / alignment * alignment;
-}
-
-} // namespace
 
 auto DescriptorHeap::createHeap(
     Device const&     device,

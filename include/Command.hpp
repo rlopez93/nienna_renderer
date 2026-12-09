@@ -9,6 +9,9 @@ struct Command {
         Device&                    device,
         vk::CommandPoolCreateFlags poolFlags);
 
+    auto begin() -> void;
+    auto end() -> void;
+
     auto beginSingleTime() -> void;
     auto endSingleTime(Device& device) -> void;
 

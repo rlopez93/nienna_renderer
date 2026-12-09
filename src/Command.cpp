@@ -17,6 +17,15 @@ Command::Command(
               .front())}
 {
 }
+auto Command::begin() -> void
+{
+    pool.reset();
+    buffer.begin({});
+}
+auto Command::end() -> void
+{
+    buffer.end();
+}
 auto Command::beginSingleTime() -> void
 {
     buffer.begin(

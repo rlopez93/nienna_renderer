@@ -1,6 +1,7 @@
 #include "Renderer.hpp"
 #include "DeviceAsset.hpp"
-#include "Geometry.hpp"
+#include "FrameRecording.hpp"
+#include "ImGuiLayer.hpp"
 #include "Presentation.hpp"
 #include "RenderCore.hpp"
 #include "Scene.hpp"
@@ -21,9 +22,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdlib>
-#include <limits>
 #include <numbers>
-#include <numeric>
+#include <ranges>
+#include <span>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -31,8 +32,26 @@
 namespace
 {
 
-template <class... Ts> struct overloads : Ts... {
-    using Ts::operator()...;
+class DebugLabel
+{
+  public:
+    DebugLabel(
+        vk::raii::CommandBuffer& cmd_,
+        char const*              name)
+        : cmd{cmd_}
+    {
+        cmd.beginDebugUtilsLabelEXT(vk::DebugUtilsLabelEXT{.pLabelName = name});
+    }
+
+    DebugLabel(DebugLabel const&) = delete;
+
+    ~DebugLabel()
+    {
+        cmd.endDebugUtilsLabelEXT();
+    }
+
+  private:
+    vk::raii::CommandBuffer& cmd;
 };
 
 auto makeViewProjectionMatrix(
@@ -67,30 +86,6 @@ auto makeViewProjectionMatrix(
     return projection * viewMatrix;
 }
 
-auto transparentDrawOrder(
-    std::vector<DrawItem> const& draws,
-    glm::vec3 const&             viewPosition,
-    glm::vec3 const&             viewForward) -> std::vector<std::uint32_t>
-{
-    auto depths = std::vector<float>{};
-    depths.reserve(draws.size());
-
-    for (auto const& draw : draws) {
-        depths.push_back(glm::dot(draw.globalBoundsCenter - viewPosition, viewForward));
-    }
-
-    auto order = std::vector<std::uint32_t>(depths.size());
-    std::ranges::iota(order, 0u);
-
-    std::ranges::stable_sort(
-        order,
-        [&depths](std::uint32_t a, std::uint32_t b) -> bool {
-            return depths[a] > depths[b];
-        });
-
-    return order;
-}
-
 } // namespace
 
 Renderer::Renderer(
@@ -99,20 +94,41 @@ Renderer::Renderer(
     RendererConfig const& config)
     : core{core_},
       presentation{presentation_},
-      shaders{createShaders(
-          core.device.handle,
-          config.shaderPath)},
-      frames{
+      tracyContext{TracyVkContextHostCalibrated(
+          *core.physicalDevice.handle,
+          *core.device.handle,
+          core.device.handle.getDispatcher()->vkResetQueryPool,
+          core.physicalDevice.handle.getDispatcher()
+              ->vkGetPhysicalDeviceCalibrateableTimeDomainsKHR,
+          core.device.handle.getDispatcher()->vkGetCalibratedTimestampsKHR)},
+      ring{
           core.device,
-          core.allocator,
           config.maxFramesInFlight},
-      viewMode{config.viewMode}
+      viewMode{config.viewMode},
+      sceneRenderer{
+          [&core_,
+           &presentation_,
+           &config]
+          -> std::variant<
+              ForwardRenderer,
+              NullRenderer> {
+              if (config.nullRenderer) {
+                  return NullRenderer{};
+              }
+              return ForwardRenderer{
+                  core_,
+                  config.shaderPath,
+                  presentation_.swapchain.extent()};
+          }()}
 {
-    depth.recreate(
-        core.device,
-        core.allocator.vmaAllocator(),
-        presentation.swapchain.extent(),
-        findDepthFormat(core.physicalDevice.handle));
+    frames.reserve(config.maxFramesInFlight);
+    for (auto const _ : std::views::iota(0u, config.maxFramesInFlight)) {
+        frames.push_back(
+            FrameResources{
+                .command = Command{core.device, vk::CommandPoolCreateFlags{}},
+                .upload  = UploadBuffer{},
+            });
+    }
 }
 
 auto Renderer::beginFrame() -> bool
@@ -122,27 +138,18 @@ try {
     if (presentation.swapchain.needRecreate) {
         presentation.recreateSwapchain();
 
-        depth.recreate(
-            core.device,
-            core.allocator.vmaAllocator(),
-            presentation.swapchain.extent(),
-            depth.format);
+        sceneRenderer.visit(
+            [extent = presentation.swapchain.extent()](auto& path) -> void {
+                path.resize(extent);
+            });
     }
 
-    auto const& timelineSemaphore = frames.timelineSemaphore();
-    auto const& timelineValue     = frames.timelineValue();
-    [[maybe_unused]]
-    auto waitResult = core.device.handle.waitSemaphores(
-        vk::SemaphoreWaitInfo{}
-            .setSemaphores(timelineSemaphore)
-            .setValues(timelineValue),
-        std::numeric_limits<uint64_t>::max());
+    ring.waitUntilFree(core.device);
 
-    frames.cmdPool().reset();
-    frames.cmd().begin({});
+    frame().begin();
 
     auto acquireResult = presentation.swapchain.acquireNextImage(
-        presentation.imageAvailableSemaphore(frames.currentFrameSlot()));
+        presentation.imageAvailableSemaphore(ring.slot()));
 
     if (acquireResult == vk::Result::eSuboptimalKHR) {
         DEBUG_PRINTLN(
@@ -173,6 +180,11 @@ auto Renderer::render(
 {
     ZoneScoped;
 
+    TracyVkCollect(tracyContext.get(), *frame().cmd());
+
+    auto const label = DebugLabel{frame().cmd(), "Scene pass"};
+    TracyVkZone(tracyContext.get(), *frame().cmd(), "Scene pass");
+
     constexpr auto kAmbientColor     = glm::vec3{1.0f, 1.0f, 1.0f};
     constexpr auto kAmbientIntensity = 0.2f;
     constexpr auto kExposure         = 1.0f;
@@ -191,11 +203,6 @@ auto Renderer::render(
         .exposure         = kExposure,
     };
 
-    frames.frameUBO[frames.currentFrameSlot()].getAllocation().copyFromMemory(
-        &frameUniforms,
-        0,
-        sizeof(FrameUniforms));
-
     auto meshInstances = std::vector<MeshInstanceData>{};
     meshInstances.reserve(scene.meshInstances.size());
     for (auto const& meshInstance : scene.meshInstances) {
@@ -207,37 +214,23 @@ auto Renderer::render(
             });
     }
 
-    frames.reserveMeshInstances(static_cast<uint32_t>(meshInstances.size()));
+    auto const rangeSizes = std::array{
+        sizeof(FrameUniforms),
+        sizeof(MeshInstanceData) * meshInstances.size(),
+    };
 
-    if (!meshInstances.empty()) {
-        frames.meshInstancesSSBO[frames.currentFrameSlot()]
-            .getAllocation()
-            .copyFromMemory(
-                meshInstances.data(),
-                0,
-                sizeof(MeshInstanceData) * meshInstances.size());
+    auto uploadBytes = vk::DeviceSize{0u};
+    for (auto const size : rangeSizes) {
+        uploadBytes += alignUp(size, UploadBuffer::kAlignment);
     }
 
-    auto renderingColorAttachmentInfo = vk::RenderingAttachmentInfo{
-        .imageView   = presentation.swapchain.nextImageView(),
-        .imageLayout = vk::ImageLayout::eGeneral,
-        .loadOp      = vk::AttachmentLoadOp::eClear,
-        .storeOp     = vk::AttachmentStoreOp::eStore,
-        .clearValue  = {.color = {.float32 = std::array{0.2f, 0.5f, 1.0f, 1.0f}}}};
+    auto& upload = frame().upload;
+    upload.reserve(core.device, core.allocator, uploadBytes);
 
-    auto renderingDepthAttachmentInfo = vk::RenderingAttachmentInfo{
-        .imageView   = depth.view,
-        .imageLayout = vk::ImageLayout::eGeneral,
-        .loadOp      = vk::AttachmentLoadOp::eClear,
-        .storeOp     = vk::AttachmentStoreOp::eDontCare,
-        .clearValue  = {.depthStencil = {.depth = 1.0f, .stencil = 0}}};
-
-    auto renderingInfo =
-        vk::RenderingInfo{
-            .renderArea       = vk::Rect2D{.extent = presentation.swapchain.extent()},
-            .layerCount       = 1,
-            .pDepthAttachment = &renderingDepthAttachmentInfo}
-            .setColorAttachments(renderingColorAttachmentInfo);
+    auto const frameUniformsRange =
+        upload.upload(std::as_bytes(std::span{&frameUniforms, 1uz}));
+    auto const meshInstancesRange =
+        upload.upload(std::as_bytes(std::span{meshInstances}));
 
     auto const swapchainBarrier = vk::ImageMemoryBarrier2{
         .srcStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
@@ -257,186 +250,32 @@ auto Renderer::render(
             .baseArrayLayer = 0,
             .layerCount     = 1}};
 
-    frames.cmd().pipelineBarrier2(
+    frame().cmd().pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(swapchainBarrier));
 
-    auto const depthBarrier = vk::ImageMemoryBarrier2{
-        .srcStageMask        = vk::PipelineStageFlagBits2::eEarlyFragmentTests
-                             | vk::PipelineStageFlagBits2::eLateFragmentTests,
-        .srcAccessMask       = vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
-        .dstStageMask        = vk::PipelineStageFlagBits2::eEarlyFragmentTests
-                             | vk::PipelineStageFlagBits2::eLateFragmentTests,
-        .dstAccessMask       = vk::AccessFlagBits2::eDepthStencilAttachmentWrite
-                             | vk::AccessFlagBits2::eDepthStencilAttachmentRead,
-        .oldLayout           = vk::ImageLayout::eUndefined,
-        .newLayout           = vk::ImageLayout::eGeneral,
-        .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
-        .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
-        .image               = *depth.image,
-        .subresourceRange    = depth.range()};
-
-    frames.cmd().pipelineBarrier2(
-        vk::DependencyInfo{}.setImageMemoryBarriers(depthBarrier));
-
-    frames.cmd().beginRendering(renderingInfo);
-    frames.cmd().setViewportWithCount(
-        vk::Viewport{
-            .x        = 0.0f,
-            .y        = 0.0f,
-            .width    = static_cast<float>(presentation.swapchain.extent().width),
-            .height   = static_cast<float>(presentation.swapchain.extent().height),
-            .minDepth = 0.0f,
-            .maxDepth = 1.0f});
-    frames.cmd().setScissorWithCount(
-        vk::Rect2D{
-            .offset = vk::Offset2D{.x = 0, .y = 0},
-            .extent = presentation.swapchain.extent()});
-
-    core.descriptorHeap.bind(frames.cmd());
-
-    frames.cmd().bindShadersEXT(
-        std::array{
-            vk::ShaderStageFlagBits::eVertex,
-            vk::ShaderStageFlagBits::eFragment},
-        std::array{*shaders.vertex, *shaders.fragment});
-
-    frames.cmd().setRasterizerDiscardEnable(vk::False);
-    frames.cmd().setPolygonModeEXT(
-        viewMode == ViewMode::Wireframe ? vk::PolygonMode::eLine
-                                        : vk::PolygonMode::eFill);
-    frames.cmd().setLineWidth(1.0f);
-    frames.cmd().setDepthBiasEnable(vk::False);
-    frames.cmd().setRasterizationSamplesEXT(vk::SampleCountFlagBits::e1);
-    frames.cmd().setSampleMaskEXT(
-        vk::SampleCountFlagBits::e1,
-        std::numeric_limits<vk::SampleMask>::max());
-    frames.cmd().setAlphaToCoverageEnableEXT(vk::False);
-    frames.cmd().setDepthTestEnable(vk::True);
-    frames.cmd().setDepthCompareOp(vk::CompareOp::eLessOrEqual);
-    frames.cmd().setStencilTestEnable(vk::False);
-    frames.cmd().setPrimitiveTopology(vk::PrimitiveTopology::eTriangleList);
-    frames.cmd().setPrimitiveRestartEnable(vk::False);
-
-    auto const vertexBinding = vk::VertexInputBindingDescription2EXT{
-        .binding   = 0u,
-        .stride    = static_cast<std::uint32_t>(sizeof(VertexData)),
-        .inputRate = vk::VertexInputRate::eVertex,
-        .divisor   = 1u};
-
-    auto const vertexAttributes = std::array{
-        vk::VertexInputAttributeDescription2EXT{
-            .location = 0u,
-            .binding  = 0u,
-            .format   = vk::Format::eR32G32B32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, position))},
-        vk::VertexInputAttributeDescription2EXT{
-            .location = 1u,
-            .binding  = 0u,
-            .format   = vk::Format::eR32G32B32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, normal))},
-        vk::VertexInputAttributeDescription2EXT{
-            .location = 2u,
-            .binding  = 0u,
-            .format   = vk::Format::eR32G32B32A32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, tangent))},
-        vk::VertexInputAttributeDescription2EXT{
-            .location = 3u,
-            .binding  = 0u,
-            .format   = vk::Format::eR32G32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, uv0))},
-        vk::VertexInputAttributeDescription2EXT{
-            .location = 4u,
-            .binding  = 0u,
-            .format   = vk::Format::eR32G32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, uv1))},
-        vk::VertexInputAttributeDescription2EXT{
-            .location = 5u,
-            .binding  = 0u,
-            .format   = vk::Format::eR32G32B32A32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, color))},
+    auto const frameRecording = FrameRecording{
+        .cmd           = frame().cmd(),
+        .target        = *presentation.swapchain.nextImageView(),
+        .extent        = presentation.swapchain.extent(),
+        .frameSlot     = ring.slot(),
+        .upload        = upload,
+        .frameUniforms = frameUniformsRange,
+        .meshInstances = meshInstancesRange,
+        .viewMode      = viewMode,
     };
 
-    frames.cmd().setVertexInputEXT(vertexBinding, vertexAttributes);
-
-    frames.cmd().setColorBlendEquationEXT(
-        0,
-        vk::ColorBlendEquationEXT{
-            .srcColorBlendFactor = vk::BlendFactor::eSrcAlpha,
-            .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
-            .colorBlendOp        = vk::BlendOp::eAdd,
-            .srcAlphaBlendFactor = vk::BlendFactor::eOne,
-            .dstAlphaBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
-            .alphaBlendOp        = vk::BlendOp::eAdd});
-    frames.cmd().setColorWriteMaskEXT(
-        0,
-        vk::ColorComponentFlags{
-            vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG
-            | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA});
-
-    auto const pushData = PushData{
-        .frameUniforms = core.device.handle.getBufferAddress(
-            vk::BufferDeviceAddressInfo{
-                .buffer = *frames.frameUBO[frames.currentFrameSlot()]}),
-        .meshInstances = core.device.handle.getBufferAddress(
-            vk::BufferDeviceAddressInfo{
-                .buffer = *frames.meshInstancesSSBO[frames.currentFrameSlot()]}),
-        .materials = core.device.handle.getBufferAddress(
-            vk::BufferDeviceAddressInfo{.buffer = *deviceAsset.materialsSSBO}),
-        .viewMode = viewMode};
-
-    frames.cmd().setColorBlendEnableEXT(0, vk::False);
-    frames.cmd().setDepthWriteEnable(vk::True);
-
-    for (auto const& draw : scene.opaqueDraws) {
-        recordDraw(draw, deviceAsset, pushData);
-    }
-
-    frames.cmd().setColorBlendEnableEXT(0, vk::True);
-    frames.cmd().setDepthWriteEnable(vk::False);
-
-    auto const viewForward = view.pose.rotation * glm::vec3{0.0f, 0.0f, -1.0f};
-
-    for (auto const drawIndex : transparentDrawOrder(
-             scene.transparentDraws,
-             view.pose.translation,
-             viewForward)) {
-        recordDraw(scene.transparentDraws[drawIndex], deviceAsset, pushData);
-    }
-
-    frames.cmd().endRendering();
+    sceneRenderer.visit(
+        [&frameRecording, &view, &scene, &deviceAsset](auto& path) -> void {
+            path.record(frameRecording, view, scene, deviceAsset);
+        });
 }
 
-auto Renderer::recordDraw(
-    DrawItem const&    draw,
-    DeviceAsset const& deviceAsset,
-    PushData           pushData) -> void
-{
-    frames.cmd().setCullMode(draw.cullMode);
-    frames.cmd().setFrontFace(draw.frontFace);
-
-    auto const& primitive =
-        deviceAsset.meshes[draw.meshIndex].primitives[draw.primitiveIndex];
-
-    frames.cmd().bindVertexBuffers(0, *primitive.vertexBuffer, {0});
-
-    frames.cmd().bindIndexBuffer(*primitive.indexBuffer, 0, vk::IndexType::eUint32);
-
-    pushData.meshInstanceIndex = draw.meshInstanceIndex;
-    pushData.materialIndex     = draw.materialIndex;
-
-    frames.cmd().pushDataEXT(
-        vk::PushDataInfoEXT{
-            .offset = 0u,
-            .data   = vk::HostAddressRangeConstEXT{
-                .address = &pushData,
-                .size    = sizeof(PushData)}});
-
-    frames.cmd().drawIndexed(primitive.indexCount, 1, 0, 0, 0);
-}
-
-auto Renderer::beginUiPass() -> void
+auto Renderer::recordUi(ImGuiLayer& ui) -> void
 {
     ZoneScoped;
+
+    auto const label = DebugLabel{frame().cmd(), "UI pass"};
+    TracyVkZone(tracyContext.get(), *frame().cmd(), "UI pass");
 
     // No implicit ordering between render passes (spec: note under vkCmdEndRendering)
     auto const uiPassBarrier = vk::ImageMemoryBarrier2{
@@ -457,7 +296,7 @@ auto Renderer::beginUiPass() -> void
             .baseArrayLayer = 0,
             .layerCount     = 1}};
 
-    frames.cmd().pipelineBarrier2(
+    frame().cmd().pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(uiPassBarrier));
 
     auto const colorAttachmentInfo = vk::RenderingAttachmentInfo{
@@ -472,19 +311,14 @@ auto Renderer::beginUiPass() -> void
             .layerCount = 1}
             .setColorAttachments(colorAttachmentInfo);
 
-    frames.cmd().beginRendering(renderingInfo);
+    frame().cmd().beginRendering(renderingInfo);
+    ui.record(frame().cmd());
+    frame().cmd().endRendering();
 }
 
-auto Renderer::endUiPass() -> void
+auto Renderer::frame() -> FrameResources&
 {
-    ZoneScoped;
-
-    frames.cmd().endRendering();
-}
-
-auto Renderer::cmd() -> vk::raii::CommandBuffer&
-{
-    return frames.cmd();
+    return frames[ring.slot()];
 }
 
 auto Renderer::submit() -> void
@@ -509,29 +343,23 @@ auto Renderer::submit() -> void
             .baseArrayLayer = 0,
             .layerCount     = 1}};
 
-    frames.cmd().pipelineBarrier2(
+    frame().cmd().pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(presentBarrier));
 
-    frames.cmd().end();
-
-    uint64_t signalFrameValue = frames.timelineValue() + frames.maxFrames();
-    frames.timelineValue()    = signalFrameValue;
+    frame().end();
 
     auto waitSemaphoreSubmitInfo = vk::SemaphoreSubmitInfo{
-        .semaphore = presentation.imageAvailableSemaphore(frames.currentFrameSlot()),
+        .semaphore = presentation.imageAvailableSemaphore(ring.slot()),
         .stageMask = vk::PipelineStageFlagBits2::eAllCommands};
 
     auto signalSemaphoreSubmitInfos = std::array{
         vk::SemaphoreSubmitInfo{
             .semaphore = presentation.swapchain.renderFinishedSemaphore(),
             .stageMask = vk::PipelineStageFlagBits2::eAllCommands},
-        vk::SemaphoreSubmitInfo{
-            .semaphore = frames.timelineSemaphore(),
-            .value     = signalFrameValue,
-            .stageMask = vk::PipelineStageFlagBits2::eAllCommands}};
+        ring.signalInfo()};
 
     auto commandBufferSubmitInfo =
-        vk::CommandBufferSubmitInfo{.commandBuffer = frames.cmd()};
+        vk::CommandBufferSubmitInfo{.commandBuffer = frame().cmd()};
 
     core.device.graphicsQueue.submit2(
         vk::SubmitInfo2{}
@@ -543,8 +371,8 @@ auto Renderer::submit() -> void
 auto Renderer::endFrame() -> void
 try {
     submit();
-    presentation.present(frames.currentFrameSlot());
-    frames.advance();
+    presentation.present(ring.slot());
+    ring.advance();
 } catch (vk::DeviceLostError const&) {
     core.device.printFaultReports();
     std::exit(EXIT_FAILURE);

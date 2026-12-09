@@ -1,5 +1,7 @@
 #include "GltfLoader.hpp"
 
+#include "Utility.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -22,10 +24,6 @@
 
 namespace
 {
-
-template <class... Ts> struct overloads : Ts... {
-    using Ts::operator()...;
-};
 
 template <typename T>
 concept HasBytes = requires(T const& source) {

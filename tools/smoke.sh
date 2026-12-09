@@ -49,6 +49,9 @@ runs=(
     "Duck/glTF/Duck.gltf|--view-mode wireframe"
     "NegativeScaleTest/glTF/NegativeScaleTest.gltf|--view-mode normals"
     "NegativeScaleTest/glTF/NegativeScaleTest.gltf|--view-mode tangents"
+
+    # No scene pass: the frame and UI pass alone.
+    "Duck/glTF/Duck.gltf|--null"
 )
 
 if [[ ! -x $binary ]]; then

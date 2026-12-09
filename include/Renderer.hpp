@@ -1,24 +1,30 @@
 #pragma once
 
+#include <memory>
+#include <type_traits>
+#include <variant>
 #include <vector>
 
 #include <vulkan/vulkan_raii.hpp>
 
-#include "DepthTarget.hpp"
-#include "DrawItem.hpp"
-#include "FrameContext.hpp"
+#include <tracy/TracyVulkan.hpp>
+
+#include "Command.hpp"
+#include "ForwardRenderer.hpp"
+#include "FrameRing.hpp"
+#include "NullRenderer.hpp"
 #include "RendererConfig.hpp"
-#include "Shader.hpp"
-#include "ShaderInterfaceTypes.hpp"
+#include "UploadBuffer.hpp"
 #include "ViewMode.hpp"
 
 struct DeviceAsset;
+struct ImGuiLayer;
 struct Presentation;
 struct RenderCore;
 struct Scene;
 struct View;
 
-// Draws a View of a Scene into the output image; never sees the Asset.
+// Owns the frame and its scene renderer; never sees the Asset.
 struct Renderer {
     Renderer(
         RenderCore&           core,
@@ -34,10 +40,7 @@ struct Renderer {
         Scene const&       scene,
         DeviceAsset const& deviceAsset) -> void;
 
-    auto beginUiPass() -> void;
-    auto endUiPass() -> void;
-
-    auto cmd() -> vk::raii::CommandBuffer&;
+    auto recordUi(ImGuiLayer& ui) -> void;
 
     auto endFrame() -> void;
 
@@ -47,17 +50,47 @@ struct Renderer {
     RenderCore&   core;
     Presentation& presentation;
 
-    Shaders     shaders;
-    DepthTarget depth;
+    struct TracyContextDeleter {
+        auto operator()([[maybe_unused]] TracyVkCtx context) const -> void
+        {
+            TracyVkDestroy(context);
+        }
+    };
 
-    FrameContext frames;
+    std::unique_ptr<std::remove_pointer_t<TracyVkCtx>, TracyContextDeleter>
+        tracyContext;
+
+    // Renderer's per-slot command buffer and upload buffer; a scene renderer's per-slot
+    // data stays in that renderer.
+    struct FrameResources {
+        Command      command;
+        UploadBuffer upload;
+
+        auto cmd() -> vk::raii::CommandBuffer&
+        {
+            return command.buffer;
+        }
+
+        auto begin() -> void
+        {
+            command.begin();
+        }
+
+        auto end() -> void
+        {
+            command.end();
+        }
+    };
+
+    FrameRing ring;
+
+    // Indexed by frame slot; reused only after beginFrame waits on the ring.
+    std::vector<FrameResources> frames;
 
     ViewMode viewMode = ViewMode::Shaded;
 
-    auto recordDraw(
-        DrawItem const&    draw,
-        DeviceAsset const& deviceAsset,
-        PushData           pushData) -> void;
+    std::variant<ForwardRenderer, NullRenderer> sceneRenderer;
 
+    auto frame() -> FrameResources&;
     auto submit() -> void;
 };

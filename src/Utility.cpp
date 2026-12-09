@@ -1,5 +1,12 @@
 #include "Utility.hpp"
 
+auto alignUp(
+    vk::DeviceSize value,
+    vk::DeviceSize alignment) -> vk::DeviceSize
+{
+    return (value + alignment - 1u) / alignment * alignment;
+}
+
 auto findDepthFormat(vk::raii::PhysicalDevice& physicalDevice) -> vk::Format
 {
     auto candidateFormats = std::array{
