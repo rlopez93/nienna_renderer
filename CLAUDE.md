@@ -18,7 +18,7 @@ cmake --preset debug && cmake --build --preset debug   # or the release preset
 
 ## Testing
 
-There are no unit tests. `tools/smoke.sh [binary]` runs every listed model and flag combination for 200 frames with synchronization validation on, and fails on crashes, hangs, validation messages; it doesn't check rendering output. `tools/resize-test.sh` checks swapchain recreation (KDE Wayland, needs kdotool).
+There are no unit tests. `tools/smoke.sh [binary]` runs every listed model and flag combination for 200 frames and fails on crashes, hangs, validation messages, or if synchronization validation is off (turn it on with Vulkan Configurator); it doesn't check rendering output. `tools/resize-test.sh` checks swapchain recreation (KDE Wayland, needs kdotool).
 
 ## Code style
 

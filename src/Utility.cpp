@@ -9,16 +9,8 @@ auto alignUp(
 
 auto findDepthFormat(vk::raii::PhysicalDevice& physicalDevice) -> vk::Format
 {
-    auto candidateFormats = std::array{
-
-        // vk::Format::eD32Sfloat,
-        // vk::Format::eD32SfloatS8Uint,
-        // vk::Format::eD24UnormS8Uint,
-        vk::Format::eD16Unorm,        // depth only
-        vk::Format::eD32Sfloat,       // depth only
-        vk::Format::eD32SfloatS8Uint, // depth-stencil
-        vk::Format::eD24UnormS8Uint   // depth-stencil
-    };
+    auto candidateFormats =
+        std::array{vk::Format::eD32Sfloat, vk::Format::eX8D24UnormPack32};
 
     for (auto format : candidateFormats) {
         auto properties = physicalDevice.getFormatProperties(format);
