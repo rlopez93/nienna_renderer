@@ -263,17 +263,14 @@ auto packMaterialData(
 
 } // namespace
 
-auto DeviceAsset::create(
+DeviceAsset::DeviceAsset(
     Asset const&    asset,
     Device&         device,
     Command&        command,
     Allocator&      allocator,
-    DescriptorHeap& heap) -> void
+    DescriptorHeap& heap)
 {
-    meshes.clear();
     meshes.reserve(asset.meshes.size());
-
-    textures.clear();
     textures.reserve(asset.textures.size());
 
     auto samplerCache = SamplerCache{};

@@ -196,10 +196,7 @@ auto main(
     auto deviceAsset = [&asset, &core] -> DeviceAsset {
         auto uploadCmd =
             Command{core.device, vk::CommandPoolCreateFlagBits::eTransient};
-        auto result = DeviceAsset{};
-        result
-            .create(asset, core.device, uploadCmd, core.allocator, core.descriptorHeap);
-        return result;
+        return {asset, core.device, uploadCmd, core.allocator, core.descriptorHeap};
     }();
 
     auto const mappings = std::vector<KeyMapping>{
@@ -261,14 +258,17 @@ auto main(
         };
 
         if (started("quit")) {
+            // queue quit?
             running = false;
         }
 
         if (started("cycle_view_mode")) {
+            // queue view mode cycle?
             renderer.cycleViewMode();
         }
 
         if (started("cycle_scene") && !asset.scenes.empty()) {
+            // queue scene change?
             sceneIndex =
                 (sceneIndex + 1) % static_cast<std::uint32_t>(asset.scenes.size());
         }

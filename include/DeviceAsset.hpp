@@ -29,7 +29,7 @@ struct DeviceTexture {
 
 // An Asset uploaded to the GPU; every array keeps the Asset's order.
 struct DeviceAsset {
-    void create(
+    DeviceAsset(
         Asset const&    asset,
         Device&         device,
         Command&        command,
