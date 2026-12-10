@@ -130,7 +130,7 @@ auto DescriptorHeap::addImage(vk::ImageViewCreateInfo const& view) -> std::uint3
 
     auto const resourceInfo = vk::ResourceDescriptorInfoEXT{
         .type = vk::DescriptorType::eSampledImage,
-        .data = vk::ResourceDescriptorDataEXT{}.setPImage(&imageInfo)};
+        .data = vk::ResourceDescriptorDataEXT{.pImage = &imageInfo}};
 
     auto descriptor = std::vector<std::byte>(resources.descriptorSize);
 

@@ -223,14 +223,14 @@ auto Renderer::render(
         .imageLayout = vk::ImageLayout::eGeneral,
         .loadOp      = vk::AttachmentLoadOp::eClear,
         .storeOp     = vk::AttachmentStoreOp::eStore,
-        .clearValue  = vk::ClearColorValue{std::array{0.2f, 0.5f, 1.0f, 1.0f}}};
+        .clearValue  = {.color = {.float32 = std::array{0.2f, 0.5f, 1.0f, 1.0f}}}};
 
     auto renderingDepthAttachmentInfo = vk::RenderingAttachmentInfo{
         .imageView   = depth.view,
         .imageLayout = vk::ImageLayout::eGeneral,
         .loadOp      = vk::AttachmentLoadOp::eClear,
         .storeOp     = vk::AttachmentStoreOp::eDontCare,
-        .clearValue  = vk::ClearDepthStencilValue{.depth = 1.0f, .stencil = 0}};
+        .clearValue  = {.depthStencil = {.depth = 1.0f, .stencil = 0}}};
 
     auto renderingInfo =
         vk::RenderingInfo{

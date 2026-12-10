@@ -88,6 +88,7 @@ set_source_files_properties(
 target_compile_definitions(nienna PRIVATE
     VULKAN_HPP_HANDLE_ERROR_OUT_OF_DATE_AS_SUCCESS
     VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
+    VULKAN_HPP_NO_UNION_CONSTRUCTORS
 )
 
 target_include_directories(nienna PRIVATE
