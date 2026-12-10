@@ -91,9 +91,9 @@ VSOutput vertexMain(VSInput input)
 {
     VSOutput output;
 
-    FrameUniforms    frame        = *(FrameUniforms*)g_pc.frameUniforms;
+    FrameUniforms    frame        = *g_pc.frameUniforms;
     MeshInstanceData meshInstance =
-        ((MeshInstanceData*)g_pc.meshInstances)[g_pc.meshInstanceIndex];
+        g_pc.meshInstances[g_pc.meshInstanceIndex];
 
     float4 globalPos =
         mul(meshInstance.globalMatrix, float4(input.position, 1.0));
@@ -123,8 +123,8 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
 {
     PSOutput output;
 
-    FrameUniforms frame = *(FrameUniforms*)g_pc.frameUniforms;
-    MaterialData  mat   = ((MaterialData*)g_pc.materials)[g_pc.materialIndex];
+    FrameUniforms frame = *g_pc.frameUniforms;
+    MaterialData  mat   = g_pc.materials[g_pc.materialIndex];
 
     float3 N = normalize(input.normal);
 

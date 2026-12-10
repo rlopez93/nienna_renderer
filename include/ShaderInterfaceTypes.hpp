@@ -17,6 +17,8 @@ typealias vec4 = float4;
 typealias mat3 = float3x3;
 typealias mat4 = float4x4;
 
+typealias DevicePointer<T> = T*;
+
 #define NIENNA_CONST static const
 #define NIENNA_INIT(...)
 
@@ -38,6 +40,9 @@ using vec3 = glm::vec3;
 using vec4 = glm::vec4;
 using mat3 = glm::mat3;
 using mat4 = glm::mat4;
+
+template <typename T>
+using DevicePointer = u64;
 
 static_assert(std::numeric_limits<float>::is_iec559 && sizeof(float) == sizeof(u32));
 static_assert(sizeof(vec2) == vec2::length() * sizeof(float) && alignof(vec2) == alignof(float));
@@ -98,16 +103,6 @@ struct MeshInstanceData {
 
 enum class ViewMode : u32 { Shaded, Normals, Tangents, Wireframe, Metallic, Roughness, Bitangents, Emissive, Occlusion };
 
-struct PushData {
-    u64      frameUniforms     NIENNA_INIT(0u);
-    u64      meshInstances     NIENNA_INIT(0u);
-    u64      materials         NIENNA_INIT(0u);
-    u32      meshInstanceIndex NIENNA_INIT(0u);
-    u32      materialIndex     NIENNA_INIT(0u);
-    ViewMode viewMode          NIENNA_INIT(ViewMode::Shaded);
-    u32      pad               NIENNA_INIT(0u);
-};
-
 struct TextureTransformData {
     vec2  offset   NIENNA_INIT(0.0f, 0.0f);
     vec2  scale    NIENNA_INIT(1.0f, 1.0f);
@@ -163,6 +158,16 @@ struct MaterialData {
     TextureInfoData clearcoatTexture          NIENNA_INIT();
     TextureInfoData clearcoatRoughnessTexture NIENNA_INIT();
     TextureInfoData clearcoatNormalTexture    NIENNA_INIT();
+};
+
+struct PushData {
+    DevicePointer<FrameUniforms>    frameUniforms     NIENNA_INIT(0u);
+    DevicePointer<MeshInstanceData> meshInstances     NIENNA_INIT(0u);
+    DevicePointer<MaterialData>     materials         NIENNA_INIT(0u);
+    u32                             meshInstanceIndex NIENNA_INIT(0u);
+    u32                             materialIndex     NIENNA_INIT(0u);
+    ViewMode                        viewMode          NIENNA_INIT(ViewMode::Shaded);
+    u32                             pad               NIENNA_INIT(0u);
 };
 
 #if !defined(__SLANG__)
