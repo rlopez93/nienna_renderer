@@ -4,27 +4,11 @@ WIP C++26 real-time 3D renderer and glTF 2.0 viewer targeting Vulkan 1.4
 
 ## Current features
 
-* full Vulkan dynamic rendering pipeline
-  * frames in flight synchronized with a timeline semaphore
-  * swapchain recreation on window resize
-* basic glTF 2.0 scene loading
-  * node hierarchies with TRS transforms
-  * meshes with multiple primitives
-  * baseColorFactor/baseColorTexture, vertex colors, two UV sets
-  * texture samplers (wrap and filter modes)
-  * embedded and external images
-  * perspective and orthographic cameras, plus a default camera that frames the whole scene
-* glTF metallic-roughness BRDF, one directional light
-* simple debug views (normals, tangents, wireframe, metallic, roughness), cycled with `]`
+* Vulkan 1.4 dynamic rendering with descriptor heap, shader objects and unified image layouts
+* glTF 2.0 metallic-roughness PBR with normal, occlusion and emissive maps, alpha blending
+* debug views (normals, tangents, wireframe, material channels), cycled with `]`
 * puts triangles on screen
   * many of them, in fact
-
-## Planned features
-
-* support for multi-scene glTF files
-* camera movement
-* core glTF PBR support + KHR extensions
-* ImGui integration for on-screen debug UI
 
 ## Rendered with Nienna
 
@@ -95,7 +79,7 @@ From the repository root:
 ./build/debug/nienna [path/to/model.gltf] [path/to/shader.spv]
 ```
 
-With no arguments it loads the Duck from glTF-Sample-Assets and the default shader from `build/debug/_autogen/`. For a release build, pass the shader path, e.g. `build/release/_autogen/mesh_basepass.slang.spv`. Press `]` to cycle between the shaded, normals and wireframe views. Run with `--help` to list the arguments and their defaults.
+With no arguments it loads the Duck from glTF-Sample-Assets and the default shader from `build/debug/_autogen/`. For a release build, pass the shader path, e.g. `build/release/_autogen/mesh_basepass.slang.spv`. `]` cycles debug views, `F6` cycles glTF scenes, `Esc` quits. Run with `--help` to list the arguments and their defaults.
 
 ## Profile
 
