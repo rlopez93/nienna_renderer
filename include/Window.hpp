@@ -14,8 +14,9 @@ struct WindowDeleter {
 using Window = std::unique_ptr<SDL_Window, WindowDeleter>;
 
 auto createWindow(
-    int width,
-    int height) -> Window;
+    std::array<
+        int,
+        2> extent) -> Window;
 
 auto getFramebufferExtent(SDL_Window* window) -> vk::Extent2D;
 

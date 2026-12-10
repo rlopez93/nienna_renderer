@@ -11,6 +11,7 @@
 #include "Utility.hpp"
 #include "View.hpp"
 #include "Window.hpp"
+#include "vulkan/vulkan.hpp"
 
 #include <CLI/CLI.hpp>
 #include <SDL3/SDL_events.h>
@@ -131,7 +132,7 @@ auto main(
         return EXIT_FAILURE;
     }
 
-    auto window = createWindow(windowSize[0], windowSize[1]);
+    auto window = createWindow(windowSize);
 
     auto core = [enableValidationLayer] -> RenderCore {
         auto deviceExtensions = std::vector{

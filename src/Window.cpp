@@ -13,8 +13,9 @@ void WindowDeleter::operator()(SDL_Window* window) const
 }
 
 auto createWindow(
-    int width,
-    int height) -> Window
+    std::array<
+        int,
+        2> extent) -> Window
 {
 
 #define SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS 1
@@ -30,8 +31,8 @@ auto createWindow(
 
     auto window = SDL_CreateWindow(
         "Vulkan + SDL3",
-        width,
-        height,
+        extent[0],
+        extent[1],
         SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE);
     if (!window) {
         throw std::runtime_error{
