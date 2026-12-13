@@ -5,5 +5,6 @@
 struct FrameClock {
     std::chrono::steady_clock::time_point lastTick = std::chrono::steady_clock::now();
 
-    auto tick() -> float;
+    [[nodiscard]]
+    auto stepSeconds() -> float;
 };

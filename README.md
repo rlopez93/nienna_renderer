@@ -79,7 +79,7 @@ From the repository root:
 ./build/debug/nienna [path/to/model.gltf] [path/to/shader.spv]
 ```
 
-With no arguments it loads the Duck from glTF-Sample-Assets and the default shader from `build/debug/_autogen/`. For a release build, pass the shader path, e.g. `build/release/_autogen/mesh_basepass.slang.spv`. `]` cycles debug views, `F6` cycles glTF scenes, `Esc` quits. Run with `--help` to list the arguments and their defaults.
+With no arguments it loads the Duck from glTF-Sample-Assets and the default shader from `build/debug/_autogen/`. For a release build, pass the shader path, e.g. `build/release/_autogen/mesh_basepass.slang.spv`. `]` cycles debug views, `F6` cycles glTF scenes, `C` cycles cameras. Click to capture the mouse and look around, `Esc` releases it, `W`/`A`/`S`/`D` move and `Q`/`E` go down and up. Run with `--help` to list the arguments and their defaults.
 
 ## Profile
 

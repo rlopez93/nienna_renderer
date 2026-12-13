@@ -15,6 +15,7 @@
 
 #include <CLI/CLI.hpp>
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_mouse.h>
 #include <imgui.h>
 #include <tracy/Tracy.hpp>
 
@@ -26,6 +27,7 @@
 #include <cstdlib>
 #include <fmt/format.h>
 #include <limits>
+#include <numbers>
 #include <optional>
 #include <string_view>
 
@@ -59,6 +61,31 @@ auto makeView(CameraInstance const& instance) -> View
                 .translation = instance.translation,
                 .rotation    = instance.rotation,
             },
+    };
+}
+
+// `move` is {right, up, forward} in camera axes, except `up`, which is world up.
+// `look` is yaw about world +Y and pitch about the camera's X, in radians; pitch stays
+// within ±90°.
+auto moveFlyCamera(
+    RigidTransform const& pose,
+    glm::vec3             move,
+    glm::vec2             look) -> RigidTransform
+{
+    auto const forward = pose.rotation * glm::vec3{0.0f, 0.0f, -1.0f};
+    auto const pitch   = std::asin(std::clamp(forward.y, -1.0f, 1.0f));
+    auto const limit   = std::numbers::pi_v<float> / 2.0f;
+
+    auto const pitchStep = std::clamp(look.y, -limit - pitch, limit - pitch);
+    auto const yawTurn   = glm::angleAxis(look.x, glm::vec3{0.0f, 1.0f, 0.0f});
+    auto const pitchTurn = glm::angleAxis(pitchStep, glm::vec3{1.0f, 0.0f, 0.0f});
+
+    // Yaw in the world frame and pitch in the camera's own, so the horizon stays level.
+    return RigidTransform{
+        .translation = pose.translation
+                     + pose.rotation * glm::vec3{move.x, 0.0f, -move.z}
+                     + glm::vec3{0.0f, move.y, 0.0f},
+        .rotation    = glm::normalize(yawTurn * pose.rotation * pitchTurn),
     };
 }
 
@@ -191,7 +218,9 @@ auto main(
 
     auto const asset = getAsset(gltfPath);
 
-    auto sceneIndex = asset.defaultScene;
+    auto sceneIndex  = asset.defaultScene;
+    auto cameraIndex = std::uint32_t{0};
+    auto flyPose     = std::optional<RigidTransform>{};
 
     auto deviceAsset = [&asset, &core] -> DeviceAsset {
         auto uploadCmd =
@@ -200,12 +229,31 @@ auto main(
     }();
 
     auto const mappings = std::vector<KeyMapping>{
-        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_ESCAPE},
-         .action = "quit"},
         {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_RIGHTBRACKET},
          .action = "cycle_view_mode"},
         {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_F6},
          .action = "cycle_scene"},
+        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_C},
+         .action = "cycle_camera"},
+        {.key    = {.kind = InputKey::Kind::MouseButton, .code = SDL_BUTTON_LEFT},
+         .action = "capture_mouse"},
+        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_ESCAPE},
+         .action = "release_mouse"},
+        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_W},
+         .action = "move_forward"},
+        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_S},
+         .action = "move_forward",
+         .scale  = -1.0f},
+        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_D},
+         .action = "move_right"},
+        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_A},
+         .action = "move_right",
+         .scale  = -1.0f},
+        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_E},
+         .action = "move_up"},
+        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_Q},
+         .action = "move_up",
+         .scale  = -1.0f},
     };
 
     auto input   = InputState{};
@@ -224,7 +272,8 @@ auto main(
             break;
         }
 
-        accFrameTime += frameClock.tick();
+        auto const dt = frameClock.stepSeconds();
+        accFrameTime += dt;
 
         {
             ZoneScopedN("events");
@@ -252,25 +301,25 @@ auto main(
 
         actions.update(input, mappings);
 
-        auto const started = [&actions](std::string_view action) -> bool {
-            auto const* value = actions.find(action);
-            return value && value->started;
-        };
-
-        if (started("quit")) {
-            // queue quit?
-            running = false;
+        if (actions.started("capture_mouse")) {
+            SDL_SetWindowRelativeMouseMode(window.get(), true);
         }
 
-        if (started("cycle_view_mode")) {
+        if (actions.started("release_mouse")) {
+            SDL_SetWindowRelativeMouseMode(window.get(), false);
+        }
+
+        if (actions.started("cycle_view_mode")) {
             // queue view mode cycle?
             renderer.cycleViewMode();
         }
 
-        if (started("cycle_scene") && !asset.scenes.empty()) {
+        if (actions.started("cycle_scene") && !asset.scenes.empty()) {
             // queue scene change?
             sceneIndex =
                 (sceneIndex + 1) % static_cast<std::uint32_t>(asset.scenes.size());
+            cameraIndex = 0;
+            flyPose.reset();
         }
 
         auto const extent = presentation.swapchain.extent();
@@ -286,7 +335,35 @@ auto main(
             return result;
         }();
 
-        auto const view = makeView(scene.cameraInstances.front());
+        if (actions.started("cycle_camera")) {
+            cameraIndex = (cameraIndex + 1)
+                        % static_cast<std::uint32_t>(scene.cameraInstances.size());
+            flyPose.reset();
+        }
+
+        auto view = makeView(scene.cameraInstances[cameraIndex]);
+
+        if (!flyPose) {
+            flyPose = view.pose;
+        }
+
+        // One scene diagonal per second, so models of any size take the same time to
+        // cross.
+        auto const speed = glm::length(scene.bounds.max - scene.bounds.min) * dt;
+        auto const move =
+            glm::vec3{
+                actions.axis("move_right"),
+                actions.axis("move_up"),
+                actions.axis("move_forward")}
+            * speed;
+
+        auto const lookSensitivity = glm::radians(0.2f);
+        auto const look            = SDL_GetWindowRelativeMouseMode(window.get())
+                                       ? -input.mouse.delta * lookSensitivity
+                                       : glm::vec2{0.0f};
+
+        flyPose   = moveFlyCamera(*flyPose, move, look);
+        view.pose = *flyPose;
 
         if (!renderer.beginFrame()) {
             continue;
