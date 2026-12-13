@@ -8,8 +8,12 @@ auto ActionState::update(
     values.clear();
 
     for (auto const& mapping : mappings) {
-        auto& value     = values[mapping.action];
-        value.triggered = value.triggered || input.isDown(mapping.key);
+        auto& value = values[mapping.action];
+
+        if (input.isDown(mapping.key)) {
+            value.triggered = true;
+            value.strength += mapping.scale;
+        }
     }
 
     for (auto& [action, value] : values) {
@@ -26,4 +30,18 @@ auto ActionState::find(std::string_view action) const -> ActionValue const*
     auto const it = values.find(action);
 
     return it != values.end() ? &it->second : nullptr;
+}
+
+auto ActionState::started(std::string_view action) const -> bool
+{
+    auto const* value = find(action);
+
+    return value && value->started;
+}
+
+auto ActionState::axis(std::string_view action) const -> float
+{
+    auto const* value = find(action);
+
+    return value ? value->strength : 0.0f;
 }

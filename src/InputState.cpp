@@ -8,6 +8,8 @@ auto InputState::beginFrame() -> void
         state.pressed  = false;
         state.released = false;
     }
+
+    mouse.delta = glm::vec2{0.0f};
 }
 
 auto InputState::processEvent(SDL_Event const& event) -> void
@@ -44,6 +46,10 @@ auto InputState::processEvent(SDL_Event const& event) -> void
         state.released = true;
         break;
     }
+
+    case SDL_EVENT_MOUSE_MOTION:
+        mouse.delta += glm::vec2{event.motion.xrel, event.motion.yrel};
+        break;
 
     default:
         break;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <glm/ext/vector_float2.hpp>
+
 #include <compare>
 #include <cstdint>
 #include <map>
@@ -21,8 +23,13 @@ struct KeyState {
     bool released = false;
 };
 
+struct MouseState {
+    glm::vec2 delta{0.0f};
+};
+
 struct InputState {
     std::map<InputKey, KeyState> keys;
+    MouseState                   mouse;
 
     auto beginFrame() -> void;
 
