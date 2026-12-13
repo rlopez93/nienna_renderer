@@ -7,6 +7,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+#include "Animation.hpp"
 #include "Camera.hpp"
 #include "Geometry.hpp"
 #include "Light.hpp"
@@ -42,4 +43,6 @@ struct Asset {
 
     std::vector<Camera> cameras;
     std::vector<Light>  lights;
+
+    std::vector<Animation> animations;
 };
