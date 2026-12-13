@@ -33,11 +33,11 @@ auto computeLocalAABB(std::span<Vertex const> const vertices) -> AABB
     return localAABB;
 }
 
-auto makeLocalTransform(Node const& node) -> glm::mat4
+auto makeLocalTransform(TRS const& trs) -> glm::mat4
 {
-    auto const t = glm::translate(glm::mat4{1.0f}, node.translation);
-    auto const r = glm::mat4_cast(node.rotation);
-    auto const s = glm::scale(glm::mat4{1.0f}, node.scale);
+    auto const t = glm::translate(glm::mat4{1.0f}, trs.translation);
+    auto const r = glm::mat4_cast(trs.rotation);
+    auto const s = glm::scale(glm::mat4{1.0f}, trs.scale);
 
     return t * r * s;
 }
@@ -64,7 +64,7 @@ auto visitNode(
     glm::mat4 const& parentGlobalTransform) -> void
 {
     auto const& node            = asset.nodes[nodeIndex];
-    auto const  globalTransform = parentGlobalTransform * makeLocalTransform(node);
+    auto const  globalTransform = parentGlobalTransform * makeLocalTransform(node.trs);
 
     if (node.cameraIndex) {
         scene.cameraInstances.push_back(

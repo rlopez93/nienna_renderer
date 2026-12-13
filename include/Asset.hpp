@@ -11,6 +11,7 @@
 #include "Geometry.hpp"
 #include "Light.hpp"
 #include "Material.hpp"
+#include "TRS.hpp"
 #include "Texture.hpp"
 
 struct SceneRoots {
@@ -18,9 +19,7 @@ struct SceneRoots {
 };
 
 struct Node {
-    glm::vec3 translation{0.0f};
-    glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
-    glm::vec3 scale{1.0f};
+    TRS trs;
 
     std::optional<std::uint32_t> meshIndex;
     std::optional<std::uint32_t> cameraIndex;

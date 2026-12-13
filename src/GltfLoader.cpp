@@ -779,9 +779,11 @@ auto loadNodes(
 
         auto const visitor = overloads{
             [&node](fastgltf::TRS const& trs) -> void {
-                node.translation = toGlm(trs.translation);
-                node.rotation    = toGlm(trs.rotation);
-                node.scale       = toGlm(trs.scale);
+                node.trs = TRS{
+                    .translation = toGlm(trs.translation),
+                    .rotation    = toGlm(trs.rotation),
+                    .scale       = toGlm(trs.scale),
+                };
             },
             [](fastgltf::math::fmat4x4 const&) -> void {
                 throw std::runtime_error{"node transform not TRS"};
