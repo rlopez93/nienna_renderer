@@ -338,11 +338,10 @@ auto main(
                 trs.push_back(node.trs);
             }
 
-            if (!asset.animations.empty()) {
-                auto const& animation = asset.animations.front();
-                auto const  looped    = animation.duration > 0.0f
-                                          ? std::fmod(animationTime, animation.duration)
-                                          : 0.0f;
+            for (auto const& animation : asset.animations) {
+                auto const looped = animation.duration > 0.0f
+                                      ? std::fmod(animationTime, animation.duration)
+                                      : 0.0f;
 
                 animation.sample(looped, trs);
             }
