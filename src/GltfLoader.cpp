@@ -759,21 +759,13 @@ auto loadAnimations(
     };
 
     for (auto const& gltfAnimation : gltfAsset.animations) {
-        auto channels = std::vector<AnimationChannel>{};
-        auto duration = 0.0f;
+        auto samplers = std::vector<AnimationSampler>{};
+        samplers.reserve(gltfAnimation.samplers.size());
 
-        for (auto const& gltfChannel : gltfAnimation.channels) {
-            if (!gltfChannel.nodeIndex
-                || gltfChannel.path == fastgltf::AnimationPath::Weights) {
-                continue;
-            }
-
-            auto const& gltfSampler = gltfAnimation.samplers[gltfChannel.samplerIndex];
+        for (auto const& gltfSampler : gltfAnimation.samplers) {
             auto const& inputAccessor = gltfAsset.accessors[gltfSampler.inputAccessor];
             auto const& outputAccessor =
                 gltfAsset.accessors[gltfSampler.outputAccessor];
-
-            auto const path = mapPath(gltfChannel.path);
 
             auto times = std::vector<float>{};
             times.reserve(inputAccessor.count);
@@ -786,7 +778,7 @@ auto loadAnimations(
             auto values =
                 std::variant<std::vector<glm::vec3>, std::vector<glm::quat>>{};
 
-            if (path == AnimationPath::Rotation) {
+            if (outputAccessor.type == fastgltf::AccessorType::Vec4) {
                 auto rotations = std::vector<glm::quat>{};
                 rotations.reserve(outputAccessor.count);
 
@@ -798,7 +790,7 @@ auto loadAnimations(
                     });
 
                 values = std::move(rotations);
-            } else {
+            } else if (outputAccessor.type == fastgltf::AccessorType::Vec3) {
                 auto vectors = std::vector<glm::vec3>{};
                 vectors.reserve(outputAccessor.count);
 
@@ -810,22 +802,44 @@ auto loadAnimations(
                     });
 
                 values = std::move(vectors);
+            } else {
+                throw std::runtime_error{"animation sampler output unsupported"};
             }
 
-            duration = std::max(duration, times.back());
-
-            channels.push_back(
-                AnimationChannel{
-                    .nodeIndex     = static_cast<std::uint32_t>(*gltfChannel.nodeIndex),
-                    .path          = path,
+            samplers.push_back(
+                AnimationSampler{
                     .interpolation = mapInterpolation(gltfSampler.interpolation),
                     .times         = std::move(times),
                     .values        = std::move(values),
                 });
         }
 
+        auto channels = std::vector<AnimationChannel>{};
+        channels.reserve(gltfAnimation.channels.size());
+
+        auto duration = 0.0f;
+
+        for (auto const& gltfChannel : gltfAnimation.channels) {
+            if (!gltfChannel.nodeIndex
+                || gltfChannel.path == fastgltf::AnimationPath::Weights) {
+                continue;
+            }
+
+            duration =
+                std::max(duration, samplers[gltfChannel.samplerIndex].times.back());
+
+            channels.push_back(
+                AnimationChannel{
+                    .nodeIndex = static_cast<std::uint32_t>(*gltfChannel.nodeIndex),
+                    .path      = mapPath(gltfChannel.path),
+                    .samplerIndex =
+                        static_cast<std::uint32_t>(gltfChannel.samplerIndex),
+                });
+        }
+
         asset.animations.push_back(
             Animation{
+                .samplers = std::move(samplers),
                 .channels = std::move(channels),
                 .duration = duration,
             });

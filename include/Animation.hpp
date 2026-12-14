@@ -11,9 +11,7 @@ enum class AnimationInterpolation { Step, Linear, CubicSpline };
 
 enum class AnimationPath { Translation, Rotation, Scale };
 
-struct AnimationChannel {
-    std::uint32_t          nodeIndex     = 0u;
-    AnimationPath          path          = AnimationPath::Translation;
+struct AnimationSampler {
     AnimationInterpolation interpolation = AnimationInterpolation::Linear;
 
     std::vector<float> times;
@@ -22,7 +20,14 @@ struct AnimationChannel {
     std::variant<std::vector<glm::vec3>, std::vector<glm::quat>> values;
 };
 
+struct AnimationChannel {
+    std::uint32_t nodeIndex    = 0u;
+    AnimationPath path         = AnimationPath::Translation;
+    std::uint32_t samplerIndex = 0u;
+};
+
 struct Animation {
+    std::vector<AnimationSampler> samplers;
     std::vector<AnimationChannel> channels;
     float                         duration = 0.0f;
 };
