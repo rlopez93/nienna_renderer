@@ -126,7 +126,10 @@ Renderer::Renderer(
         frames.push_back(
             FrameResources{
                 .command = Command{core.device, vk::CommandPoolCreateFlags{}},
-                .upload  = UploadBuffer{},
+                .frameUniforms =
+                    FrameSlotBuffer<FrameUniforms>{core.device, core.allocator},
+                .meshInstances =
+                    FrameSlotBuffer<MeshInstanceData>{core.device, core.allocator},
             });
     }
 }
@@ -214,23 +217,9 @@ auto Renderer::render(
             });
     }
 
-    auto const rangeSizes = std::array{
-        sizeof(FrameUniforms),
-        sizeof(MeshInstanceData) * meshInstances.size(),
-    };
-
-    auto uploadBytes = vk::DeviceSize{0u};
-    for (auto const size : rangeSizes) {
-        uploadBytes += alignUp(size, UploadBuffer::kAlignment);
-    }
-
-    auto& upload = frame().upload;
-    upload.reserve(core.device, core.allocator, uploadBytes);
-
-    auto const frameUniformsRange =
-        upload.upload(std::as_bytes(std::span{&frameUniforms, 1uz}));
-    auto const meshInstancesRange =
-        upload.upload(std::as_bytes(std::span{meshInstances}));
+    auto const frameUniformsAddress =
+        frame().frameUniforms.write(std::span{&frameUniforms, 1uz});
+    auto const meshInstancesAddress = frame().meshInstances.write(meshInstances);
 
     auto const swapchainBarrier = vk::ImageMemoryBarrier2{
         .srcStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
@@ -258,9 +247,8 @@ auto Renderer::render(
         .target        = *presentation.swapchain.nextImageView(),
         .extent        = presentation.swapchain.extent(),
         .frameSlot     = ring.slot(),
-        .upload        = upload,
-        .frameUniforms = frameUniformsRange,
-        .meshInstances = meshInstancesRange,
+        .frameUniforms = frameUniformsAddress,
+        .meshInstances = meshInstancesAddress,
         .viewMode      = viewMode,
     };
 

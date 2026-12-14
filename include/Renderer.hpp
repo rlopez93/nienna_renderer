@@ -12,9 +12,9 @@
 #include "Command.hpp"
 #include "ForwardRenderer.hpp"
 #include "FrameRing.hpp"
+#include "FrameSlotBuffer.hpp"
 #include "NullRenderer.hpp"
 #include "RendererConfig.hpp"
-#include "UploadBuffer.hpp"
 #include "ViewMode.hpp"
 
 struct DeviceAsset;
@@ -60,11 +60,12 @@ struct Renderer {
     std::unique_ptr<std::remove_pointer_t<TracyVkCtx>, TracyContextDeleter>
         tracyContext;
 
-    // Renderer's per-slot command buffer and upload buffer; a scene renderer's per-slot
-    // data stays in that renderer.
+    // Renderer's per-slot command buffer and per-frame buffers; a scene renderer's
+    // per-slot data stays in that renderer.
     struct FrameResources {
-        Command      command;
-        UploadBuffer upload;
+        Command                           command;
+        FrameSlotBuffer<FrameUniforms>    frameUniforms;
+        FrameSlotBuffer<MeshInstanceData> meshInstances;
 
         auto cmd() -> vk::raii::CommandBuffer&
         {

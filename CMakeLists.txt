@@ -45,7 +45,6 @@ add_executable(nienna
     src/Shader.cpp
     src/Surface.cpp
     src/Swapchain.cpp
-    src/UploadBuffer.cpp
     src/Utility.cpp
     src/VertexPacking.cpp
     src/Window.cpp

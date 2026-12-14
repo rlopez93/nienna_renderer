@@ -4,7 +4,6 @@
 
 #include <vulkan/vulkan_raii.hpp>
 
-#include "UploadBuffer.hpp"
 #include "ViewMode.hpp"
 
 // What the Renderer hands a path to record one frame; valid only during that call, owns
@@ -17,10 +16,9 @@ struct FrameRecording {
     // The ring has waited on this slot.
     std::uint32_t frameSlot;
 
-    // This slot's; already holds the two ranges below.
-    UploadBuffer& upload;
-    UploadRange   frameUniforms;
-    UploadRange   meshInstances;
+    // This slot's buffers, already written for this frame.
+    vk::DeviceAddress frameUniforms;
+    vk::DeviceAddress meshInstances;
 
     ViewMode viewMode;
 };

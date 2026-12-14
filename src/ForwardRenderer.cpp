@@ -5,7 +5,6 @@
 #include "FrameRecording.hpp"
 #include "RenderCore.hpp"
 #include "Scene.hpp"
-#include "UploadBuffer.hpp"
 #include "Utility.hpp"
 #include "View.hpp"
 #include "ViewMode.hpp"
@@ -212,8 +211,8 @@ auto ForwardRenderer::record(
             | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA});
 
     auto const pushData = PushData{
-        .frameUniforms = frame.frameUniforms.address,
-        .meshInstances = frame.meshInstances.address,
+        .frameUniforms = frame.frameUniforms,
+        .meshInstances = frame.meshInstances,
         .materials     = core.device.handle.getBufferAddress(
             vk::BufferDeviceAddressInfo{.buffer = *deviceAsset.materialsSSBO}),
         .viewMode = frame.viewMode};
