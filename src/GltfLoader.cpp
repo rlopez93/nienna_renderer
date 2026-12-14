@@ -6,7 +6,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <initializer_list>
 #include <limits>
 #include <numbers>
@@ -470,19 +469,13 @@ auto generateTangents(
 
     auto const cornerCount = indices.size();
     auto       remap       = std::vector<std::uint32_t>(cornerCount);
-    auto const vertexCount = meshopt_generateVertexRemapCustom(
+    auto const vertexCount = meshopt_generateVertexRemap(
         remap.data(),
         nullptr,
         cornerCount,
-        glm::value_ptr(primitive.vertices.front().position),
+        primitive.vertices.data(),
         cornerCount,
-        sizeof(Vertex),
-        [](void* const context, unsigned int const lhs, unsigned int const rhs) -> int {
-            auto const& vertices = static_cast<Primitive const*>(context)->vertices;
-
-            return std::memcmp(&vertices[lhs], &vertices[rhs], sizeof(Vertex)) == 0;
-        },
-        &primitive);
+        sizeof(Vertex));
 
     auto remappedVertices = std::vector<Vertex>(vertexCount);
     meshopt_remapVertexBuffer(
