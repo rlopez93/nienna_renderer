@@ -23,6 +23,7 @@ file(GLOB IMGUI_SOURCES third_party/imgui/*.cpp)
 add_executable(nienna
     src/AABB.cpp
     src/Allocator.cpp
+    src/Animation.cpp
     src/Command.cpp
     src/DescriptorHeap.cpp
     src/DepthTarget.cpp

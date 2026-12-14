@@ -1,11 +1,14 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <variant>
 #include <vector>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
+
+#include "TRS.hpp"
 
 enum class AnimationInterpolation { Step, Linear, CubicSpline };
 
@@ -30,4 +33,8 @@ struct Animation {
     std::vector<AnimationSampler> samplers;
     std::vector<AnimationChannel> channels;
     float                         duration = 0.0f;
+
+    auto sample(
+        float const          time,
+        std::span<TRS> const trs) const -> void;
 };
