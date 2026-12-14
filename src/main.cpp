@@ -329,7 +329,14 @@ auto main(
         auto const scene = [&asset, sceneIndex, aspect] -> Scene {
             ZoneScopedN("update");
 
-            auto result = buildScene(asset, sceneIndex);
+            auto trs = std::vector<TRS>{};
+            trs.reserve(asset.nodes.size());
+
+            for (auto const& node : asset.nodes) {
+                trs.push_back(node.trs);
+            }
+
+            auto result = buildScene(asset, sceneIndex, trs);
             addDefaultCameraInstance(result, aspect);
 
             return result;

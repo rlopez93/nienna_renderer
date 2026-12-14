@@ -58,13 +58,15 @@ auto makeCameraInstance(
 }
 
 auto visitNode(
-    Scene&           scene,
-    Asset const&     asset,
-    std::uint32_t    nodeIndex,
-    glm::mat4 const& parentGlobalTransform) -> void
+    Scene&               scene,
+    Asset const&         asset,
+    std::span<TRS const> trs,
+    std::uint32_t        nodeIndex,
+    glm::mat4 const&     parentGlobalTransform) -> void
 {
-    auto const& node            = asset.nodes[nodeIndex];
-    auto const  globalTransform = parentGlobalTransform * makeLocalTransform(node.trs);
+    auto const& node = asset.nodes[nodeIndex];
+    auto const  globalTransform =
+        parentGlobalTransform * makeLocalTransform(trs[nodeIndex]);
 
     if (node.cameraIndex) {
         scene.cameraInstances.push_back(
@@ -125,15 +127,16 @@ auto visitNode(
     }
 
     for (auto const childIndex : node.childNodeIndices) {
-        visitNode(scene, asset, childIndex, globalTransform);
+        visitNode(scene, asset, trs, childIndex, globalTransform);
     }
 }
 
 } // namespace
 
 auto buildScene(
-    Asset const&        asset,
-    std::uint32_t const sceneIndex) -> Scene
+    Asset const&         asset,
+    std::uint32_t const  sceneIndex,
+    std::span<TRS const> trs) -> Scene
 {
     ZoneScoped;
 
@@ -144,7 +147,7 @@ auto buildScene(
     }
 
     for (auto const rootIndex : asset.scenes[sceneIndex].rootNodeIndices) {
-        visitNode(scene, asset, rootIndex, glm::mat4{1.0f});
+        visitNode(scene, asset, trs, rootIndex, glm::mat4{1.0f});
     }
 
     return scene;
