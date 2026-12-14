@@ -264,6 +264,7 @@ auto main(
     auto const startTime       = std::chrono::steady_clock::now();
     auto       frameClock      = FrameClock{};
     auto       accFrameTime    = 0.0f;
+    auto       animationTime   = 0.0f;
     auto       accFrameCount   = std::uint64_t{0};
     auto       fps             = std::optional<double>{};
 
@@ -274,6 +275,7 @@ auto main(
 
         auto const dt = frameClock.stepSeconds();
         accFrameTime += dt;
+        animationTime += dt;
 
         {
             ZoneScopedN("events");
@@ -326,7 +328,7 @@ auto main(
         auto const aspect =
             static_cast<float>(extent.width) / static_cast<float>(extent.height);
 
-        auto const scene = [&asset, sceneIndex, aspect] -> Scene {
+        auto const scene = [&asset, animationTime, sceneIndex, aspect] -> Scene {
             ZoneScopedN("update");
 
             auto trs = std::vector<TRS>{};
@@ -334,6 +336,15 @@ auto main(
 
             for (auto const& node : asset.nodes) {
                 trs.push_back(node.trs);
+            }
+
+            if (!asset.animations.empty()) {
+                auto const& animation = asset.animations.front();
+                auto const  looped    = animation.duration > 0.0f
+                                          ? std::fmod(animationTime, animation.duration)
+                                          : 0.0f;
+
+                animation.sample(looped, trs);
             }
 
             auto result = buildScene(asset, sceneIndex, trs);
