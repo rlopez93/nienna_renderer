@@ -238,10 +238,6 @@ auto decodeImage(
                 throw std::runtime_error{"image URI unsupported"};
             }
 
-            if (uri.fileByteOffset != 0u) {
-                throw std::runtime_error{"image URI offset"};
-            }
-
             auto const path = (directory / uri.uri.fspath()).string();
 
             auto width    = 0;
@@ -601,7 +597,13 @@ auto loadMeshes(
             primitives.push_back(std::move(primitive));
         }
 
-        asset.meshes.push_back(Mesh{.primitives = std::move(primitives)});
+        asset.meshes.push_back(
+            Mesh{
+                .primitives = std::move(primitives),
+                .weights    = std::vector<float>(
+                    gltfMesh.weights.begin(),
+                    gltfMesh.weights.end()),
+            });
     }
 }
 
@@ -694,6 +696,10 @@ auto loadNodes(
     };
 
     for (auto const& gltfNode : gltfAsset.nodes) {
+        if (!gltfNode.weights.empty()) {
+            throw std::runtime_error{"node weights unsupported"};
+        }
+
         auto childNodeIndices = std::vector<std::uint32_t>{};
         childNodeIndices.reserve(gltfNode.children.size());
 
@@ -731,7 +737,7 @@ auto loadAnimations(
         case fastgltf::AnimationPath::Scale:
             return AnimationPath::Scale;
         case fastgltf::AnimationPath::Weights:
-            break;
+            return AnimationPath::Weights;
         }
 
         throw std::runtime_error{"unsupported animation path"};
@@ -769,8 +775,10 @@ auto loadAnimations(
                 inputAccessor,
                 [&times](float const time) -> void { times.push_back(time); });
 
-            auto values =
-                std::variant<std::vector<glm::vec3>, std::vector<glm::quat>>{};
+            auto values = std::variant<
+                std::vector<glm::vec3>,
+                std::vector<glm::quat>,
+                std::vector<float>>{};
 
             if (outputAccessor.type == fastgltf::AccessorType::Vec4) {
                 auto rotations = std::vector<glm::quat>{};
@@ -797,7 +805,21 @@ auto loadAnimations(
 
                 values = std::move(vectors);
             } else {
-                throw std::runtime_error{"animation sampler output unsupported"};
+                if (outputAccessor.componentType != fastgltf::ComponentType::Float) {
+                    throw std::runtime_error{"non-float weights output unsupported"};
+                }
+
+                auto weights = std::vector<float>{};
+                weights.reserve(outputAccessor.count);
+
+                fastgltf::iterateAccessor<float>(
+                    gltfAsset,
+                    outputAccessor,
+                    [&weights](float const weight) -> void {
+                        weights.push_back(weight);
+                    });
+
+                values = std::move(weights);
             }
 
             samplers.push_back(
@@ -814,9 +836,14 @@ auto loadAnimations(
         auto duration = 0.0f;
 
         for (auto const& gltfChannel : gltfAnimation.channels) {
-            if (!gltfChannel.nodeIndex
-                || gltfChannel.path == fastgltf::AnimationPath::Weights) {
+            if (!gltfChannel.nodeIndex) {
                 continue;
+            }
+
+            if (gltfChannel.path == fastgltf::AnimationPath::Weights
+                && samplers[gltfChannel.samplerIndex].interpolation
+                       != AnimationInterpolation::Linear) {
+                throw std::runtime_error{"weights interpolation unsupported"};
             }
 
             duration =

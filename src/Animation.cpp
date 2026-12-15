@@ -55,10 +55,12 @@ auto Animation::sample(
                         case AnimationPath::Scale:
                             return target.scale;
                         case AnimationPath::Rotation:
+                        case AnimationPath::Weights:
                             break;
                         }
 
-                        throw std::runtime_error{"rotation path with vec3 values"};
+                        throw std::runtime_error{
+                            "vec3 values on a rotation or weights path"};
                     }();
 
                     switch (sampler.interpolation) {
@@ -94,6 +96,24 @@ auto Animation::sample(
                             + h11 * td * values[3 * upper]);
                         break;
                     }
+                },
+                [&target, &sampler, lower, upper, t](
+                    std::vector<float> const& values) -> void {
+                    auto const count = target.weights.size();
+
+                    switch (sampler.interpolation) {
+                    case AnimationInterpolation::Linear:
+                        for (auto const j : std::views::iota(0uz, count)) {
+                            target.weights[j] = (1.0f - t) * values[lower * count + j]
+                                              + t * values[upper * count + j];
+                        }
+                        return;
+                    case AnimationInterpolation::Step:
+                    case AnimationInterpolation::CubicSpline:
+                        break;
+                    }
+
+                    throw std::runtime_error{"weights interpolation unsupported"};
                 },
             });
     }

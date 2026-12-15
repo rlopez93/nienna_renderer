@@ -343,6 +343,9 @@ auto main(
                         .translation = node.translation,
                         .rotation    = node.rotation,
                         .scale       = node.scale,
+                        .weights     = node.meshIndex
+                                         ? asset.meshes[*node.meshIndex].weights
+                                         : std::vector<float>{},
                     });
             }
 

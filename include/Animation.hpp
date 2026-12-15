@@ -12,15 +12,18 @@
 
 enum class AnimationInterpolation { Step, Linear, CubicSpline };
 
-enum class AnimationPath { Translation, Rotation, Scale };
+enum class AnimationPath { Translation, Rotation, Scale, Weights };
 
 struct AnimationSampler {
     AnimationInterpolation interpolation = AnimationInterpolation::Linear;
 
     std::vector<float> times;
 
-    // One value per time, or three (in-tangent, value, out-tangent) for CubicSpline.
-    std::variant<std::vector<glm::vec3>, std::vector<glm::quat>> values;
+    // One value per time, or three (in-tangent, value, out-tangent) for CubicSpline;
+    // weights hold one value per morph target per time, keyframe k's first at k ·
+    // target count.
+    std::variant<std::vector<glm::vec3>, std::vector<glm::quat>, std::vector<float>>
+        values;
 };
 
 struct AnimationChannel {
