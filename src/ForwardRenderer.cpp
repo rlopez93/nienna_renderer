@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <limits>
 #include <numeric>
+#include <ranges>
 #include <vector>
 
 namespace
@@ -28,12 +29,13 @@ auto transparentDrawOrder(
     glm::vec3 const&             viewPosition,
     glm::vec3 const&             viewForward) -> std::vector<std::uint32_t>
 {
-    auto depths = std::vector<float>{};
-    depths.reserve(draws.size());
-
-    for (auto const& draw : draws) {
-        depths.push_back(glm::dot(draw.globalBoundsCenter - viewPosition, viewForward));
-    }
+    auto const depths =
+        draws
+        | std::views::transform(
+            [&viewPosition, &viewForward](DrawItem const& draw) -> float {
+                return glm::dot(draw.globalBoundsCenter - viewPosition, viewForward);
+            })
+        | std::ranges::to<std::vector>();
 
     auto order = std::vector<std::uint32_t>(depths.size());
     std::ranges::iota(order, 0u);

@@ -206,16 +206,17 @@ auto Renderer::render(
         .exposure         = kExposure,
     };
 
-    auto meshInstances = std::vector<MeshInstanceData>{};
-    meshInstances.reserve(scene.meshInstances.size());
-    for (auto const& meshInstance : scene.meshInstances) {
-        meshInstances.push_back(
-            MeshInstanceData{
-                .globalMatrix = meshInstance.globalMatrix,
-                .normalMatrix =
-                    glm::inverseTranspose(glm::mat3{meshInstance.globalMatrix}),
-            });
-    }
+    auto const meshInstances =
+        scene.meshInstances
+        | std::views::transform(
+            [](MeshInstance const& meshInstance) -> MeshInstanceData {
+                return MeshInstanceData{
+                    .globalMatrix = meshInstance.globalMatrix,
+                    .normalMatrix =
+                        glm::inverseTranspose(glm::mat3{meshInstance.globalMatrix}),
+                };
+            })
+        | std::ranges::to<std::vector>();
 
     auto const frameUniformsAddress =
         frame().frameUniforms.write(std::span{&frameUniforms, 1uz});
