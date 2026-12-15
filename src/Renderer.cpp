@@ -59,8 +59,8 @@ auto makeViewProjectionMatrix(
     float       viewportAspect) -> glm::mat4
 {
     auto const viewMatrix = glm::inverse(
-        glm::translate(glm::mat4{1.0f}, view.pose.translation)
-        * glm::mat4_cast(view.pose.rotation));
+        glm::translate(glm::mat4{1.0f}, view.translation)
+        * glm::mat4_cast(view.rotation));
 
     auto projection = view.projection.visit(
         overloads{
@@ -198,7 +198,7 @@ auto Renderer::render(
 
     auto const frameUniforms = FrameUniforms{
         .viewProjectionMatrix = makeViewProjectionMatrix(view, viewportAspect),
-        .viewPosition         = view.pose.translation,
+        .viewPosition         = view.translation,
         .directionalLight = DirectionalLight{.intensity = std::numbers::pi_v<float>},
         .pointLight       = PointLight{},
         .ambientColor     = kAmbientColor,

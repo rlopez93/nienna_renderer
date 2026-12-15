@@ -227,12 +227,10 @@ auto ForwardRenderer::record(
     frame.cmd.setColorBlendEnableEXT(0, vk::True);
     frame.cmd.setDepthWriteEnable(vk::False);
 
-    auto const viewForward = view.pose.rotation * glm::vec3{0.0f, 0.0f, -1.0f};
+    auto const viewForward = view.rotation * glm::vec3{0.0f, 0.0f, -1.0f};
 
-    for (auto const drawIndex : transparentDrawOrder(
-             scene.transparentDraws,
-             view.pose.translation,
-             viewForward)) {
+    for (auto const drawIndex :
+         transparentDrawOrder(scene.transparentDraws, view.translation, viewForward)) {
         recordDraw(frame, scene.transparentDraws[drawIndex], deviceAsset, pushData);
     }
 

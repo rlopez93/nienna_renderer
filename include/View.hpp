@@ -1,6 +1,7 @@
 #pragma once
 
-#include "RigidTransform.hpp"
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include <optional>
 #include <variant>
@@ -22,6 +23,7 @@ struct View {
 
     using Projection = std::variant<Perspective, Orthographic>;
 
-    Projection     projection;
-    RigidTransform pose;
+    Projection projection;
+    glm::vec3  translation{0.0f};
+    glm::quat  rotation{1.0f, 0.0f, 0.0f, 0.0f};
 };

@@ -30,6 +30,7 @@
 #include <numbers>
 #include <optional>
 #include <string_view>
+#include <tuple>
 
 namespace
 {
@@ -56,11 +57,8 @@ auto makeView(CameraInstance const& instance) -> View
                     };
                 },
             }),
-        .pose =
-            RigidTransform{
-                .translation = instance.translation,
-                .rotation    = instance.rotation,
-            },
+        .translation = instance.translation,
+        .rotation    = instance.rotation,
     };
 }
 
@@ -68,11 +66,15 @@ auto makeView(CameraInstance const& instance) -> View
 // `look` is yaw about world +Y and pitch about the camera's X, in radians; pitch stays
 // within ±90°.
 auto moveFlyCamera(
-    RigidTransform const& pose,
-    glm::vec3             move,
-    glm::vec2             look) -> RigidTransform
+    glm::vec3 const& translation,
+    glm::quat const& rotation,
+    glm::vec3        move,
+    glm::vec2        look)
+    -> std::tuple<
+        glm::vec3,
+        glm::quat>
 {
-    auto const forward = pose.rotation * glm::vec3{0.0f, 0.0f, -1.0f};
+    auto const forward = rotation * glm::vec3{0.0f, 0.0f, -1.0f};
     auto const pitch   = std::asin(std::clamp(forward.y, -1.0f, 1.0f));
     auto const limit   = std::numbers::pi_v<float> / 2.0f;
 
@@ -81,11 +83,10 @@ auto moveFlyCamera(
     auto const pitchTurn = glm::angleAxis(pitchStep, glm::vec3{1.0f, 0.0f, 0.0f});
 
     // Yaw in the world frame and pitch in the camera's own, so the horizon stays level.
-    return RigidTransform{
-        .translation = pose.translation
-                     + pose.rotation * glm::vec3{move.x, 0.0f, -move.z}
-                     + glm::vec3{0.0f, move.y, 0.0f},
-        .rotation    = glm::normalize(yawTurn * pose.rotation * pitchTurn),
+    return {
+        translation + rotation * glm::vec3{move.x, 0.0f, -move.z}
+            + glm::vec3{0.0f, move.y, 0.0f},
+        glm::normalize(yawTurn * rotation * pitchTurn),
     };
 }
 
@@ -218,9 +219,11 @@ auto main(
 
     auto const asset = getAsset(gltfPath);
 
-    auto sceneIndex  = asset.defaultScene;
-    auto cameraIndex = std::uint32_t{0};
-    auto flyPose     = std::optional<RigidTransform>{};
+    auto sceneIndex     = asset.defaultScene;
+    auto cameraIndex    = std::uint32_t{0};
+    auto flyTranslation = glm::vec3{0.0f};
+    auto flyRotation    = glm::quat{1.0f, 0.0f, 0.0f, 0.0f};
+    auto cameraChanged  = true;
 
     auto deviceAsset = [&asset, &core] -> DeviceAsset {
         auto uploadCmd =
@@ -320,8 +323,8 @@ auto main(
             // queue scene change?
             sceneIndex =
                 (sceneIndex + 1) % static_cast<std::uint32_t>(asset.scenes.size());
-            cameraIndex = 0;
-            flyPose.reset();
+            cameraIndex   = 0;
+            cameraChanged = true;
         }
 
         auto const extent = presentation.swapchain.extent();
@@ -353,15 +356,17 @@ auto main(
         }();
 
         if (actions.started("cycle_camera")) {
-            cameraIndex = (cameraIndex + 1)
-                        % static_cast<std::uint32_t>(scene.cameraInstances.size());
-            flyPose.reset();
+            cameraIndex   = (cameraIndex + 1)
+                          % static_cast<std::uint32_t>(scene.cameraInstances.size());
+            cameraChanged = true;
         }
 
         auto view = makeView(scene.cameraInstances[cameraIndex]);
 
-        if (!flyPose) {
-            flyPose = view.pose;
+        if (cameraChanged) {
+            flyTranslation = view.translation;
+            flyRotation    = view.rotation;
+            cameraChanged  = false;
         }
 
         // One scene diagonal per second, so models of any size take the same time to
@@ -379,8 +384,11 @@ auto main(
                                        ? -input.mouse.delta * lookSensitivity
                                        : glm::vec2{0.0f};
 
-        flyPose   = moveFlyCamera(*flyPose, move, look);
-        view.pose = *flyPose;
+        std::tie(flyTranslation, flyRotation) =
+            moveFlyCamera(flyTranslation, flyRotation, move, look);
+
+        view.translation = flyTranslation;
+        view.rotation    = flyRotation;
 
         if (!renderer.beginFrame()) {
             continue;
