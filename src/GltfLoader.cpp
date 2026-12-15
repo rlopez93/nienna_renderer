@@ -37,20 +37,17 @@ concept HasBytes = requires(T const& source) {
     source.bytes.size();
 };
 
-auto toGlm(fastgltf::math::fvec3 const& vector) -> glm::vec3
-{
-    return {vector.x(), vector.y(), vector.z()};
-}
-
-auto toGlm(fastgltf::math::fvec4 const& vector) -> glm::vec4
-{
-    return {vector.x(), vector.y(), vector.z(), vector.w()};
-}
-
-auto toGlm(fastgltf::math::fquat const& quat) -> glm::quat
-{
-    return {quat.w(), quat.x(), quat.y(), quat.z()};
-}
+constexpr auto toGlm = overloads{
+    [](fastgltf::math::fvec3 const& vector) -> glm::vec3 {
+        return {vector.x(), vector.y(), vector.z()};
+    },
+    [](fastgltf::math::fvec4 const& vector) -> glm::vec4 {
+        return {vector.x(), vector.y(), vector.z(), vector.w()};
+    },
+    [](fastgltf::math::fquat const& quat) -> glm::quat {
+        return {quat.w(), quat.x(), quat.y(), quat.z()};
+    },
+};
 
 auto parseGltfAsset(std::filesystem::path const& gltfPath) -> fastgltf::Asset
 {
@@ -211,22 +208,6 @@ auto decodeImageFromMemory(std::span<std::byte const> const bytes) -> Texture
     return textureFromStbi(pixels, width, height, "embedded image");
 }
 
-auto getBufferBytes(
-    fastgltf::Asset const& gltfAsset,
-    std::size_t const      bufferIndex) -> std::span<std::byte const>
-{
-    auto const visitor = overloads{
-        [](HasBytes auto const& source) -> std::span<std::byte const> {
-            return {source.bytes.data(), source.bytes.size()};
-        },
-        [](auto const&) -> std::span<std::byte const> {
-            throw std::runtime_error{"buffer bytes unsupported"};
-        },
-    };
-
-    return gltfAsset.buffers[bufferIndex].data.visit(visitor);
-}
-
 auto decodeImage(
     fastgltf::Asset const&       gltfAsset,
     fastgltf::Image const&       image,
@@ -252,8 +233,18 @@ auto decodeImage(
             return decodeImageFromMemory({source.bytes.data(), source.bytes.size()});
         },
         [&gltfAsset](fastgltf::sources::BufferView const& view) -> Texture {
-            auto const& bufferView  = gltfAsset.bufferViews[view.bufferViewIndex];
-            auto const  bufferBytes = getBufferBytes(gltfAsset, bufferView.bufferIndex);
+            auto const& bufferView = gltfAsset.bufferViews[view.bufferViewIndex];
+
+            auto const bufferBytes =
+                gltfAsset.buffers[bufferView.bufferIndex].data.visit(
+                    overloads{
+                        [](HasBytes auto const& source) -> std::span<std::byte const> {
+                            return {source.bytes.data(), source.bytes.size()};
+                        },
+                        [](auto const&) -> std::span<std::byte const> {
+                            throw std::runtime_error{"buffer bytes unsupported"};
+                        },
+                    });
 
             return decodeImageFromMemory(
                 bufferBytes.subspan(bufferView.byteOffset, bufferView.byteLength));
@@ -281,15 +272,6 @@ auto makeDefaultTextures(Asset& asset) -> void
     asset.textures.push_back(solid(255u, 255u, 255u));
     asset.textures.push_back(solid(255u, 255u, 255u));
     asset.textures.push_back(solid(128u, 128u, 255u));
-}
-
-auto makeTextureInfo(
-    fastgltf::TextureInfo const&      gltfTextureInfo,
-    std::vector<std::uint32_t> const& texRemap) -> TextureInfo
-{
-    return TextureInfo{
-        .textureIndex = texRemap[gltfTextureInfo.textureIndex],
-        .texCoord     = static_cast<std::uint32_t>(gltfTextureInfo.texCoordIndex)};
 }
 
 auto loadTextures(
@@ -328,6 +310,13 @@ auto loadMaterials(
     auto matRemap = std::vector<std::uint32_t>{};
     matRemap.reserve(gltfAsset.materials.size());
 
+    auto const makeTextureInfo =
+        [&texRemap](fastgltf::TextureInfo const& gltfTextureInfo) -> TextureInfo {
+        return TextureInfo{
+            .textureIndex = texRemap[gltfTextureInfo.textureIndex],
+            .texCoord     = static_cast<std::uint32_t>(gltfTextureInfo.texCoordIndex)};
+    };
+
     for (auto const& gltfMaterial : gltfAsset.materials) {
         auto material                 = Material{};
         material.core.baseColorFactor = toGlm(gltfMaterial.pbrData.baseColorFactor);
@@ -336,30 +325,29 @@ auto loadMaterials(
 
         if (gltfMaterial.pbrData.baseColorTexture) {
             material.core.baseColorTexture =
-                makeTextureInfo(*gltfMaterial.pbrData.baseColorTexture, texRemap);
+                makeTextureInfo(*gltfMaterial.pbrData.baseColorTexture);
         }
 
         if (gltfMaterial.pbrData.metallicRoughnessTexture) {
-            material.core.metallicRoughnessTexture = makeTextureInfo(
-                *gltfMaterial.pbrData.metallicRoughnessTexture,
-                texRemap);
+            material.core.metallicRoughnessTexture =
+                makeTextureInfo(*gltfMaterial.pbrData.metallicRoughnessTexture);
         }
 
         if (gltfMaterial.normalTexture) {
             auto const& info            = *gltfMaterial.normalTexture;
-            material.core.normalTexture = makeTextureInfo(info, texRemap);
+            material.core.normalTexture = makeTextureInfo(info);
             material.core.normalScale   = info.scale;
         }
 
         if (gltfMaterial.occlusionTexture) {
             auto const& info                = *gltfMaterial.occlusionTexture;
-            material.core.occlusionTexture  = makeTextureInfo(info, texRemap);
+            material.core.occlusionTexture  = makeTextureInfo(info);
             material.core.occlusionStrength = info.strength;
         }
 
         if (gltfMaterial.emissiveTexture) {
             material.core.emissiveTexture =
-                makeTextureInfo(*gltfMaterial.emissiveTexture, texRemap);
+                makeTextureInfo(*gltfMaterial.emissiveTexture);
         }
 
         material.core.emissiveFactor = toGlm(gltfMaterial.emissiveFactor);
@@ -392,34 +380,36 @@ auto loadMaterials(
 }
 
 template <typename T>
-auto gatherCorners(
+auto deindex(
     std::vector<T> const&             values,
     std::vector<std::uint32_t> const& indices) -> std::vector<T>
 {
-    auto corners = std::vector<T>{};
-    corners.reserve(indices.size());
-    for (auto const index : indices) {
-        corners.push_back(values[index]);
-    }
-    return corners;
+    return indices | std::views::transform([&values](std::uint32_t const index) -> T {
+               return values[index];
+           })
+         | std::ranges::to<std::vector>();
 }
 
-auto gatherTargetCorners(
-    Primitive&                        primitive,
-    std::vector<std::uint32_t> const& indices) -> void
+template <typename T>
+auto deindex(
+    std::vector<std::vector<T>> const& valuesPerTarget,
+    std::vector<std::uint32_t> const&  indices) -> std::vector<std::vector<T>>
 {
-    for (auto& morphTarget : primitive.morphTargets) {
-        morphTarget.positions = gatherCorners(morphTarget.positions, indices);
-        morphTarget.normals   = gatherCorners(morphTarget.normals, indices);
-        morphTarget.tangents  = gatherCorners(morphTarget.tangents, indices);
-    }
+    return valuesPerTarget
+         | std::views::transform(
+               [&indices](std::vector<T> const& values) -> std::vector<T> {
+                   return deindex(values, indices);
+               })
+         | std::ranges::to<std::vector>();
 }
 
 auto generateFlatNormals(Primitive& primitive) -> void
 {
-    auto const indices = std::move(primitive.indices);
-    primitive.vertices = gatherCorners(primitive.vertices, indices);
-    gatherTargetCorners(primitive, indices);
+    auto const indices       = std::move(primitive.indices);
+    primitive.vertices       = deindex(primitive.vertices, indices);
+    primitive.morphPositions = deindex(primitive.morphPositions, indices);
+    primitive.morphNormals   = deindex(primitive.morphNormals, indices);
+    primitive.morphTangents  = deindex(primitive.morphTangents, indices);
 
     auto& vertices = primitive.vertices;
 
@@ -439,17 +429,18 @@ auto generateFlatNormals(Primitive& primitive) -> void
         vertices[first + 1u].normal = normal;
         vertices[first + 2u].normal = normal;
 
-        for (auto& morphTarget : primitive.morphTargets) {
+        for (auto const [positions, normals] :
+             std::views::zip(primitive.morphPositions, primitive.morphNormals)) {
             auto const delta =
                 faceNormal(
-                    vertices[first].position + morphTarget.positions[first],
-                    vertices[first + 1u].position + morphTarget.positions[first + 1u],
-                    vertices[first + 2u].position + morphTarget.positions[first + 2u])
+                    vertices[first].position + positions[first],
+                    vertices[first + 1u].position + positions[first + 1u],
+                    vertices[first + 2u].position + positions[first + 2u])
                 - normal;
 
-            morphTarget.normals[first]      = delta;
-            morphTarget.normals[first + 1u] = delta;
-            morphTarget.normals[first + 2u] = delta;
+            normals[first]      = delta;
+            normals[first + 1u] = delta;
+            normals[first + 2u] = delta;
         }
     }
 
@@ -487,44 +478,67 @@ auto generateTangents(
     auto const tangents =
         cornerTangents(primitive.vertices, primitive.indices, uvField);
 
-    auto morphedTangents = std::vector<std::vector<glm::vec4>>{};
-    morphedTangents.reserve(primitive.morphTargets.size());
+    auto const morphVertex = [](Vertex const&   vertex,
+                                glm::vec3 const position,
+                                glm::vec3 const normal) -> Vertex {
+        return Vertex{
+            .position = vertex.position + position,
+            .normal   = glm::normalize(vertex.normal + normal),
+            .tangent  = vertex.tangent,
+            .uv0      = vertex.uv0,
+            .uv1      = vertex.uv1,
+            .color    = vertex.color,
+        };
+    };
 
-    for (auto const& morphTarget : primitive.morphTargets) {
-        auto morphedVertices = std::vector<Vertex>{};
-        morphedVertices.reserve(primitive.vertices.size());
+    auto const makeMorphedVertices =
+        [&primitive, &morphVertex](
+            std::vector<glm::vec3> const& positions,
+            std::vector<glm::vec3> const& normals) -> std::vector<Vertex> {
+        return std::views::zip_transform(
+                   morphVertex,
+                   primitive.vertices,
+                   positions,
+                   normals)
+             | std::ranges::to<std::vector>();
+    };
 
-        for (auto const [vertex, position, normal] : std::views::zip(
-                 primitive.vertices,
-                 morphTarget.positions,
-                 morphTarget.normals)) {
-            auto morphedVertex     = vertex;
-            morphedVertex.position = vertex.position + position;
-            morphedVertex.normal   = glm::normalize(vertex.normal + normal);
-            morphedVertices.push_back(morphedVertex);
-        }
+    auto const makeMorphedTangents =
+        [&primitive,
+         uvField](std::vector<Vertex> const& vertices) -> std::vector<glm::vec4> {
+        return cornerTangents(vertices, primitive.indices, uvField);
+    };
 
-        morphedTangents.push_back(
-            cornerTangents(morphedVertices, primitive.indices, uvField));
-    }
+    // Lazy: reads primitive when consumed, so consuming it after primitive.indices is
+    // moved below is undefined behavior.
+    auto const morphedVertices = std::views::zip_transform(
+        makeMorphedVertices,
+        primitive.morphPositions,
+        primitive.morphNormals);
 
-    auto const indices = std::move(primitive.indices);
-    primitive.vertices = gatherCorners(primitive.vertices, indices);
-    gatherTargetCorners(primitive, indices);
+    auto const morphedTangents = morphedVertices
+                               | std::views::transform(makeMorphedTangents)
+                               | std::ranges::to<std::vector>();
+
+    auto const indices       = std::move(primitive.indices);
+    primitive.vertices       = deindex(primitive.vertices, indices);
+    primitive.morphPositions = deindex(primitive.morphPositions, indices);
+    primitive.morphNormals   = deindex(primitive.morphNormals, indices);
+    primitive.morphTangents  = deindex(primitive.morphTangents, indices);
 
     for (auto const [vertex, tangent] : std::views::zip(primitive.vertices, tangents)) {
         vertex.tangent = glm::vec4{glm::vec3{tangent}, -tangent.w};
     }
 
-    for (auto const [morphTarget, cornerMorphedTangents] :
-         std::views::zip(primitive.morphTargets, morphedTangents)) {
+    for (auto const [targetTangents, cornerMorphedTangents] :
+         std::views::zip(primitive.morphTangents, morphedTangents)) {
         for (auto const [delta, morphedTangent, tangent] :
-             std::views::zip(morphTarget.tangents, cornerMorphedTangents, tangents)) {
+             std::views::zip(targetTangents, cornerMorphedTangents, tangents)) {
             delta = glm::vec3{morphedTangent} - glm::vec3{tangent};
         }
     }
 
-    if (!primitive.morphTargets.empty()) {
+    if (!primitive.morphPositions.empty()) {
         primitive.indices.resize(primitive.vertices.size());
         std::iota(primitive.indices.begin(), primitive.indices.end(), 0u);
         return;
@@ -673,7 +687,9 @@ auto loadMeshes(
                 return deltas;
             };
 
-            primitive.morphTargets.reserve(gltfPrimitive.targets.size());
+            primitive.morphPositions.reserve(gltfPrimitive.targets.size());
+            primitive.morphNormals.reserve(gltfPrimitive.targets.size());
+            primitive.morphTangents.reserve(gltfPrimitive.targets.size());
 
             for (auto const targetIndex :
                  std::views::iota(0uz, gltfPrimitive.targets.size())) {
@@ -684,12 +700,9 @@ auto loadMeshes(
                     }
                 }
 
-                primitive.morphTargets.push_back(
-                    MorphTarget{
-                        .positions = readDeltas(targetIndex, "POSITION"),
-                        .normals   = readDeltas(targetIndex, "NORMAL"),
-                        .tangents  = readDeltas(targetIndex, "TANGENT"),
-                    });
+                primitive.morphPositions.push_back(readDeltas(targetIndex, "POSITION"));
+                primitive.morphNormals.push_back(readDeltas(targetIndex, "NORMAL"));
+                primitive.morphTangents.push_back(readDeltas(targetIndex, "TANGENT"));
             }
 
             if (!hasNormals) {
@@ -719,14 +732,16 @@ auto loadMeshes(
             auto const primitiveWithTargets = std::ranges::find_if(
                 primitives,
                 [](Primitive const& primitive) -> bool {
-                    return !primitive.morphTargets.empty();
+                    return !primitive.morphPositions.empty();
                 });
 
             if (primitiveWithTargets == primitives.end()) {
                 return {};
             }
 
-            return std::vector<float>(primitiveWithTargets->morphTargets.size(), 0.0f);
+            return std::vector<float>(
+                primitiveWithTargets->morphPositions.size(),
+                0.0f);
         }();
 
         asset.meshes.push_back(
@@ -741,8 +756,6 @@ auto loadCameras(
     Asset&                 asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    asset.cameras.reserve(gltfAsset.cameras.size());
-
     auto const cameraVisitor = overloads{
         [](fastgltf::Camera::Perspective const& p) -> Projection {
             return PerspectiveProjection{
@@ -760,18 +773,19 @@ auto loadCameras(
         },
     };
 
-    for (auto const& gltfCamera : gltfAsset.cameras) {
-        asset.cameras.push_back(
-            Camera{.projection = gltfCamera.camera.visit(cameraVisitor)});
-    }
+    asset.cameras =
+        gltfAsset.cameras
+        | std::views::transform(
+            [&cameraVisitor](fastgltf::Camera const& gltfCamera) -> Camera {
+                return Camera{.projection = gltfCamera.camera.visit(cameraVisitor)};
+            })
+        | std::ranges::to<std::vector>();
 }
 
 auto loadLights(
     Asset&                 asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    asset.lights.reserve(gltfAsset.lights.size());
-
     auto const mapLightType = [](fastgltf::LightType const type) -> Light::Type {
         switch (type) {
         case fastgltf::LightType::Directional:
@@ -785,19 +799,22 @@ auto loadLights(
         throw std::runtime_error{"unknown light type"};
     };
 
-    for (auto const& gltfLight : gltfAsset.lights) {
-        asset.lights.push_back(
-            Light{
-                .type      = mapLightType(gltfLight.type),
-                .color     = toGlm(gltfLight.color),
-                .intensity = gltfLight.intensity,
-                .range =
-                    gltfLight.range.value_or(std::numeric_limits<float>::infinity()),
-                .innerConeAngle = gltfLight.innerConeAngle.value_or(0.0f),
-                .outerConeAngle =
-                    gltfLight.outerConeAngle.value_or(std::numbers::pi_v<float> / 4.0f),
-            });
-    }
+    asset.lights =
+        gltfAsset.lights
+        | std::views::transform(
+            [&mapLightType](fastgltf::Light const& gltfLight) -> Light {
+                return Light{
+                    .type      = mapLightType(gltfLight.type),
+                    .color     = toGlm(gltfLight.color),
+                    .intensity = gltfLight.intensity,
+                    .range     = gltfLight.range.value_or(
+                        std::numeric_limits<float>::infinity()),
+                    .innerConeAngle = gltfLight.innerConeAngle.value_or(0.0f),
+                    .outerConeAngle = gltfLight.outerConeAngle.value_or(
+                        std::numbers::pi_v<float> / 4.0f),
+                };
+            })
+        | std::ranges::to<std::vector>();
 }
 
 auto loadNodes(
@@ -830,24 +847,18 @@ auto loadNodes(
             throw std::runtime_error{"node weights unsupported"};
         }
 
-        auto childNodeIndices = std::vector<std::uint32_t>{};
-        childNodeIndices.reserve(gltfNode.children.size());
-
-        for (auto const childIndex : gltfNode.children) {
-            childNodeIndices.push_back(static_cast<std::uint32_t>(childIndex));
-        }
-
         auto const [translation, rotation, scale] = gltfNode.transform.visit(visitor);
 
         asset.nodes.push_back(
             Node{
-                .translation      = translation,
-                .rotation         = rotation,
-                .scale            = scale,
-                .meshIndex        = toIndex(gltfNode.meshIndex),
-                .cameraIndex      = toIndex(gltfNode.cameraIndex),
-                .lightIndex       = toIndex(gltfNode.lightIndex),
-                .childNodeIndices = std::move(childNodeIndices),
+                .translation = translation,
+                .rotation    = rotation,
+                .scale       = scale,
+                .meshIndex   = toIndex(gltfNode.meshIndex),
+                .cameraIndex = toIndex(gltfNode.cameraIndex),
+                .lightIndex  = toIndex(gltfNode.lightIndex),
+                .childNodeIndices =
+                    gltfNode.children | std::ranges::to<std::vector<std::uint32_t>>(),
             });
     }
 }
