@@ -104,6 +104,19 @@ Renderer::Renderer(
       ring{
           core.device,
           config.maxFramesInFlight},
+      frames{
+          [&device    = core_.device,
+           &allocator = core_.allocator,
+           &config] -> std::vector<FrameResources> {
+              auto const makeFrameResources =
+                  [&device, &allocator](std::uint32_t const) -> FrameResources {
+                  return {device, allocator};
+              };
+
+              return std::views::iota(std::uint32_t{0}, config.maxFramesInFlight)
+                   | std::views::transform(makeFrameResources)
+                   | std::ranges::to<std::vector>();
+          }()},
       viewMode{config.viewMode},
       sceneRenderer{
           [&core_,
@@ -121,17 +134,6 @@ Renderer::Renderer(
                   presentation_.swapchain.extent()};
           }()}
 {
-    frames.reserve(config.maxFramesInFlight);
-    for (auto const _ : std::views::iota(0u, config.maxFramesInFlight)) {
-        frames.push_back(
-            FrameResources{
-                .command = Command{core.device, vk::CommandPoolCreateFlags{}},
-                .frameUniforms =
-                    FrameSlotBuffer<FrameUniforms>{core.device, core.allocator},
-                .meshInstances =
-                    FrameSlotBuffer<MeshInstanceData>{core.device, core.allocator},
-            });
-    }
 }
 
 auto Renderer::beginFrame() -> bool
@@ -206,17 +208,17 @@ auto Renderer::render(
         .exposure         = kExposure,
     };
 
-    auto const meshInstances =
-        scene.meshInstances
-        | std::views::transform(
-            [](MeshInstance const& meshInstance) -> MeshInstanceData {
-                return MeshInstanceData{
-                    .globalMatrix = meshInstance.globalMatrix,
-                    .normalMatrix =
-                        glm::inverseTranspose(glm::mat3{meshInstance.globalMatrix}),
-                };
-            })
-        | std::ranges::to<std::vector>();
+    auto const makeMeshInstanceData =
+        [](MeshInstance const& meshInstance) -> MeshInstanceData {
+        return {
+            .globalMatrix = meshInstance.globalMatrix,
+            .normalMatrix = glm::inverseTranspose(glm::mat3{meshInstance.globalMatrix}),
+        };
+    };
+
+    auto const meshInstances = scene.meshInstances
+                             | std::views::transform(makeMeshInstanceData)
+                             | std::ranges::to<std::vector>();
 
     auto const frameUniformsAddress =
         frame().frameUniforms.write(std::span{&frameUniforms, 1uz});

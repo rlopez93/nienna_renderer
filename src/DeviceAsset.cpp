@@ -359,13 +359,13 @@ DeviceAsset::DeviceAsset(
             });
     }
 
-    auto const packedMaterials =
-        asset.materials
-        | std::views::transform(
-            [&textures = textures](Material const& material) -> MaterialData {
-                return packMaterialData(material, textures);
-            })
-        | std::ranges::to<std::vector>();
+    auto const packMaterial = [&textures =
+                                   textures](Material const& material) -> MaterialData {
+        return packMaterialData(material, textures);
+    };
+
+    auto const packedMaterials = asset.materials | std::views::transform(packMaterial)
+                               | std::ranges::to<std::vector>();
 
     materialsSSBO = allocator.createBufferAndUploadData(
         command,

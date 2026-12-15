@@ -63,6 +63,21 @@ struct Renderer {
     // Renderer's per-slot command buffer and per-frame buffers; a scene renderer's
     // per-slot data stays in that renderer.
     struct FrameResources {
+        FrameResources(
+            Device&    device,
+            Allocator& allocator)
+            : command{
+                  device,
+                  vk::CommandPoolCreateFlags{}},
+              frameUniforms{
+                  device,
+                  allocator},
+              meshInstances{
+                  device,
+                  allocator}
+        {
+        }
+
         Command                           command;
         FrameSlotBuffer<FrameUniforms>    frameUniforms;
         FrameSlotBuffer<MeshInstanceData> meshInstances;

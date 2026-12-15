@@ -29,13 +29,13 @@ auto transparentDrawOrder(
     glm::vec3 const&             viewPosition,
     glm::vec3 const&             viewForward) -> std::vector<std::uint32_t>
 {
+    auto const getViewDepth = [&viewPosition,
+                               &viewForward](DrawItem const& draw) -> float {
+        return glm::dot(draw.globalBoundsCenter - viewPosition, viewForward);
+    };
+
     auto const depths =
-        draws
-        | std::views::transform(
-            [&viewPosition, &viewForward](DrawItem const& draw) -> float {
-                return glm::dot(draw.globalBoundsCenter - viewPosition, viewForward);
-            })
-        | std::ranges::to<std::vector>();
+        draws | std::views::transform(getViewDepth) | std::ranges::to<std::vector>();
 
     auto order = std::vector<std::uint32_t>(depths.size());
     std::ranges::iota(order, 0u);

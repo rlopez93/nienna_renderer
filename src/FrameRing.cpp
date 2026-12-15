@@ -32,12 +32,13 @@ FrameRing::FrameRing(
     : maxFramesInFlight{maxFrames},
       timelineSemaphore{createTimelineSemaphore(
           device,
-          maxFrames)}
+          maxFrames)},
+      timelineValues{
+          std::from_range,
+          std::views::iota(
+              0u,
+              maxFrames)}
 {
-    timelineValues.reserve(maxFrames);
-    for (auto const i : std::views::iota(0u, maxFrames)) {
-        timelineValues.push_back(i);
-    }
 }
 
 auto FrameRing::slot() const -> std::uint32_t
