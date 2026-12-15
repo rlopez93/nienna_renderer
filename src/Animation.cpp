@@ -13,8 +13,8 @@
 #include <glm/gtc/quaternion.hpp>
 
 auto Animation::sample(
-    float const          time,
-    std::span<TRS> const trs) const -> void
+    float const                         time,
+    std::span<NodeAnimationState> const nodeAnimationStates) const -> void
 {
     for (auto const& channel : channels) {
         auto const& sampler = samplers[channel.samplerIndex];
@@ -42,7 +42,7 @@ auto Animation::sample(
         auto const h01 = -2.0f * t3 + 3.0f * t2;
         auto const h11 = t3 - t2;
 
-        auto& target = trs[channel.nodeIndex];
+        auto& target = nodeAnimationStates[channel.nodeIndex];
 
         sampler.values.visit(
             overloads{

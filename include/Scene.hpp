@@ -4,7 +4,7 @@
 #include "Camera.hpp"
 #include "DrawItem.hpp"
 #include "Light.hpp"
-#include "TRS.hpp"
+#include "NodeAnimationState.hpp"
 
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/quaternion_float.hpp>
@@ -49,11 +49,11 @@ struct Scene {
     AABB bounds;
 };
 
-// trs has one pose per node of asset, indexed like asset.nodes.
+// nodeAnimationStates has one entry per node of asset, indexed like asset.nodes.
 auto buildScene(
-    Asset const&         asset,
-    std::uint32_t const  sceneIndex,
-    std::span<TRS const> trs) -> Scene;
+    Asset const&                        asset,
+    std::uint32_t const                 sceneIndex,
+    std::span<NodeAnimationState const> nodeAnimationStates) -> Scene;
 
 auto addDefaultCameraInstance(
     Scene& scene,

@@ -33,11 +33,14 @@ auto computeLocalAABB(std::span<Vertex const> const vertices) -> AABB
     return localAABB;
 }
 
-auto makeLocalTransform(TRS const& trs) -> glm::mat4
+auto makeLocalTransform(
+    glm::vec3 const& translation,
+    glm::quat const& rotation,
+    glm::vec3 const& scale) -> glm::mat4
 {
-    auto const t = glm::translate(glm::mat4{1.0f}, trs.translation);
-    auto const r = glm::mat4_cast(trs.rotation);
-    auto const s = glm::scale(glm::mat4{1.0f}, trs.scale);
+    auto const t = glm::translate(glm::mat4{1.0f}, translation);
+    auto const r = glm::mat4_cast(rotation);
+    auto const s = glm::scale(glm::mat4{1.0f}, scale);
 
     return t * r * s;
 }
@@ -58,15 +61,20 @@ auto makeCameraInstance(
 }
 
 auto visitNode(
-    Scene&               scene,
-    Asset const&         asset,
-    std::span<TRS const> trs,
-    std::uint32_t        nodeIndex,
-    glm::mat4 const&     parentGlobalTransform) -> void
+    Scene&                              scene,
+    Asset const&                        asset,
+    std::span<NodeAnimationState const> nodeAnimationStates,
+    std::uint32_t                       nodeIndex,
+    glm::mat4 const&                    parentGlobalTransform) -> void
 {
-    auto const& node = asset.nodes[nodeIndex];
-    auto const  globalTransform =
-        parentGlobalTransform * makeLocalTransform(trs[nodeIndex]);
+    auto const& node               = asset.nodes[nodeIndex];
+    auto const& nodeAnimationState = nodeAnimationStates[nodeIndex];
+
+    auto const globalTransform = parentGlobalTransform
+                               * makeLocalTransform(
+                                     nodeAnimationState.translation,
+                                     nodeAnimationState.rotation,
+                                     nodeAnimationState.scale);
 
     if (node.cameraIndex) {
         scene.cameraInstances.push_back(
@@ -127,16 +135,16 @@ auto visitNode(
     }
 
     for (auto const childIndex : node.childNodeIndices) {
-        visitNode(scene, asset, trs, childIndex, globalTransform);
+        visitNode(scene, asset, nodeAnimationStates, childIndex, globalTransform);
     }
 }
 
 } // namespace
 
 auto buildScene(
-    Asset const&         asset,
-    std::uint32_t const  sceneIndex,
-    std::span<TRS const> trs) -> Scene
+    Asset const&                        asset,
+    std::uint32_t const                 sceneIndex,
+    std::span<NodeAnimationState const> nodeAnimationStates) -> Scene
 {
     ZoneScoped;
 
@@ -147,7 +155,7 @@ auto buildScene(
     }
 
     for (auto const rootIndex : asset.scenes[sceneIndex].rootNodeIndices) {
-        visitNode(scene, asset, trs, rootIndex, glm::mat4{1.0f});
+        visitNode(scene, asset, nodeAnimationStates, rootIndex, glm::mat4{1.0f});
     }
 
     return scene;

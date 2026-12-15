@@ -334,11 +334,16 @@ auto main(
         auto const scene = [&asset, animationTime, sceneIndex, aspect] -> Scene {
             ZoneScopedN("update");
 
-            auto trs = std::vector<TRS>{};
-            trs.reserve(asset.nodes.size());
+            auto nodeAnimationStates = std::vector<NodeAnimationState>{};
+            nodeAnimationStates.reserve(asset.nodes.size());
 
             for (auto const& node : asset.nodes) {
-                trs.push_back(node.trs);
+                nodeAnimationStates.push_back(
+                    NodeAnimationState{
+                        .translation = node.translation,
+                        .rotation    = node.rotation,
+                        .scale       = node.scale,
+                    });
             }
 
             for (auto const& animation : asset.animations) {
@@ -346,10 +351,10 @@ auto main(
                                       ? std::fmod(animationTime, animation.duration)
                                       : 0.0f;
 
-                animation.sample(looped, trs);
+                animation.sample(looped, nodeAnimationStates);
             }
 
-            auto result = buildScene(asset, sceneIndex, trs);
+            auto result = buildScene(asset, sceneIndex, nodeAnimationStates);
             addDefaultCameraInstance(result, aspect);
 
             return result;

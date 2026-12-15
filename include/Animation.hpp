@@ -8,7 +8,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
-#include "TRS.hpp"
+#include "NodeAnimationState.hpp"
 
 enum class AnimationInterpolation { Step, Linear, CubicSpline };
 
@@ -35,6 +35,6 @@ struct Animation {
     float                         duration = 0.0f;
 
     auto sample(
-        float const          time,
-        std::span<TRS> const trs) const -> void;
+        float const                         time,
+        std::span<NodeAnimationState> const nodeAnimationStates) const -> void;
 };

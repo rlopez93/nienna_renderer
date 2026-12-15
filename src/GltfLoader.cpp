@@ -675,14 +675,11 @@ auto loadNodes(
     asset.nodes.reserve(gltfAsset.nodes.size());
 
     auto const visitor = overloads{
-        [](fastgltf::TRS const& trs) -> TRS {
-            return TRS{
-                .translation = toGlm(trs.translation),
-                .rotation    = toGlm(trs.rotation),
-                .scale       = toGlm(trs.scale),
-            };
+        [](fastgltf::TRS const& trs) -> std::tuple<glm::vec3, glm::quat, glm::vec3> {
+            return {toGlm(trs.translation), toGlm(trs.rotation), toGlm(trs.scale)};
         },
-        [](fastgltf::math::fmat4x4 const&) -> TRS {
+        [](fastgltf::math::fmat4x4 const&)
+            -> std::tuple<glm::vec3, glm::quat, glm::vec3> {
             throw std::runtime_error{"node transform not TRS"};
         },
     };
@@ -704,9 +701,13 @@ auto loadNodes(
             childNodeIndices.push_back(static_cast<std::uint32_t>(childIndex));
         }
 
+        auto const [translation, rotation, scale] = gltfNode.transform.visit(visitor);
+
         asset.nodes.push_back(
             Node{
-                .trs              = gltfNode.transform.visit(visitor),
+                .translation      = translation,
+                .rotation         = rotation,
+                .scale            = scale,
                 .meshIndex        = toIndex(gltfNode.meshIndex),
                 .cameraIndex      = toIndex(gltfNode.cameraIndex),
                 .lightIndex       = toIndex(gltfNode.lightIndex),
