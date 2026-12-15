@@ -391,35 +391,66 @@ auto loadMaterials(
     return matRemap;
 }
 
+template <typename T>
 auto gatherCorners(
-    std::vector<Vertex> const&        vertices,
-    std::vector<std::uint32_t> const& indices) -> std::vector<Vertex>
+    std::vector<T> const&             values,
+    std::vector<std::uint32_t> const& indices) -> std::vector<T>
 {
-    auto corners = std::vector<Vertex>{};
+    auto corners = std::vector<T>{};
     corners.reserve(indices.size());
     for (auto const index : indices) {
-        corners.push_back(vertices[index]);
+        corners.push_back(values[index]);
     }
     return corners;
+}
+
+auto gatherTargetCorners(
+    Primitive&                        primitive,
+    std::vector<std::uint32_t> const& indices) -> void
+{
+    for (auto& morphTarget : primitive.morphTargets) {
+        morphTarget.positions = gatherCorners(morphTarget.positions, indices);
+        morphTarget.normals   = gatherCorners(morphTarget.normals, indices);
+        morphTarget.tangents  = gatherCorners(morphTarget.tangents, indices);
+    }
 }
 
 auto generateFlatNormals(Primitive& primitive) -> void
 {
     auto const indices = std::move(primitive.indices);
     primitive.vertices = gatherCorners(primitive.vertices, indices);
+    gatherTargetCorners(primitive, indices);
 
     auto& vertices = primitive.vertices;
 
+    auto const faceNormal =
+        [](glm::vec3 const& a, glm::vec3 const& b, glm::vec3 const& c) -> glm::vec3 {
+        return glm::normalize(glm::cross(b - a, c - a));
+    };
+
     for (auto const triangle : std::views::iota(0uz, vertices.size() / 3u)) {
         auto const first  = 3u * triangle;
-        auto const normal = glm::normalize(
-            glm::cross(
-                vertices[first + 1u].position - vertices[first].position,
-                vertices[first + 2u].position - vertices[first].position));
+        auto const normal = faceNormal(
+            vertices[first].position,
+            vertices[first + 1u].position,
+            vertices[first + 2u].position);
 
         vertices[first].normal      = normal;
         vertices[first + 1u].normal = normal;
         vertices[first + 2u].normal = normal;
+
+        for (auto& morphTarget : primitive.morphTargets) {
+            auto const delta =
+                faceNormal(
+                    vertices[first].position + morphTarget.positions[first],
+                    vertices[first + 1u].position + morphTarget.positions[first + 1u],
+                    vertices[first + 2u].position + morphTarget.positions[first + 2u])
+                - normal;
+
+            morphTarget.normals[first]      = delta;
+            morphTarget.normals[first + 1u] = delta;
+            morphTarget.normals[first + 2u] = delta;
+        }
     }
 
     primitive.indices.resize(vertices.size());
@@ -456,11 +487,47 @@ auto generateTangents(
     auto const tangents =
         cornerTangents(primitive.vertices, primitive.indices, uvField);
 
+    auto morphedTangents = std::vector<std::vector<glm::vec4>>{};
+    morphedTangents.reserve(primitive.morphTargets.size());
+
+    for (auto const& morphTarget : primitive.morphTargets) {
+        auto morphedVertices = std::vector<Vertex>{};
+        morphedVertices.reserve(primitive.vertices.size());
+
+        for (auto const [vertex, position, normal] : std::views::zip(
+                 primitive.vertices,
+                 morphTarget.positions,
+                 morphTarget.normals)) {
+            auto morphedVertex     = vertex;
+            morphedVertex.position = vertex.position + position;
+            morphedVertex.normal   = glm::normalize(vertex.normal + normal);
+            morphedVertices.push_back(morphedVertex);
+        }
+
+        morphedTangents.push_back(
+            cornerTangents(morphedVertices, primitive.indices, uvField));
+    }
+
     auto const indices = std::move(primitive.indices);
     primitive.vertices = gatherCorners(primitive.vertices, indices);
+    gatherTargetCorners(primitive, indices);
 
     for (auto const [vertex, tangent] : std::views::zip(primitive.vertices, tangents)) {
         vertex.tangent = glm::vec4{glm::vec3{tangent}, -tangent.w};
+    }
+
+    for (auto const [morphTarget, cornerMorphedTangents] :
+         std::views::zip(primitive.morphTargets, morphedTangents)) {
+        for (auto const [delta, morphedTangent, tangent] :
+             std::views::zip(morphTarget.tangents, cornerMorphedTangents, tangents)) {
+            delta = glm::vec3{morphedTangent} - glm::vec3{tangent};
+        }
+    }
+
+    if (!primitive.morphTargets.empty()) {
+        primitive.indices.resize(primitive.vertices.size());
+        std::iota(primitive.indices.begin(), primitive.indices.end(), 0u);
+        return;
     }
 
     auto const cornerCount = indices.size();
@@ -580,6 +647,51 @@ auto loadMeshes(
                 }
             }
 
+            auto const vertexCount = primitive.vertices.size();
+
+            auto const readDeltas =
+                [&gltfAsset, &gltfPrimitive, vertexCount](
+                    std::size_t const      targetIndex,
+                    std::string_view const name) -> std::vector<glm::vec3> {
+                auto const attribute =
+                    gltfPrimitive.findTargetAttribute(targetIndex, name);
+
+                if (attribute == gltfPrimitive.targets[targetIndex].end()) {
+                    return std::vector<glm::vec3>(vertexCount, glm::vec3{0.0f});
+                }
+
+                auto deltas = std::vector<glm::vec3>{};
+                deltas.reserve(vertexCount);
+
+                fastgltf::iterateAccessor<glm::vec3>(
+                    gltfAsset,
+                    gltfAsset.accessors[attribute->accessorIndex],
+                    [&deltas](glm::vec3 const delta) -> void {
+                        deltas.push_back(delta);
+                    });
+
+                return deltas;
+            };
+
+            primitive.morphTargets.reserve(gltfPrimitive.targets.size());
+
+            for (auto const targetIndex :
+                 std::views::iota(0uz, gltfPrimitive.targets.size())) {
+                for (auto const& attribute : gltfPrimitive.targets[targetIndex]) {
+                    if (attribute.name != "POSITION" && attribute.name != "NORMAL"
+                        && attribute.name != "TANGENT") {
+                        throw std::runtime_error{"unsupported morph target attribute"};
+                    }
+                }
+
+                primitive.morphTargets.push_back(
+                    MorphTarget{
+                        .positions = readDeltas(targetIndex, "POSITION"),
+                        .normals   = readDeltas(targetIndex, "NORMAL"),
+                        .tangents  = readDeltas(targetIndex, "TANGENT"),
+                    });
+            }
+
             if (!hasNormals) {
                 generateFlatNormals(primitive);
             }
@@ -597,12 +709,30 @@ auto loadMeshes(
             primitives.push_back(std::move(primitive));
         }
 
+        auto const weights = [&gltfMesh, &primitives]() -> std::vector<float> {
+            if (!gltfMesh.weights.empty()) {
+                return std::vector<float>(
+                    gltfMesh.weights.begin(),
+                    gltfMesh.weights.end());
+            }
+
+            auto const primitiveWithTargets = std::ranges::find_if(
+                primitives,
+                [](Primitive const& primitive) -> bool {
+                    return !primitive.morphTargets.empty();
+                });
+
+            if (primitiveWithTargets == primitives.end()) {
+                return {};
+            }
+
+            return std::vector<float>(primitiveWithTargets->morphTargets.size(), 0.0f);
+        }();
+
         asset.meshes.push_back(
             Mesh{
                 .primitives = std::move(primitives),
-                .weights    = std::vector<float>(
-                    gltfMesh.weights.begin(),
-                    gltfMesh.weights.end()),
+                .weights    = weights,
             });
     }
 }

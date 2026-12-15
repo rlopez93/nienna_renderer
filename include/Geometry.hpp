@@ -17,9 +17,18 @@ struct Vertex {
     glm::vec4 color{1.0f};
 };
 
+// One morph target of a primitive: per-vertex differences from the base attributes,
+// indexed like Primitive::vertices.
+struct MorphTarget {
+    std::vector<glm::vec3> positions;
+    std::vector<glm::vec3> normals;
+    std::vector<glm::vec3> tangents;
+};
+
 struct Primitive {
     std::vector<Vertex>        vertices;
     std::vector<std::uint32_t> indices;
+    std::vector<MorphTarget>   morphTargets;
 
     std::uint32_t materialIndex = 0u;
 };
