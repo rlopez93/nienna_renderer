@@ -37,7 +37,8 @@ auto transparentDrawOrder(
     auto const depths =
         draws | std::views::transform(getViewDepth) | std::ranges::to<std::vector>();
 
-    auto order = std::vector<std::uint32_t>(depths.size());
+    auto order = std::views::repeat(std::uint32_t{0}, depths.size())
+               | std::ranges::to<std::vector>();
     std::ranges::iota(order, 0u);
 
     std::ranges::stable_sort(

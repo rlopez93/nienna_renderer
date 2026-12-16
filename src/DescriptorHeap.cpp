@@ -8,6 +8,7 @@
 #include <fmt/format.h>
 
 #include <cstddef>
+#include <ranges>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
@@ -120,7 +121,8 @@ auto DescriptorHeap::addImage(vk::ImageViewCreateInfo const& view) -> std::uint3
         .type = vk::DescriptorType::eSampledImage,
         .data = vk::ResourceDescriptorDataEXT{.pImage = &imageInfo}};
 
-    auto descriptor = std::vector<std::byte>(resources.descriptorSize);
+    auto descriptor = std::views::repeat(std::byte{0}, resources.descriptorSize)
+                    | std::ranges::to<std::vector>();
 
     device.handle.writeResourceDescriptorsEXT(
         resourceInfo,
@@ -140,7 +142,8 @@ auto DescriptorHeap::addSampler(vk::SamplerCreateInfo const& sampler) -> std::ui
 {
     auto const slot = takeSlot(samplers, "sampler");
 
-    auto descriptor = std::vector<std::byte>(samplers.descriptorSize);
+    auto descriptor = std::views::repeat(std::byte{0}, samplers.descriptorSize)
+                    | std::ranges::to<std::vector>();
 
     device.handle.writeSamplerDescriptorsEXT(
         sampler,
