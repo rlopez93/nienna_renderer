@@ -396,14 +396,11 @@ auto assembleAttributeValues(
 {
     auto const fetchAttributeValue =
         [&attributeValues](std::uint32_t const vertexIndex) -> T {
-        auto const attributeValue = attributeValues[vertexIndex];
-        return attributeValue;
+        return attributeValues[vertexIndex];
     };
 
-    auto assembledAttributeValues = vertexIndices
-                                  | std::views::transform(fetchAttributeValue)
-                                  | std::ranges::to<std::vector>();
-    return assembledAttributeValues;
+    return vertexIndices | std::views::transform(fetchAttributeValue)
+         | std::ranges::to<std::vector>();
 }
 
 template <typename T>
@@ -413,76 +410,50 @@ auto assembleMorphTargetDeltas(
 {
     auto const assembleDeltas =
         [&vertexIndices](std::vector<T> const& deltas) -> std::vector<T> {
-        auto assembledDeltas = assembleAttributeValues(deltas, vertexIndices);
-        return assembledDeltas;
+        return assembleAttributeValues(deltas, vertexIndices);
     };
 
-    auto assembledMorphTargetDeltas = morphTargetDeltas
-                                    | std::views::transform(assembleDeltas)
-                                    | std::ranges::to<std::vector>();
-    return assembledMorphTargetDeltas;
+    return morphTargetDeltas | std::views::transform(assembleDeltas)
+         | std::ranges::to<std::vector>();
 }
 
 auto assembleMeshPrimitive(Primitive const& primitive) -> Primitive
 {
-    auto assembledPositions =
-        assembleAttributeValues(primitive.positions, primitive.indices);
-    auto assembledNormals =
-        assembleAttributeValues(primitive.normals, primitive.indices);
-    auto assembledTangents =
-        assembleAttributeValues(primitive.tangents, primitive.indices);
-    auto assembledUvs0   = assembleAttributeValues(primitive.uvs0, primitive.indices);
-    auto assembledUvs1   = assembleAttributeValues(primitive.uvs1, primitive.indices);
-    auto assembledColors = assembleAttributeValues(primitive.colors, primitive.indices);
-    auto assembledPositionDeltas =
-        assembleMorphTargetDeltas(primitive.positionDeltas, primitive.indices);
-    auto assembledNormalDeltas =
-        assembleMorphTargetDeltas(primitive.normalDeltas, primitive.indices);
-    auto assembledTangentDeltas =
-        assembleMorphTargetDeltas(primitive.tangentDeltas, primitive.indices);
-
-    auto const vertexCount      = assembledPositions.size();
-    auto       assembledIndices = std::views::iota(std::uint32_t{0}, vertexCount)
-                                | std::ranges::to<std::vector>();
-
-    auto assembledPrimitive = Primitive{
-        .positions      = std::move(assembledPositions),
-        .normals        = std::move(assembledNormals),
-        .tangents       = std::move(assembledTangents),
-        .uvs0           = std::move(assembledUvs0),
-        .uvs1           = std::move(assembledUvs1),
-        .colors         = std::move(assembledColors),
-        .indices        = std::move(assembledIndices),
-        .positionDeltas = std::move(assembledPositionDeltas),
-        .normalDeltas   = std::move(assembledNormalDeltas),
-        .tangentDeltas  = std::move(assembledTangentDeltas),
-        .materialIndex  = primitive.materialIndex,
+    return {
+        .positions = assembleAttributeValues(primitive.positions, primitive.indices),
+        .normals   = assembleAttributeValues(primitive.normals, primitive.indices),
+        .tangents  = assembleAttributeValues(primitive.tangents, primitive.indices),
+        .uvs0      = assembleAttributeValues(primitive.uvs0, primitive.indices),
+        .uvs1      = assembleAttributeValues(primitive.uvs1, primitive.indices),
+        .colors    = assembleAttributeValues(primitive.colors, primitive.indices),
+        .indices   = std::views::iota(std::uint32_t{0}, primitive.indices.size())
+                   | std::ranges::to<std::vector>(),
+        .positionDeltas =
+            assembleMorphTargetDeltas(primitive.positionDeltas, primitive.indices),
+        .normalDeltas =
+            assembleMorphTargetDeltas(primitive.normalDeltas, primitive.indices),
+        .tangentDeltas =
+            assembleMorphTargetDeltas(primitive.tangentDeltas, primitive.indices),
+        .materialIndex = primitive.materialIndex,
     };
-    return assembledPrimitive;
 }
 
 auto calculateFlatNormals(std::vector<glm::vec3> const& positions)
     -> std::vector<glm::vec3>
 {
-    auto const faceNormal =
-        [](glm::vec3 const& a, glm::vec3 const& b, glm::vec3 const& c) -> glm::vec3 {
-        return glm::normalize(glm::cross(b - a, c - a));
+    auto const calculateCornerNormal =
+        [&positions](std::size_t const corner) -> glm::vec3 {
+        auto const first = corner - corner % 3u;
+
+        return glm::normalize(
+            glm::cross(
+                positions[first + 1u] - positions[first],
+                positions[first + 2u] - positions[first]));
     };
 
-    auto normals = std::views::repeat(glm::vec3{}, positions.size())
-                 | std::ranges::to<std::vector>();
-
-    for (auto const triangle : std::views::iota(0uz, positions.size() / 3u)) {
-        auto const first = 3u * triangle;
-        auto const normal =
-            faceNormal(positions[first], positions[first + 1u], positions[first + 2u]);
-
-        normals[first]      = normal;
-        normals[first + 1u] = normal;
-        normals[first + 2u] = normal;
-    }
-
-    return normals;
+    return std::views::iota(0uz, positions.size())
+         | std::views::transform(calculateCornerNormal)
+         | std::ranges::to<std::vector>();
 }
 
 auto generateFlatNormals(Primitive& primitive) -> void
@@ -599,6 +570,19 @@ auto calculateTangents(
                        | std::views::transform(flipV) | std::ranges::to<std::vector>();
 
     primitive.tangentDeltas = calculateTangentDeltas(primitive, uvs);
+}
+
+template <typename T>
+auto readAccessor(
+    fastgltf::Asset const&    gltfAsset,
+    fastgltf::Accessor const& accessor) -> std::vector<T>
+{
+    auto const fetchElement = [&gltfAsset, &accessor](std::size_t const element) -> T {
+        return fastgltf::getAccessorElement<T>(gltfAsset, accessor, element);
+    };
+
+    return std::views::iota(0uz, accessor.count) | std::views::transform(fetchElement)
+         | std::ranges::to<std::vector>();
 }
 
 auto loadMeshPrimitive(
@@ -721,18 +705,9 @@ auto loadMeshPrimitive(
                      | std::ranges::to<std::vector>();
             }
 
-            auto const& accessor = gltfAsset.accessors[attribute->accessorIndex];
-
-            auto const fetchDelta =
-                [&gltfAsset, &accessor](std::size_t const element) -> glm::vec3 {
-                return fastgltf::getAccessorElement<glm::vec3>(
-                    gltfAsset,
-                    accessor,
-                    element);
-            };
-
-            return std::views::iota(0uz, accessor.count)
-                 | std::views::transform(fetchDelta) | std::ranges::to<std::vector>();
+            return readAccessor<glm::vec3>(
+                gltfAsset,
+                gltfAsset.accessors[attribute->accessorIndex]);
         };
 
         return std::views::iota(0uz, gltfPrimitive.targets.size())
@@ -781,9 +756,7 @@ auto loadMeshes(
 
         auto const weights = [&gltfMesh, &primitives]() -> std::vector<float> {
             if (!gltfMesh.weights.empty()) {
-                return std::vector<float>(
-                    gltfMesh.weights.begin(),
-                    gltfMesh.weights.end());
+                return gltfMesh.weights | std::ranges::to<std::vector<float>>();
             }
 
             auto const primitiveWithTargets = std::ranges::find_if(
@@ -916,19 +889,6 @@ auto loadNodes(
 
     asset.nodes = gltfAsset.nodes | std::views::transform(makeNode)
                 | std::ranges::to<std::vector>();
-}
-
-template <typename T>
-auto readAccessor(
-    fastgltf::Asset const&    gltfAsset,
-    fastgltf::Accessor const& accessor) -> std::vector<T>
-{
-    auto const fetchElement = [&gltfAsset, &accessor](std::size_t const element) -> T {
-        return fastgltf::getAccessorElement<T>(gltfAsset, accessor, element);
-    };
-
-    return std::views::iota(0uz, accessor.count) | std::views::transform(fetchElement)
-         | std::ranges::to<std::vector>();
 }
 
 auto loadAnimations(
