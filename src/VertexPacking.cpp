@@ -3,19 +3,31 @@
 
 #include <ranges>
 
-auto packVertexData(std::span<Vertex const> vertices) -> std::vector<VertexData>
+auto packVertexData(Primitive const& primitive) -> std::vector<VertexData>
 {
-    auto const makeVertexData = [](Vertex const& vertex) -> VertexData {
+    auto const makeVertexData = [](glm::vec3 const& position,
+                                   glm::vec3 const& normal,
+                                   glm::vec4 const& tangent,
+                                   glm::vec2 const& uv0,
+                                   glm::vec2 const& uv1,
+                                   glm::vec4 const& color) -> VertexData {
         return {
-            .position = vertex.position,
-            .normal   = vertex.normal,
-            .tangent  = vertex.tangent,
-            .uv0      = vertex.uv0,
-            .uv1      = vertex.uv1,
-            .color    = vertex.color,
+            .position = position,
+            .normal   = normal,
+            .tangent  = tangent,
+            .uv0      = uv0,
+            .uv1      = uv1,
+            .color    = color,
         };
     };
 
-    return vertices | std::views::transform(makeVertexData)
+    return std::views::zip_transform(
+               makeVertexData,
+               primitive.positions,
+               primitive.normals,
+               primitive.tangents,
+               primitive.uvs0,
+               primitive.uvs1,
+               primitive.colors)
          | std::ranges::to<std::vector>();
 }

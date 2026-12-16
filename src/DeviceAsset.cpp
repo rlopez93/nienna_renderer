@@ -286,7 +286,7 @@ DeviceAsset::DeviceAsset(
                 DevicePrimitive{
                     .vertexBuffer = allocator.createBufferAndUploadData(
                         command,
-                        packVertexData(primitive.vertices),
+                        packVertexData(primitive),
                         vk::BufferUsageFlagBits2::eVertexBuffer),
                     .indexBuffer = allocator.createBufferAndUploadData(
                         command,

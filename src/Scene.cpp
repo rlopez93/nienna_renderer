@@ -21,13 +21,13 @@
 namespace
 {
 
-auto computeLocalAABB(std::span<Vertex const> const vertices) -> AABB
+auto computeLocalAABB(std::span<glm::vec3 const> const positions) -> AABB
 {
     auto localAABB = AABB{};
 
-    for (auto const& vertex : vertices) {
-        localAABB.min = glm::min(localAABB.min, vertex.position);
-        localAABB.max = glm::max(localAABB.max, vertex.position);
+    for (auto const& position : positions) {
+        localAABB.min = glm::min(localAABB.min, position);
+        localAABB.max = glm::max(localAABB.max, position);
     }
 
     return localAABB;
@@ -98,7 +98,7 @@ auto visitNode(
 
             auto const& material = asset.materials[primitive.materialIndex];
 
-            auto const localBounds = computeLocalAABB(primitive.vertices);
+            auto const localBounds = computeLocalAABB(primitive.positions);
 
             scene.bounds.merge(
                 computeGlobalAABBFromLocalAABB(localBounds, globalTransform));

@@ -5,27 +5,19 @@
 
 #include <glm/glm.hpp>
 
-struct Vertex {
-    glm::vec3 position{0.0f};
-    glm::vec3 normal{0.0f};
-
-    glm::vec4 tangent{0.0f, 0.0f, 0.0f, 1.0f};
-
-    glm::vec2 uv0{0.0f};
-    glm::vec2 uv1{0.0f};
-
-    glm::vec4 color{1.0f};
-};
-
 struct Primitive {
-    std::vector<Vertex>        vertices;
+    std::vector<glm::vec3> positions;
+    std::vector<glm::vec3> normals;
+    std::vector<glm::vec4> tangents;
+    std::vector<glm::vec2> uvs0;
+    std::vector<glm::vec2> uvs1;
+    std::vector<glm::vec4> colors;
+
     std::vector<std::uint32_t> indices;
 
-    // Morph target deltas from the base attributes, [target][vertex], indexed like
-    // vertices. The three outer vectors have equal size, the number of targets.
-    std::vector<std::vector<glm::vec3>> morphPositions;
-    std::vector<std::vector<glm::vec3>> morphNormals;
-    std::vector<std::vector<glm::vec3>> morphTangents;
+    std::vector<std::vector<glm::vec3>> positionDeltas;
+    std::vector<std::vector<glm::vec3>> normalDeltas;
+    std::vector<std::vector<glm::vec3>> tangentDeltas;
 
     std::uint32_t materialIndex = 0u;
 };

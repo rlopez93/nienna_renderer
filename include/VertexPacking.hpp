@@ -2,10 +2,9 @@
 
 #include "ShaderInterfaceTypes.hpp"
 
-#include <span>
 #include <vector>
 
-struct Vertex;
+struct Primitive;
 
 [[nodiscard]]
-auto packVertexData(std::span<Vertex const> vertices) -> std::vector<VertexData>;
+auto packVertexData(Primitive const& primitive) -> std::vector<VertexData>;
