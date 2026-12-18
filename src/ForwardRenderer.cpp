@@ -4,7 +4,7 @@
 #include "DrawItem.hpp"
 #include "FrameRecording.hpp"
 #include "RenderCore.hpp"
-#include "Scene.hpp"
+#include "SceneInstance.hpp"
 #include "Utility.hpp"
 #include "View.hpp"
 #include "ViewMode.hpp"
@@ -76,7 +76,7 @@ auto ForwardRenderer::resize(vk::Extent2D extent) -> void
 auto ForwardRenderer::record(
     FrameRecording const& frame,
     View const&           view,
-    Scene const&          scene,
+    SceneInstance const&  sceneInstance,
     DeviceAsset const&    deviceAsset) -> void
 {
     ZoneScoped;
@@ -223,7 +223,7 @@ auto ForwardRenderer::record(
     frame.cmd.setColorBlendEnableEXT(0, vk::False);
     frame.cmd.setDepthWriteEnable(vk::True);
 
-    for (auto const& draw : scene.opaqueDraws) {
+    for (auto const& draw : sceneInstance.opaqueDraws) {
         recordDraw(frame, draw, deviceAsset, pushData);
     }
 
@@ -232,9 +232,15 @@ auto ForwardRenderer::record(
 
     auto const viewForward = view.rotation * glm::vec3{0.0f, 0.0f, -1.0f};
 
-    for (auto const drawIndex :
-         transparentDrawOrder(scene.transparentDraws, view.translation, viewForward)) {
-        recordDraw(frame, scene.transparentDraws[drawIndex], deviceAsset, pushData);
+    for (auto const drawIndex : transparentDrawOrder(
+             sceneInstance.transparentDraws,
+             view.translation,
+             viewForward)) {
+        recordDraw(
+            frame,
+            sceneInstance.transparentDraws[drawIndex],
+            deviceAsset,
+            pushData);
     }
 
     frame.cmd.endRendering();

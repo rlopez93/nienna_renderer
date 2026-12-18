@@ -21,7 +21,7 @@ struct DeviceAsset;
 struct ImGuiLayer;
 struct Presentation;
 struct RenderCore;
-struct Scene;
+struct SceneInstance;
 struct View;
 
 // Owns the frame and its scene renderer; never sees the Asset.
@@ -36,9 +36,9 @@ struct Renderer {
     auto beginFrame() -> bool;
 
     auto render(
-        View const&        view,
-        Scene const&       scene,
-        DeviceAsset const& deviceAsset) -> void;
+        View const&          view,
+        SceneInstance const& sceneInstance,
+        DeviceAsset const&   deviceAsset) -> void;
 
     auto recordUi(ImGuiLayer& ui) -> void;
 

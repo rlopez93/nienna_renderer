@@ -4,7 +4,7 @@
 
 struct DeviceAsset;
 struct FrameRecording;
-struct Scene;
+struct SceneInstance;
 struct View;
 
 // A scene renderer that records nothing, so a frame holds only the Renderer's own work.
@@ -16,7 +16,7 @@ struct NullRenderer {
     auto record(
         FrameRecording const&,
         View const&,
-        Scene const&,
+        SceneInstance const&,
         DeviceAsset const&) -> void
     {
     }

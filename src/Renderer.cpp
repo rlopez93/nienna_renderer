@@ -4,7 +4,7 @@
 #include "ImGuiLayer.hpp"
 #include "Presentation.hpp"
 #include "RenderCore.hpp"
-#include "Scene.hpp"
+#include "SceneInstance.hpp"
 #include "ShaderInterfaceTypes.hpp"
 #include "Utility.hpp"
 #include "VertexPacking.hpp"
@@ -179,9 +179,9 @@ try {
 }
 
 auto Renderer::render(
-    View const&        view,
-    Scene const&       scene,
-    DeviceAsset const& deviceAsset) -> void
+    View const&          view,
+    SceneInstance const& sceneInstance,
+    DeviceAsset const&   deviceAsset) -> void
 {
     ZoneScoped;
 
@@ -216,7 +216,7 @@ auto Renderer::render(
         };
     };
 
-    auto const meshInstances = scene.meshInstances
+    auto const meshInstances = sceneInstance.meshInstances
                              | std::views::transform(makeMeshInstanceData)
                              | std::ranges::to<std::vector>();
 
@@ -256,8 +256,8 @@ auto Renderer::render(
     };
 
     sceneRenderer.visit(
-        [&frameRecording, &view, &scene, &deviceAsset](auto& path) -> void {
-            path.record(frameRecording, view, scene, deviceAsset);
+        [&frameRecording, &view, &sceneInstance, &deviceAsset](auto& path) -> void {
+            path.record(frameRecording, view, sceneInstance, deviceAsset);
         });
 }
 

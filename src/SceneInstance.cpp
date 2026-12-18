@@ -1,4 +1,4 @@
-#include "Scene.hpp"
+#include "SceneInstance.hpp"
 
 #include "AABB.hpp"
 #include "Asset.hpp"
@@ -61,7 +61,7 @@ auto makeCameraInstance(
 }
 
 auto visitNode(
-    Scene&                              scene,
+    SceneInstance&                      sceneInstance,
     Asset const&                        asset,
     std::span<NodeAnimationState const> nodeAnimationStates,
     std::uint32_t                       nodeIndex,
@@ -77,7 +77,7 @@ auto visitNode(
                                      nodeAnimationState.scale);
 
     if (node.cameraIndex) {
-        scene.cameraInstances.push_back(
+        sceneInstance.cameraInstances.push_back(
             makeCameraInstance(asset.cameras[*node.cameraIndex], globalTransform));
     }
 
@@ -85,9 +85,10 @@ auto visitNode(
         auto const meshIndex = *node.meshIndex;
 
         auto const meshInstanceIndex =
-            static_cast<std::uint32_t>(scene.meshInstances.size());
+            static_cast<std::uint32_t>(sceneInstance.meshInstances.size());
 
-        scene.meshInstances.push_back(MeshInstance{.globalMatrix = globalTransform});
+        sceneInstance.meshInstances.push_back(
+            MeshInstance{.globalMatrix = globalTransform});
 
         auto const frontFace = glm::determinant(globalTransform) < 0.0f
                                  ? vk::FrontFace::eClockwise
@@ -100,7 +101,7 @@ auto visitNode(
 
             auto const localBounds = computeLocalAABB(primitive.positions);
 
-            scene.bounds.merge(
+            sceneInstance.bounds.merge(
                 computeGlobalAABBFromLocalAABB(localBounds, globalTransform));
 
             auto const localBoundsCenter = (localBounds.min + localBounds.max) * 0.5f;
@@ -117,15 +118,15 @@ auto visitNode(
             };
 
             if (material.core.alphaBlendEnable) {
-                scene.transparentDraws.push_back(draw);
+                sceneInstance.transparentDraws.push_back(draw);
             } else {
-                scene.opaqueDraws.push_back(draw);
+                sceneInstance.opaqueDraws.push_back(draw);
             }
         }
     }
 
     if (node.lightIndex) {
-        scene.lights.push_back(
+        sceneInstance.lights.push_back(
             LightInstance{
                 .light     = asset.lights[*node.lightIndex],
                 .position  = glm::vec3{globalTransform[3]},
@@ -134,43 +135,54 @@ auto visitNode(
             });
     }
 
-    for (auto const childIndex : node.childNodeIndices) {
-        visitNode(scene, asset, nodeAnimationStates, childIndex, globalTransform);
+    for (auto const childIndex : node.children) {
+        visitNode(
+            sceneInstance,
+            asset,
+            nodeAnimationStates,
+            childIndex,
+            globalTransform);
     }
 }
 
 } // namespace
 
-auto buildScene(
+auto buildSceneInstance(
     Asset const&                        asset,
     std::uint32_t const                 sceneIndex,
-    std::span<NodeAnimationState const> nodeAnimationStates) -> Scene
+    std::span<NodeAnimationState const> nodeAnimationStates) -> SceneInstance
 {
     ZoneScoped;
 
-    auto scene = Scene{};
+    auto sceneInstance = SceneInstance{};
 
     if (asset.scenes.empty()) {
-        return scene;
+        return sceneInstance;
     }
 
-    for (auto const rootIndex : asset.scenes[sceneIndex].rootNodeIndices) {
-        visitNode(scene, asset, nodeAnimationStates, rootIndex, glm::mat4{1.0f});
+    for (auto const nodeIndex : asset.scenes[sceneIndex].nodeIndices) {
+        visitNode(
+            sceneInstance,
+            asset,
+            nodeAnimationStates,
+            nodeIndex,
+            glm::mat4{1.0f});
     }
 
-    return scene;
+    return sceneInstance;
 }
 
 // Distance fit from nvpro_core2 CameraManipulator::fit (Apache-2.0):
 // https://github.com/nvpro-samples/nvpro_core2/blob/main/nvutils/camera_manipulator.cpp
 auto addDefaultCameraInstance(
-    Scene& scene,
-    float  viewportAspect) -> void
+    SceneInstance& sceneInstance,
+    float          viewportAspect) -> void
 {
     auto const projection = PerspectiveProjection{};
 
-    auto const boxHalfSize = 0.5f * (scene.bounds.max - scene.bounds.min);
-    auto const boxCenter   = 0.5f * (scene.bounds.min + scene.bounds.max);
+    auto const boxHalfSize =
+        0.5f * (sceneInstance.bounds.max - sceneInstance.bounds.min);
+    auto const boxCenter = 0.5f * (sceneInstance.bounds.min + sceneInstance.bounds.max);
 
     auto const tanHalfFovY = std::tan(0.5f * projection.yfov);
     auto const tanHalfFovX = tanHalfFovY * viewportAspect;
@@ -181,7 +193,7 @@ auto addDefaultCameraInstance(
     auto const rotation =
         glm::angleAxis(glm::radians(-30.0f), glm::vec3{1.0f, 0.0f, 0.0f});
 
-    scene.cameraInstances.push_back(
+    sceneInstance.cameraInstances.push_back(
         CameraInstance{
             .camera      = Camera{.projection = projection},
             .translation = boxCenter + rotation * glm::vec3{0.0f, 0.0f, idealDistance},

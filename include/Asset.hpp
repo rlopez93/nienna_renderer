@@ -14,8 +14,8 @@
 #include "Material.hpp"
 #include "Texture.hpp"
 
-struct SceneRoots {
-    std::vector<std::uint32_t> rootNodeIndices;
+struct Scene {
+    std::vector<std::uint32_t> nodeIndices;
 };
 
 struct Node {
@@ -27,15 +27,15 @@ struct Node {
     std::optional<std::uint32_t> cameraIndex;
     std::optional<std::uint32_t> lightIndex;
 
-    std::vector<std::uint32_t> childNodeIndices;
+    std::vector<std::uint32_t> children;
 };
 
 // The loaded model, prepared for rendering and never changed after load.
 struct Asset {
     std::uint32_t defaultScene = 0u;
 
-    std::vector<SceneRoots> scenes;
-    std::vector<Node>       nodes;
+    std::vector<Scene> scenes;
+    std::vector<Node>  nodes;
 
     std::vector<Mesh> meshes;
 

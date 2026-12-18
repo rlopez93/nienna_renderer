@@ -12,11 +12,11 @@ struct DeviceAsset;
 struct DrawItem;
 struct FrameRecording;
 struct RenderCore;
-struct Scene;
+struct SceneInstance;
 struct View;
 
-// Draws a Scene's opaque draws, then its sorted transparent draws, into the frame's
-// target.
+// Draws a SceneInstance's opaque draws, then its sorted transparent draws, into the
+// frame's target.
 class ForwardRenderer
 {
   public:
@@ -30,7 +30,7 @@ class ForwardRenderer
     auto record(
         FrameRecording const& frame,
         View const&           view,
-        Scene const&          scene,
+        SceneInstance const&  sceneInstance,
         DeviceAsset const&    deviceAsset) -> void;
 
   private:

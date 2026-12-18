@@ -37,7 +37,7 @@ struct LightInstance {
 };
 
 // Draws for this frame, built from an Asset and a scene index; holds no Asset.
-struct Scene {
+struct SceneInstance {
     std::vector<MeshInstance> meshInstances;
     std::vector<DrawItem>     opaqueDraws;
     std::vector<DrawItem>     transparentDraws;
@@ -50,11 +50,11 @@ struct Scene {
 };
 
 // nodeAnimationStates has one entry per node of asset, indexed like asset.nodes.
-auto buildScene(
+auto buildSceneInstance(
     Asset const&                        asset,
     std::uint32_t const                 sceneIndex,
-    std::span<NodeAnimationState const> nodeAnimationStates) -> Scene;
+    std::span<NodeAnimationState const> nodeAnimationStates) -> SceneInstance;
 
 auto addDefaultCameraInstance(
-    Scene& scene,
-    float  viewportAspect) -> void;
+    SceneInstance& sceneInstance,
+    float          viewportAspect) -> void;

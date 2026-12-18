@@ -41,7 +41,7 @@ add_executable(nienna
     src/RenderCore.cpp
     src/ForwardRenderer.cpp
     src/Renderer.cpp
-    src/Scene.cpp
+    src/SceneInstance.cpp
     src/Shader.cpp
     src/Surface.cpp
     src/Swapchain.cpp

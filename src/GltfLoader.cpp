@@ -813,7 +813,7 @@ auto loadNodes(
             .meshIndex   = toIndex(gltfNode.meshIndex),
             .cameraIndex = toIndex(gltfNode.cameraIndex),
             .lightIndex  = toIndex(gltfNode.lightIndex),
-            .childNodeIndices =
+            .children =
                 gltfNode.children | std::ranges::to<std::vector<std::uint32_t>>()};
     };
 
@@ -942,13 +942,13 @@ auto loadScenes(
     Asset&                 asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    auto const makeSceneRoots = [](fastgltf::Scene const& gltfScene) -> SceneRoots {
+    auto const makeScene = [](fastgltf::Scene const& gltfScene) -> Scene {
         return {
-            .rootNodeIndices =
+            .nodeIndices =
                 gltfScene.nodeIndices | std::ranges::to<std::vector<std::uint32_t>>()};
     };
 
-    asset.scenes = gltfAsset.scenes | std::views::transform(makeSceneRoots)
+    asset.scenes = gltfAsset.scenes | std::views::transform(makeScene)
                  | std::ranges::to<std::vector>();
 
     asset.defaultScene =

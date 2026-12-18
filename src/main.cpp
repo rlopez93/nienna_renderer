@@ -7,7 +7,7 @@
 #include "Presentation.hpp"
 #include "RenderCore.hpp"
 #include "Renderer.hpp"
-#include "Scene.hpp"
+#include "SceneInstance.hpp"
 #include "Utility.hpp"
 #include "View.hpp"
 #include "Window.hpp"
@@ -331,7 +331,8 @@ auto main(
         auto const aspect =
             static_cast<float>(extent.width) / static_cast<float>(extent.height);
 
-        auto const scene = [&asset, animationTime, sceneIndex, aspect] -> Scene {
+        auto const sceneInstance =
+            [&asset, animationTime, sceneIndex, aspect] -> SceneInstance {
             ZoneScopedN("update");
 
             auto nodeAnimationStates = std::vector<NodeAnimationState>{};
@@ -357,19 +358,20 @@ auto main(
                 animation.sample(looped, nodeAnimationStates);
             }
 
-            auto result = buildScene(asset, sceneIndex, nodeAnimationStates);
+            auto result = buildSceneInstance(asset, sceneIndex, nodeAnimationStates);
             addDefaultCameraInstance(result, aspect);
 
             return result;
         }();
 
         if (actions.started("cycle_camera")) {
-            cameraIndex   = (cameraIndex + 1)
-                          % static_cast<std::uint32_t>(scene.cameraInstances.size());
+            cameraIndex =
+                (cameraIndex + 1)
+                % static_cast<std::uint32_t>(sceneInstance.cameraInstances.size());
             cameraChanged = true;
         }
 
-        auto view = makeView(scene.cameraInstances[cameraIndex]);
+        auto view = makeView(sceneInstance.cameraInstances[cameraIndex]);
 
         if (cameraChanged) {
             flyTranslation = view.translation;
@@ -379,7 +381,8 @@ auto main(
 
         // One scene diagonal per second, so models of any size take the same time to
         // cross.
-        auto const speed = glm::length(scene.bounds.max - scene.bounds.min) * dt;
+        auto const speed =
+            glm::length(sceneInstance.bounds.max - sceneInstance.bounds.min) * dt;
         auto const move =
             glm::vec3{
                 actions.axis("move_right"),
@@ -427,7 +430,7 @@ auto main(
             ImGui::End();
         }
 
-        renderer.render(view, scene, deviceAsset);
+        renderer.render(view, sceneInstance, deviceAsset);
 
         if (showUi) {
             renderer.recordUi(ui);
