@@ -566,8 +566,6 @@ auto loadMeshPrimitive(
         return gltfPrimitive.findAttribute(name) != gltfPrimitive.attributes.end();
     };
 
-    // Reads an attribute at every vertex index, or repeats defaultValue when the
-    // primitive has no such attribute.
     auto const readAttribute = [&gltfAsset, &gltfPrimitive, &vertexIndices]<typename T>(
                                    std::string_view const name,
                                    T const& defaultValue) -> std::vector<T> {
@@ -582,7 +580,6 @@ auto loadMeshPrimitive(
             vertexIndices);
     };
 
-    // One list per morph target, each read at every vertex index.
     auto const readDeltas =
         [&gltfAsset, &gltfPrimitive, &vertexIndices](
             std::string_view const name) -> std::vector<std::vector<glm::vec3>> {

@@ -15,8 +15,7 @@ struct RenderCore;
 struct SceneInstance;
 struct View;
 
-// Draws a SceneInstance's opaque draws, then its sorted transparent draws, into the
-// frame's target.
+// Draws a SceneInstance's opaque, then sorted transparent, draws into the target.
 class ForwardRenderer
 {
   public:

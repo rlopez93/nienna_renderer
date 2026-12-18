@@ -16,20 +16,16 @@
 
 struct Asset;
 
-// One camera node's camera this frame, placed in world space.
 struct CameraInstance {
     Camera    camera;
     glm::vec3 translation{0.0f};
     glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
 };
 
-// One mesh node's placement this frame.
 struct MeshInstance {
-
     glm::mat4 localToGlobalMatrix{1.0f};
 };
 
-// One light node's light this frame, placed in world space.
 struct LightInstance {
     Light     light;
     glm::vec3 position{0.0f};
