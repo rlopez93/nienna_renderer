@@ -356,10 +356,11 @@ auto main(
                 animation.sample(looped, nodeAnimationStates);
             }
 
-            auto result = buildSceneInstance(asset, sceneIndex, nodeAnimationStates);
-            addDefaultCameraInstance(result, aspect);
+            auto instantiatedScene =
+                instantiateScene(asset, sceneIndex, nodeAnimationStates);
+            addDefaultCameraInstance(instantiatedScene, aspect);
 
-            return result;
+            return instantiatedScene;
         }();
 
         if (actions.started("cycle_camera")) {

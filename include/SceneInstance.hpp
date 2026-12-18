@@ -11,6 +11,7 @@
 #include <glm/ext/vector_float3.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -23,7 +24,15 @@ struct CameraInstance {
 };
 
 struct MeshInstance {
+    std::uint32_t meshIndex = 0u;
+
     glm::mat4 localToGlobalMatrix{1.0f};
+
+    std::optional<std::uint32_t> skinIndex;
+
+    std::vector<float> morphWeights;
+
+    std::vector<glm::mat4> jointMatrices;
 };
 
 struct LightInstance {
@@ -45,8 +54,7 @@ struct SceneInstance {
     AABB bounds;
 };
 
-// nodeAnimationStates has one entry per node of asset, indexed like asset.nodes.
-auto buildSceneInstance(
+auto instantiateScene(
     Asset const&                        asset,
     std::uint32_t const                 sceneIndex,
     std::span<NodeAnimationState const> nodeAnimationStates) -> SceneInstance;

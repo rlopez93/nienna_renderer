@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <ranges>
 #include <span>
 
@@ -60,14 +61,13 @@ auto makeCameraInstance(
     };
 }
 
-auto visitNode(
-    SceneInstance&                      sceneInstance,
+auto updateLocalToGlobalMatrices(
+    std::vector<glm::mat4>&             localToGlobalMatrices,
     Asset const&                        asset,
     std::span<NodeAnimationState const> nodeAnimationStates,
     std::uint32_t                       nodeIndex,
     glm::mat4 const&                    parentToGlobalMatrix) -> void
 {
-    auto const& node               = asset.nodes[nodeIndex];
     auto const& nodeAnimationState = nodeAnimationStates[nodeIndex];
 
     auto const localToGlobalMatrix = parentToGlobalMatrix
@@ -75,6 +75,30 @@ auto visitNode(
                                          nodeAnimationState.translation,
                                          nodeAnimationState.rotation,
                                          nodeAnimationState.scale);
+
+    localToGlobalMatrices[nodeIndex] = localToGlobalMatrix;
+
+    for (auto const childIndex : asset.nodes[nodeIndex].children) {
+        updateLocalToGlobalMatrices(
+            localToGlobalMatrices,
+            asset,
+            nodeAnimationStates,
+            childIndex,
+            localToGlobalMatrix);
+    }
+}
+
+auto instantiateNode(
+    SceneInstance&                      sceneInstance,
+    Asset const&                        asset,
+    std::span<NodeAnimationState const> nodeAnimationStates,
+    std::span<glm::mat4 const>          localToGlobalMatrices,
+    std::uint32_t                       nodeIndex) -> void
+{
+    auto const& node               = asset.nodes[nodeIndex];
+    auto const& nodeAnimationState = nodeAnimationStates[nodeIndex];
+
+    auto const& localToGlobalMatrix = localToGlobalMatrices[nodeIndex];
 
     if (node.cameraIndex) {
         sceneInstance.cameraInstances.push_back(
@@ -87,8 +111,34 @@ auto visitNode(
         auto const meshInstanceIndex =
             static_cast<std::uint32_t>(sceneInstance.meshInstances.size());
 
+        auto jointMatrices =
+            [&asset, &node, localToGlobalMatrices] -> std::vector<glm::mat4> {
+            if (!node.skinIndex) {
+                return {};
+            }
+
+            auto const& skin = asset.skins[*node.skinIndex];
+
+            return std::views::zip_transform(
+                       std::multiplies{},
+                       skin.joints
+                           | std::views::transform(
+                               [localToGlobalMatrices](
+                                   std::uint32_t const jointNodeIndex) -> glm::mat4 {
+                                   return localToGlobalMatrices[jointNodeIndex];
+                               }),
+                       skin.inverseBindMatrices)
+                 | std::ranges::to<std::vector>();
+        }();
+
         sceneInstance.meshInstances.push_back(
-            MeshInstance{.localToGlobalMatrix = localToGlobalMatrix});
+            MeshInstance{
+                .meshIndex           = meshIndex,
+                .localToGlobalMatrix = localToGlobalMatrix,
+                .skinIndex           = node.skinIndex,
+                .morphWeights        = nodeAnimationState.weights,
+                .jointMatrices       = std::move(jointMatrices),
+            });
 
         auto const frontFace = glm::determinant(localToGlobalMatrix) < 0.0f
                                  ? vk::FrontFace::eClockwise
@@ -136,18 +186,18 @@ auto visitNode(
     }
 
     for (auto const childIndex : node.children) {
-        visitNode(
+        instantiateNode(
             sceneInstance,
             asset,
             nodeAnimationStates,
-            childIndex,
-            localToGlobalMatrix);
+            localToGlobalMatrices,
+            childIndex);
     }
 }
 
 } // namespace
 
-auto buildSceneInstance(
+auto instantiateScene(
     Asset const&                        asset,
     std::uint32_t const                 sceneIndex,
     std::span<NodeAnimationState const> nodeAnimationStates) -> SceneInstance
@@ -160,13 +210,27 @@ auto buildSceneInstance(
         return sceneInstance;
     }
 
-    for (auto const nodeIndex : asset.scenes[sceneIndex].nodeIndices) {
-        visitNode(
-            sceneInstance,
+    auto localToGlobalMatrices = std::views::repeat(glm::mat4{1.0f}, asset.nodes.size())
+                               | std::ranges::to<std::vector>();
+
+    auto const& nodeIndices = asset.scenes[sceneIndex].nodeIndices;
+
+    for (auto const nodeIndex : nodeIndices) {
+        updateLocalToGlobalMatrices(
+            localToGlobalMatrices,
             asset,
             nodeAnimationStates,
             nodeIndex,
             glm::mat4{1.0f});
+    }
+
+    for (auto const nodeIndex : nodeIndices) {
+        instantiateNode(
+            sceneInstance,
+            asset,
+            nodeAnimationStates,
+            localToGlobalMatrices,
+            nodeIndex);
     }
 
     return sceneInstance;
