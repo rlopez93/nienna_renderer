@@ -96,7 +96,7 @@ VSOutput vertexMain(VSInput input)
         g_pc.meshInstances[g_pc.meshInstanceIndex];
 
     float4 globalPos =
-        mul(meshInstance.globalMatrix, float4(input.position, 1.0));
+        mul(meshInstance.localToGlobalMatrix, float4(input.position, 1.0));
 
     output.position =
         mul(frame.viewProjectionMatrix, globalPos);
@@ -112,7 +112,7 @@ VSOutput vertexMain(VSInput input)
     output.color  = input.color;
 
     output.tangent = float4(
-        mul((float3x3)meshInstance.globalMatrix, input.tangent.xyz),
+        mul((float3x3)meshInstance.localToGlobalMatrix, input.tangent.xyz),
         input.tangent.w);
 
     return output;

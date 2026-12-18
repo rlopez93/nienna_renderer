@@ -211,8 +211,9 @@ auto Renderer::render(
     auto const makeMeshInstanceData =
         [](MeshInstance const& meshInstance) -> MeshInstanceData {
         return {
-            .globalMatrix = meshInstance.globalMatrix,
-            .normalMatrix = glm::inverseTranspose(glm::mat3{meshInstance.globalMatrix}),
+            .localToGlobalMatrix = meshInstance.localToGlobalMatrix,
+            .normalMatrix =
+                glm::inverseTranspose(glm::mat3{meshInstance.localToGlobalMatrix}),
         };
     };
 

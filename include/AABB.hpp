@@ -16,4 +16,4 @@ struct AABB {
 
 auto computeGlobalAABBFromLocalAABB(
     AABB const&      localAABB,
-    glm::mat4 const& globalFromLocalTransform) -> AABB;
+    glm::mat4 const& localToGlobalMatrix) -> AABB;

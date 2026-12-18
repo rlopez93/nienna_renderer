@@ -33,7 +33,7 @@ auto computeLocalAABB(std::span<glm::vec3 const> const positions) -> AABB
     return localAABB;
 }
 
-auto makeLocalTransform(
+auto makeLocalToParentMatrix(
     glm::vec3 const& translation,
     glm::quat const& rotation,
     glm::vec3 const& scale) -> glm::mat4
@@ -47,15 +47,15 @@ auto makeLocalTransform(
 
 auto makeCameraInstance(
     Camera const&    camera,
-    glm::mat4 const& globalTransform) -> CameraInstance
+    glm::mat4 const& localToGlobalMatrix) -> CameraInstance
 {
-    auto const x = glm::normalize(glm::vec3{globalTransform[0]});
-    auto const y = glm::normalize(glm::vec3{globalTransform[1]});
-    auto const z = glm::normalize(glm::vec3{globalTransform[2]});
+    auto const x = glm::normalize(glm::vec3{localToGlobalMatrix[0]});
+    auto const y = glm::normalize(glm::vec3{localToGlobalMatrix[1]});
+    auto const z = glm::normalize(glm::vec3{localToGlobalMatrix[2]});
 
     return CameraInstance{
         .camera      = camera,
-        .translation = glm::vec3{globalTransform[3]},
+        .translation = glm::vec3{localToGlobalMatrix[3]},
         .rotation    = glm::quat_cast(glm::mat3{x, y, z}),
     };
 }
@@ -65,20 +65,20 @@ auto visitNode(
     Asset const&                        asset,
     std::span<NodeAnimationState const> nodeAnimationStates,
     std::uint32_t                       nodeIndex,
-    glm::mat4 const&                    parentGlobalTransform) -> void
+    glm::mat4 const&                    parentToGlobalMatrix) -> void
 {
     auto const& node               = asset.nodes[nodeIndex];
     auto const& nodeAnimationState = nodeAnimationStates[nodeIndex];
 
-    auto const globalTransform = parentGlobalTransform
-                               * makeLocalTransform(
-                                     nodeAnimationState.translation,
-                                     nodeAnimationState.rotation,
-                                     nodeAnimationState.scale);
+    auto const localToGlobalMatrix = parentToGlobalMatrix
+                                   * makeLocalToParentMatrix(
+                                         nodeAnimationState.translation,
+                                         nodeAnimationState.rotation,
+                                         nodeAnimationState.scale);
 
     if (node.cameraIndex) {
         sceneInstance.cameraInstances.push_back(
-            makeCameraInstance(asset.cameras[*node.cameraIndex], globalTransform));
+            makeCameraInstance(asset.cameras[*node.cameraIndex], localToGlobalMatrix));
     }
 
     if (node.meshIndex) {
@@ -88,9 +88,9 @@ auto visitNode(
             static_cast<std::uint32_t>(sceneInstance.meshInstances.size());
 
         sceneInstance.meshInstances.push_back(
-            MeshInstance{.globalMatrix = globalTransform});
+            MeshInstance{.localToGlobalMatrix = localToGlobalMatrix});
 
-        auto const frontFace = glm::determinant(globalTransform) < 0.0f
+        auto const frontFace = glm::determinant(localToGlobalMatrix) < 0.0f
                                  ? vk::FrontFace::eClockwise
                                  : vk::FrontFace::eCounterClockwise;
 
@@ -102,7 +102,7 @@ auto visitNode(
             auto const localBounds = computeLocalAABB(primitive.positions);
 
             sceneInstance.bounds.merge(
-                computeGlobalAABBFromLocalAABB(localBounds, globalTransform));
+                computeGlobalAABBFromLocalAABB(localBounds, localToGlobalMatrix));
 
             auto const localBoundsCenter = (localBounds.min + localBounds.max) * 0.5f;
 
@@ -114,7 +114,7 @@ auto visitNode(
                 .cullMode          = material.core.cullMode,
                 .frontFace         = frontFace,
                 .globalBoundsCenter =
-                    glm::vec3{globalTransform * glm::vec4{localBoundsCenter, 1.0f}},
+                    glm::vec3{localToGlobalMatrix * glm::vec4{localBoundsCenter, 1.0f}},
             };
 
             if (material.core.alphaBlendEnable) {
@@ -129,9 +129,9 @@ auto visitNode(
         sceneInstance.lights.push_back(
             LightInstance{
                 .light     = asset.lights[*node.lightIndex],
-                .position  = glm::vec3{globalTransform[3]},
+                .position  = glm::vec3{localToGlobalMatrix[3]},
                 .direction = glm::normalize(
-                    glm::mat3{globalTransform} * glm::vec3{0.0f, 0.0f, -1.0f}),
+                    glm::mat3{localToGlobalMatrix} * glm::vec3{0.0f, 0.0f, -1.0f}),
             });
     }
 
@@ -141,7 +141,7 @@ auto visitNode(
             asset,
             nodeAnimationStates,
             childIndex,
-            globalTransform);
+            localToGlobalMatrix);
     }
 }
 

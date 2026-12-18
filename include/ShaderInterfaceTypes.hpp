@@ -105,8 +105,8 @@ struct FrameUniforms {
 };
 
 struct MeshInstanceData {
-    mat4 globalMatrix NIENNA_INIT(1.0f);
-    mat3 normalMatrix NIENNA_INIT(1.0f);
+    mat4 localToGlobalMatrix NIENNA_INIT(1.0f);
+    mat3 normalMatrix        NIENNA_INIT(1.0f);
 };
 
 enum class ViewMode : u32 { Shaded, Normals, Tangents, Wireframe, Metallic, Roughness, Bitangents, Emissive, Occlusion };

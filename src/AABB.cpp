@@ -18,7 +18,7 @@ auto AABB::merge(AABB const& other) -> void
 
 auto computeGlobalAABBFromLocalAABB(
     AABB const&      localAABB,
-    glm::mat4 const& globalFromLocalTransform) -> AABB
+    glm::mat4 const& localToGlobalMatrix) -> AABB
 {
     if (!localAABB.isValid()) {
         return AABB{};
@@ -30,7 +30,7 @@ auto computeGlobalAABBFromLocalAABB(
         for (auto const y : {localAABB.min.y, localAABB.max.y}) {
             for (auto const z : {localAABB.min.z, localAABB.max.z}) {
                 auto const globalCorner =
-                    glm::vec3{globalFromLocalTransform * glm::vec4{x, y, z, 1.0f}};
+                    glm::vec3{localToGlobalMatrix * glm::vec4{x, y, z, 1.0f}};
 
                 globalAABB.min = glm::min(globalAABB.min, globalCorner);
                 globalAABB.max = glm::max(globalAABB.max, globalCorner);

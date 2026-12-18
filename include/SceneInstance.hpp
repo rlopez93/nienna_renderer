@@ -26,7 +26,7 @@ struct CameraInstance {
 // One mesh node's placement this frame.
 struct MeshInstance {
 
-    glm::mat4 globalMatrix{1.0f};
+    glm::mat4 localToGlobalMatrix{1.0f};
 };
 
 // One light node's light this frame, placed in world space.
