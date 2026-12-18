@@ -32,6 +32,6 @@ struct Mesh {
     std::vector<Primitive> primitives;
 
     // Default morph target weights (glTF mesh.weights); empty when no primitive has
-    // targets.
+    // targets. Node::weights falls back to them.
     std::vector<float> weights;
 };

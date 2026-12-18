@@ -35,6 +35,11 @@ struct Node {
     std::optional<std::uint32_t> lightIndex;
     std::optional<std::uint32_t> skinIndex;
 
+    // Morph target weights at rest, one per target of the node's mesh: the node's own
+    // weights when the file sets them, otherwise the mesh's default weights. Empty when
+    // the mesh has no targets.
+    std::vector<float> weights;
+
     std::vector<std::uint32_t> children;
 };
 

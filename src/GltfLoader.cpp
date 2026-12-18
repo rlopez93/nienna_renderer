@@ -799,7 +799,7 @@ auto loadNodes(
     Asset&                 asset,
     fastgltf::Asset const& gltfAsset) -> void
 {
-    auto const makeNode = [](fastgltf::Node const& gltfNode) -> Node {
+    auto const makeNode = [&asset](fastgltf::Node const& gltfNode) -> Node {
         auto const visitor = overloads{
             [](fastgltf::TRS const& trs)
                 -> std::tuple<glm::vec3, glm::quat, glm::vec3> {
@@ -819,11 +819,19 @@ auto loadNodes(
             return static_cast<std::uint32_t>(*index);
         };
 
-        if (!gltfNode.weights.empty()) {
-            throw std::runtime_error{"node weights unsupported"};
-        }
-
         auto const [translation, rotation, scale] = gltfNode.transform.visit(visitor);
+
+        auto const weights = [&asset, &gltfNode] -> std::vector<float> {
+            if (!gltfNode.weights.empty()) {
+                return gltfNode.weights | std::ranges::to<std::vector<float>>();
+            }
+
+            if (!gltfNode.meshIndex) {
+                return {};
+            }
+
+            return asset.meshes[*gltfNode.meshIndex].weights;
+        }();
 
         return {
             .translation = translation,
@@ -833,6 +841,7 @@ auto loadNodes(
             .cameraIndex = toIndex(gltfNode.cameraIndex),
             .lightIndex  = toIndex(gltfNode.lightIndex),
             .skinIndex   = toIndex(gltfNode.skinIndex),
+            .weights     = weights,
             .children =
                 gltfNode.children | std::ranges::to<std::vector<std::uint32_t>>()};
     };
