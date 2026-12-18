@@ -544,6 +544,16 @@ auto loadMeshPrimitive(
         }
     }
 
+    for (auto const name : {"WEIGHTS_0", "WEIGHTS_1"}) {
+        auto const attribute = gltfPrimitive.findAttribute(name);
+
+        if (attribute != gltfPrimitive.attributes.end()
+            && gltfAsset.accessors[attribute->accessorIndex].componentType
+                   != fastgltf::ComponentType::Float) {
+            throw std::runtime_error{"non-float joint weights unsupported"};
+        }
+    }
+
     // indices assumed present (GenerateMeshIndices)
     auto const vertexIndices = readAccessor<std::uint32_t>(
         gltfAsset,
@@ -631,6 +641,11 @@ auto loadMeshPrimitive(
         return readAttribute("COLOR_0", glm::vec4{1.0f});
     }();
 
+    auto joints0  = readAttribute("JOINTS_0", glm::u16vec4{0u});
+    auto weights0 = readAttribute("WEIGHTS_0", glm::vec4{0.0f});
+    auto joints1  = readAttribute("JOINTS_1", glm::u16vec4{0u});
+    auto weights1 = readAttribute("WEIGHTS_1", glm::vec4{0.0f});
+
     auto positionDeltas = readDeltas("POSITION");
 
     auto normals = hasNormals ? readAttribute("NORMAL", glm::vec3{0.0f})
@@ -670,6 +685,10 @@ auto loadMeshPrimitive(
         .uvs0           = std::move(uvs0),
         .uvs1           = std::move(uvs1),
         .colors         = std::move(colors),
+        .joints0        = std::move(joints0),
+        .weights0       = std::move(weights0),
+        .joints1        = std::move(joints1),
+        .weights1       = std::move(weights1),
         .indices        = std::move(indices),
         .positionDeltas = std::move(positionDeltas),
         .normalDeltas   = std::move(normalDeltas),
@@ -813,11 +832,42 @@ auto loadNodes(
             .meshIndex   = toIndex(gltfNode.meshIndex),
             .cameraIndex = toIndex(gltfNode.cameraIndex),
             .lightIndex  = toIndex(gltfNode.lightIndex),
+            .skinIndex   = toIndex(gltfNode.skinIndex),
             .children =
                 gltfNode.children | std::ranges::to<std::vector<std::uint32_t>>()};
     };
 
     asset.nodes = gltfAsset.nodes | std::views::transform(makeNode)
+                | std::ranges::to<std::vector>();
+}
+
+auto loadSkins(
+    Asset&                 asset,
+    fastgltf::Asset const& gltfAsset) -> void
+{
+    auto const loadSkin = [&gltfAsset](fastgltf::Skin const& gltfSkin) -> Skin {
+        auto const jointCount = gltfSkin.joints.size();
+
+        auto inverseBindMatrices =
+            [&gltfAsset, &gltfSkin, jointCount] -> std::vector<glm::mat4> {
+            if (!gltfSkin.inverseBindMatrices) {
+                return std::views::repeat(glm::mat4{1.0f}, jointCount)
+                     | std::ranges::to<std::vector>();
+            }
+
+            return readAccessor<glm::mat4>(
+                       gltfAsset,
+                       gltfAsset.accessors[*gltfSkin.inverseBindMatrices])
+                 | std::views::take(jointCount) | std::ranges::to<std::vector>();
+        }();
+
+        return {
+            .joints = gltfSkin.joints | std::ranges::to<std::vector<std::uint32_t>>(),
+            .inverseBindMatrices = std::move(inverseBindMatrices),
+        };
+    };
+
+    asset.skins = gltfAsset.skins | std::views::transform(loadSkin)
                 | std::ranges::to<std::vector>();
 }
 
@@ -972,6 +1022,7 @@ auto getAsset(std::filesystem::path const& gltfPath) -> Asset
     loadCameras(asset, gltfAsset);
     loadLights(asset, gltfAsset);
     loadNodes(asset, gltfAsset);
+    loadSkins(asset, gltfAsset);
     loadAnimations(asset, gltfAsset);
     loadScenes(asset, gltfAsset);
 

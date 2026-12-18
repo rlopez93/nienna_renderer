@@ -18,6 +18,13 @@ struct Scene {
     std::vector<std::uint32_t> nodeIndices;
 };
 
+// A glTF skin: the nodes used as joints and their inverse bind matrices, both indexed
+// by joint index. joints holds node indices.
+struct Skin {
+    std::vector<std::uint32_t> joints;
+    std::vector<glm::mat4>     inverseBindMatrices;
+};
+
 struct Node {
     glm::vec3 translation{0.0f};
     glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
@@ -26,6 +33,7 @@ struct Node {
     std::optional<std::uint32_t> meshIndex;
     std::optional<std::uint32_t> cameraIndex;
     std::optional<std::uint32_t> lightIndex;
+    std::optional<std::uint32_t> skinIndex;
 
     std::vector<std::uint32_t> children;
 };
@@ -38,6 +46,7 @@ struct Asset {
     std::vector<Node>  nodes;
 
     std::vector<Mesh> meshes;
+    std::vector<Skin> skins;
 
     std::vector<Material> materials;
     std::vector<Texture>  textures;
