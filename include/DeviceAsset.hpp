@@ -14,6 +14,13 @@ struct DevicePrimitive {
     vma::raii::Buffer vertexBuffer = nullptr;
     vma::raii::Buffer indexBuffer  = nullptr;
     std::uint32_t     indexCount   = 0u;
+
+    // [morph target][vertex], flat
+    vma::raii::Buffer positionDeltas = nullptr;
+    vma::raii::Buffer normalDeltas   = nullptr;
+    vma::raii::Buffer tangentDeltas  = nullptr;
+    std::uint32_t     vertexCount    = 0u;
+    std::uint32_t     targetCount    = 0u;
 };
 
 struct DeviceMesh {

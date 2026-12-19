@@ -15,3 +15,6 @@ auto readShaders(std::string const& filename) -> std::vector<char>;
 auto createShaders(
     vk::raii::Device const&      device,
     std::filesystem::path const& path) -> Shaders;
+auto createComputeShader(
+    vk::raii::Device const&      device,
+    std::filesystem::path const& path) -> vk::raii::ShaderEXT;

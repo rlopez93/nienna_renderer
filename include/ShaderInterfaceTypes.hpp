@@ -178,6 +178,20 @@ struct PushData {
     u32                             pad               NIENNA_INIT(0u);
 };
 
+struct MorphSkinPushData {
+    DevicePointer<VertexData> originalVertices NIENNA_INIT(0u);
+    DevicePointer<vec3>       positionDeltas   NIENNA_INIT(0u);
+    DevicePointer<vec3>       normalDeltas     NIENNA_INIT(0u);
+    DevicePointer<vec3>       tangentDeltas    NIENNA_INIT(0u);
+    DevicePointer<float>      morphWeights     NIENNA_INIT(0u);
+    DevicePointer<mat4>       jointMatrices    NIENNA_INIT(0u);
+    DevicePointer<VertexData> deformedVertices NIENNA_INIT(0u);
+    u32                       vertexCount      NIENNA_INIT(0u);
+    u32                       targetCount      NIENNA_INIT(0u);
+    u32                       jointCount       NIENNA_INIT(0u);
+    u32                       pad              NIENNA_INIT(0u);
+};
+
 #if !defined(__SLANG__)
 #pragma GCC diagnostic pop
 #endif

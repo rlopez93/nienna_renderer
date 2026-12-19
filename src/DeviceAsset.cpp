@@ -277,6 +277,22 @@ DeviceAsset::DeviceAsset(
 
     command.beginSingleTime();
 
+    auto const uploadDeltas =
+        [&allocator, &command](
+            std::vector<std::vector<glm::vec3>> const& deltas) -> vma::raii::Buffer {
+        if (deltas.empty()) {
+            return nullptr;
+        }
+
+        auto const flatDeltas =
+            deltas | std::views::join | std::ranges::to<std::vector>();
+
+        return allocator.createBufferAndUploadData(
+            command,
+            flatDeltas,
+            vk::BufferUsageFlags2{});
+    };
+
     for (auto const& mesh : asset.meshes) {
         auto deviceMesh = DeviceMesh{};
         deviceMesh.primitives.reserve(mesh.primitives.size());
@@ -293,6 +309,13 @@ DeviceAsset::DeviceAsset(
                         primitive.indices,
                         vk::BufferUsageFlagBits2::eIndexBuffer),
                     .indexCount = static_cast<std::uint32_t>(primitive.indices.size()),
+                    .positionDeltas = uploadDeltas(primitive.positionDeltas),
+                    .normalDeltas   = uploadDeltas(primitive.normalDeltas),
+                    .tangentDeltas  = uploadDeltas(primitive.tangentDeltas),
+                    .vertexCount =
+                        static_cast<std::uint32_t>(primitive.positions.size()),
+                    .targetCount =
+                        static_cast<std::uint32_t>(primitive.positionDeltas.size()),
                 });
         }
 

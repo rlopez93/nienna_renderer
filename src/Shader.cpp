@@ -52,3 +52,22 @@ auto createShaders(
         .fragment = std::move(shaders[1]),
     };
 }
+
+auto createComputeShader(
+    vk::raii::Device const&      device,
+    std::filesystem::path const& path) -> vk::raii::ShaderEXT
+{
+    auto const code = readShaders(path.string());
+
+    auto const createInfo = vk::ShaderCreateInfoEXT{
+        .flags    = vk::ShaderCreateFlagBitsEXT::eDescriptorHeap,
+        .stage    = vk::ShaderStageFlagBits::eCompute,
+        .codeType = vk::ShaderCodeTypeEXT::eSpirv,
+        .codeSize = code.size(),
+        .pCode    = code.data(),
+        .pName    = "computeMain"};
+
+    auto shaders = device.createShadersEXT(createInfo);
+
+    return std::move(shaders[0]);
+}

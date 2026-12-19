@@ -16,13 +16,15 @@ auto findGraphicsQueueFamily(PhysicalDevice const& physicalDevice) -> std::uint3
 {
     auto const queueFamilyProperties = physicalDevice.handle.getQueueFamilyProperties();
 
+    auto const required = vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute;
+
     for (auto const index : std::views::iota(0uz, queueFamilyProperties.size())) {
-        if (queueFamilyProperties[index].queueFlags & vk::QueueFlagBits::eGraphics) {
+        if ((queueFamilyProperties[index].queueFlags & required) == required) {
             return static_cast<std::uint32_t>(index);
         }
     }
 
-    throw std::runtime_error{"Device has no graphics queue"};
+    throw std::runtime_error{"Device has no graphics and compute queue"};
 }
 
 } // namespace
@@ -50,6 +52,7 @@ auto Device::createDevice(
 
     auto features = vk::StructureChain<
         vk::PhysicalDeviceFeatures2,
+        vk::PhysicalDeviceVulkan11Features,
         vk::PhysicalDeviceVulkan12Features,
         vk::PhysicalDeviceVulkan13Features,
         vk::PhysicalDeviceVulkan14Features,
@@ -65,7 +68,9 @@ auto Device::createDevice(
             .features =
                 vk::PhysicalDeviceFeatures{
                     .fillModeNonSolid = vk::True,
-                    .shaderInt64      = vk::True}},
+                    .shaderInt64      = vk::True,
+                    .shaderInt16      = vk::True}},
+        vk::PhysicalDeviceVulkan11Features{.storageBuffer16BitAccess = vk::True},
         vk::PhysicalDeviceVulkan12Features{
             .scalarBlockLayout   = vk::True,
             .timelineSemaphore   = vk::True,
