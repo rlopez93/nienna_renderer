@@ -1,9 +1,9 @@
 #include "ForwardRenderer.hpp"
 
 #include "DeviceAsset.hpp"
-#include "DrawItem.hpp"
 #include "FrameRecording.hpp"
 #include "RenderCore.hpp"
+#include "SceneDraw.hpp"
 #include "SceneInstance.hpp"
 #include "Utility.hpp"
 #include "View.hpp"
@@ -25,17 +25,19 @@ namespace
 {
 
 auto transparentDrawOrder(
-    std::vector<DrawItem> const& draws,
-    glm::vec3 const&             viewPosition,
-    glm::vec3 const&             viewForward) -> std::vector<std::uint32_t>
+    std::vector<SceneDraw> const& sceneDraws,
+    glm::vec3 const&              viewPosition,
+    glm::vec3 const&              viewForward) -> std::vector<std::uint32_t>
 {
     auto const getViewDepth = [&viewPosition,
-                               &viewForward](DrawItem const& draw) -> float {
-        return glm::dot(draw.globalBoundsCenter - viewPosition, viewForward);
+                               &viewForward](SceneDraw const& sceneDraw) -> float {
+        return glm::dot(
+            sceneDraw.drawState.globalBoundsCenter - viewPosition,
+            viewForward);
     };
 
-    auto const depths =
-        draws | std::views::transform(getViewDepth) | std::ranges::to<std::vector>();
+    auto const depths = sceneDraws | std::views::transform(getViewDepth)
+                      | std::ranges::to<std::vector>();
 
     auto order = std::views::repeat(std::uint32_t{0}, depths.size())
                | std::ranges::to<std::vector>();
@@ -223,8 +225,8 @@ auto ForwardRenderer::record(
     frame.cmd.setColorBlendEnableEXT(0, vk::False);
     frame.cmd.setDepthWriteEnable(vk::True);
 
-    for (auto const& draw : sceneInstance.opaqueDraws) {
-        recordDraw(frame, draw, deviceAsset, pushData);
+    for (auto const& sceneDraw : sceneInstance.opaqueDraws) {
+        recordDraw(frame, sceneDraw, deviceAsset, pushData);
     }
 
     frame.cmd.setColorBlendEnableEXT(0, vk::True);
@@ -248,22 +250,22 @@ auto ForwardRenderer::record(
 
 auto ForwardRenderer::recordDraw(
     FrameRecording const& frame,
-    DrawItem const&       draw,
+    SceneDraw const&      sceneDraw,
     DeviceAsset const&    deviceAsset,
     PushData              pushData) -> void
 {
-    frame.cmd.setCullMode(draw.cullMode);
-    frame.cmd.setFrontFace(draw.frontFace);
+    frame.cmd.setCullMode(sceneDraw.drawState.cullMode);
+    frame.cmd.setFrontFace(sceneDraw.drawState.frontFace);
 
-    auto const& primitive =
-        deviceAsset.meshes[draw.meshIndex].primitives[draw.primitiveIndex];
+    auto const& primitive = deviceAsset.meshes[sceneDraw.sceneGeometry.meshIndex]
+                                .primitives[sceneDraw.sceneGeometry.primitiveIndex];
 
     frame.cmd.bindVertexBuffers(0, *primitive.vertexBuffer, {0});
 
     frame.cmd.bindIndexBuffer(*primitive.indexBuffer, 0, vk::IndexType::eUint32);
 
-    pushData.meshInstanceIndex = draw.meshInstanceIndex;
-    pushData.materialIndex     = draw.materialIndex;
+    pushData.meshInstanceIndex = sceneDraw.drawState.meshInstanceIndex;
+    pushData.materialIndex     = sceneDraw.drawState.materialIndex;
 
     frame.cmd.pushDataEXT(
         vk::PushDataInfoEXT{

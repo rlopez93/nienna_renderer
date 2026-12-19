@@ -9,9 +9,9 @@
 #include "ShaderInterfaceTypes.hpp"
 
 struct DeviceAsset;
-struct DrawItem;
 struct FrameRecording;
 struct RenderCore;
+struct SceneDraw;
 struct SceneInstance;
 struct View;
 
@@ -39,7 +39,7 @@ class ForwardRenderer
 
     auto recordDraw(
         FrameRecording const& frame,
-        DrawItem const&       draw,
+        SceneDraw const&      sceneDraw,
         DeviceAsset const&    deviceAsset,
         PushData              pushData) -> void;
 };

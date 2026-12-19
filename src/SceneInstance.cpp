@@ -156,21 +156,24 @@ auto instantiateNode(
 
             auto const localBoundsCenter = (localBounds.min + localBounds.max) * 0.5f;
 
-            auto const draw = DrawItem{
-                .meshIndex         = meshIndex,
-                .primitiveIndex    = static_cast<std::uint32_t>(primitiveIndex),
-                .meshInstanceIndex = meshInstanceIndex,
-                .materialIndex     = primitive.materialIndex,
-                .cullMode          = material.core.cullMode,
-                .frontFace         = frontFace,
-                .globalBoundsCenter =
-                    glm::vec3{localToGlobalMatrix * glm::vec4{localBoundsCenter, 1.0f}},
+            auto const sceneDraw = SceneDraw{
+                .sceneGeometry =
+                    {.meshIndex      = meshIndex,
+                     .primitiveIndex = static_cast<std::uint32_t>(primitiveIndex)},
+                .drawState =
+                    {.meshInstanceIndex = meshInstanceIndex,
+                     .materialIndex     = primitive.materialIndex,
+                     .cullMode          = material.core.cullMode,
+                     .frontFace         = frontFace,
+                     .globalBoundsCenter =
+                         glm::vec3{
+                             localToGlobalMatrix * glm::vec4{localBoundsCenter, 1.0f}}},
             };
 
             if (material.core.alphaBlendEnable) {
-                sceneInstance.transparentDraws.push_back(draw);
+                sceneInstance.transparentDraws.push_back(sceneDraw);
             } else {
-                sceneInstance.opaqueDraws.push_back(draw);
+                sceneInstance.opaqueDraws.push_back(sceneDraw);
             }
         }
     }

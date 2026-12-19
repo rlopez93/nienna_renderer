@@ -2,9 +2,9 @@
 
 #include "AABB.hpp"
 #include "Camera.hpp"
-#include "DrawItem.hpp"
 #include "Light.hpp"
 #include "NodeAnimationState.hpp"
+#include "SceneDraw.hpp"
 
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/quaternion_float.hpp>
@@ -44,8 +44,8 @@ struct LightInstance {
 // Draws for this frame, built from an Asset and a scene index; holds no Asset.
 struct SceneInstance {
     std::vector<MeshInstance> meshInstances;
-    std::vector<DrawItem>     opaqueDraws;
-    std::vector<DrawItem>     transparentDraws;
+    std::vector<SceneDraw>    opaqueDraws;
+    std::vector<SceneDraw>    transparentDraws;
 
     std::vector<CameraInstance> cameraInstances;
 
