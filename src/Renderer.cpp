@@ -225,6 +225,12 @@ auto Renderer::render(
         frame().frameUniforms.write(std::span{&frameUniforms, 1uz});
     auto const meshInstancesAddress = frame().meshInstances.write(meshInstances);
 
+    auto const materialsAddress = core.device.handle.getBufferAddress(
+        vk::BufferDeviceAddressInfo{.buffer = *deviceAsset.materialsBuffer});
+
+    auto const renderDrawLists =
+        frameGeometry.prepare(frame().cmd(), ring.slot(), sceneInstance, deviceAsset);
+
     auto const swapchainBarrier = vk::ImageMemoryBarrier2{
         .srcStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
         .srcAccessMask       = vk::AccessFlagBits2::eNone,
@@ -247,19 +253,21 @@ auto Renderer::render(
         vk::DependencyInfo{}.setImageMemoryBarriers(swapchainBarrier));
 
     auto const frameRecording = FrameRecording{
-        .cmd           = frame().cmd(),
-        .target        = *presentation.swapchain.nextImageView(),
-        .extent        = presentation.swapchain.extent(),
-        .frameSlot     = ring.slot(),
-        .frameUniforms = frameUniformsAddress,
-        .meshInstances = meshInstancesAddress,
-        .viewMode      = viewMode,
+        .cmd              = frame().cmd(),
+        .target           = *presentation.swapchain.nextImageView(),
+        .extent           = presentation.swapchain.extent(),
+        .frameSlot        = ring.slot(),
+        .frameUniforms    = frameUniformsAddress,
+        .meshInstances    = meshInstancesAddress,
+        .materials        = materialsAddress,
+        .viewMode         = viewMode,
+        .view             = view,
+        .opaqueDraws      = renderDrawLists.opaque,
+        .transparentDraws = renderDrawLists.transparent,
     };
 
     sceneRenderer.visit(
-        [&frameRecording, &view, &sceneInstance, &deviceAsset](auto& path) -> void {
-            path.record(frameRecording, view, sceneInstance, deviceAsset);
-        });
+        [&frameRecording](auto& path) -> void { path.record(frameRecording); });
 }
 
 auto Renderer::recordUi(ImGuiLayer& ui) -> void

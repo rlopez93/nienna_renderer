@@ -8,14 +8,12 @@
 #include "Shader.hpp"
 #include "ShaderInterfaceTypes.hpp"
 
-struct DeviceAsset;
 struct FrameRecording;
 struct RenderCore;
-struct SceneDraw;
-struct SceneInstance;
-struct View;
+struct RenderDraw;
 
-// Draws a SceneInstance's opaque, then sorted transparent, draws into the target.
+// Draws the opaque, then sorted transparent, RenderDraws of a FrameRecording into the
+// target.
 class ForwardRenderer
 {
   public:
@@ -26,11 +24,7 @@ class ForwardRenderer
 
     auto resize(vk::Extent2D extent) -> void;
 
-    auto record(
-        FrameRecording const& frame,
-        View const&           view,
-        SceneInstance const&  sceneInstance,
-        DeviceAsset const&    deviceAsset) -> void;
+    auto record(FrameRecording const& frameRecording) -> void;
 
   private:
     RenderCore& core;
@@ -38,8 +32,7 @@ class ForwardRenderer
     DepthTarget depth;
 
     auto recordDraw(
-        FrameRecording const& frame,
-        SceneDraw const&      sceneDraw,
-        DeviceAsset const&    deviceAsset,
-        PushData              pushData) -> void;
+        vk::raii::CommandBuffer& cmd,
+        RenderDraw const&        renderDraw,
+        PushData                 pushData) -> void;
 };

@@ -30,6 +30,7 @@ add_executable(nienna
     src/Device.cpp
     src/DynamicBuffer.cpp
     src/FrameClock.cpp
+    src/FrameGeometry.cpp
     src/FrameRing.cpp
     src/GltfLoader.cpp
     src/ImGuiLayer.cpp

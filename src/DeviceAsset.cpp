@@ -367,7 +367,7 @@ DeviceAsset::DeviceAsset(
     auto const packedMaterials = asset.materials | std::views::transform(packMaterial)
                                | std::ranges::to<std::vector>();
 
-    materialsSSBO = allocator.createBufferAndUploadData(
+    materialsBuffer = allocator.createBufferAndUploadData(
         command,
         packedMaterials,
         vk::BufferUsageFlags2{});

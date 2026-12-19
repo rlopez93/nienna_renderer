@@ -1,10 +1,7 @@
 #include "ForwardRenderer.hpp"
 
-#include "DeviceAsset.hpp"
 #include "FrameRecording.hpp"
 #include "RenderCore.hpp"
-#include "SceneDraw.hpp"
-#include "SceneInstance.hpp"
 #include "Utility.hpp"
 #include "View.hpp"
 #include "ViewMode.hpp"
@@ -25,18 +22,18 @@ namespace
 {
 
 auto transparentDrawOrder(
-    std::vector<SceneDraw> const& sceneDraws,
-    glm::vec3 const&              viewPosition,
-    glm::vec3 const&              viewForward) -> std::vector<std::uint32_t>
+    std::span<RenderDraw const> renderDraws,
+    glm::vec3 const&            viewPosition,
+    glm::vec3 const&            viewForward) -> std::vector<std::uint32_t>
 {
     auto const getViewDepth = [&viewPosition,
-                               &viewForward](SceneDraw const& sceneDraw) -> float {
+                               &viewForward](RenderDraw const& renderDraw) -> float {
         return glm::dot(
-            sceneDraw.drawState.globalBoundsCenter - viewPosition,
+            renderDraw.drawState.globalBoundsCenter - viewPosition,
             viewForward);
     };
 
-    auto const depths = sceneDraws | std::views::transform(getViewDepth)
+    auto const depths = renderDraws | std::views::transform(getViewDepth)
                       | std::ranges::to<std::vector>();
 
     auto order = std::views::repeat(std::uint32_t{0}, depths.size())
@@ -75,16 +72,12 @@ auto ForwardRenderer::resize(vk::Extent2D extent) -> void
     depth.recreate(core.device, core.allocator.vmaAllocator(), extent, depth.format);
 }
 
-auto ForwardRenderer::record(
-    FrameRecording const& frame,
-    View const&           view,
-    SceneInstance const&  sceneInstance,
-    DeviceAsset const&    deviceAsset) -> void
+auto ForwardRenderer::record(FrameRecording const& frameRecording) -> void
 {
     ZoneScoped;
 
     auto renderingColorAttachmentInfo = vk::RenderingAttachmentInfo{
-        .imageView   = frame.target,
+        .imageView   = frameRecording.target,
         .imageLayout = vk::ImageLayout::eGeneral,
         .loadOp      = vk::AttachmentLoadOp::eClear,
         .storeOp     = vk::AttachmentStoreOp::eStore,
@@ -99,7 +92,7 @@ auto ForwardRenderer::record(
 
     auto renderingInfo =
         vk::RenderingInfo{
-            .renderArea       = vk::Rect2D{.extent = frame.extent},
+            .renderArea       = vk::Rect2D{.extent = frameRecording.extent},
             .layerCount       = 1,
             .pDepthAttachment = &renderingDepthAttachmentInfo}
             .setColorAttachments(renderingColorAttachmentInfo);
@@ -119,45 +112,47 @@ auto ForwardRenderer::record(
         .image               = *depth.image,
         .subresourceRange    = depth.range()};
 
-    frame.cmd.pipelineBarrier2(
+    frameRecording.cmd.pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(depthBarrier));
 
-    frame.cmd.beginRendering(renderingInfo);
-    frame.cmd.setViewportWithCount(
+    frameRecording.cmd.beginRendering(renderingInfo);
+    frameRecording.cmd.setViewportWithCount(
         vk::Viewport{
             .x        = 0.0f,
             .y        = 0.0f,
-            .width    = static_cast<float>(frame.extent.width),
-            .height   = static_cast<float>(frame.extent.height),
+            .width    = static_cast<float>(frameRecording.extent.width),
+            .height   = static_cast<float>(frameRecording.extent.height),
             .minDepth = 0.0f,
             .maxDepth = 1.0f});
-    frame.cmd.setScissorWithCount(
-        vk::Rect2D{.offset = vk::Offset2D{.x = 0, .y = 0}, .extent = frame.extent});
+    frameRecording.cmd.setScissorWithCount(
+        vk::Rect2D{
+            .offset = vk::Offset2D{.x = 0, .y = 0},
+            .extent = frameRecording.extent});
 
-    core.descriptorHeap.bind(frame.cmd);
+    core.descriptorHeap.bind(frameRecording.cmd);
 
-    frame.cmd.bindShadersEXT(
+    frameRecording.cmd.bindShadersEXT(
         std::array{
             vk::ShaderStageFlagBits::eVertex,
             vk::ShaderStageFlagBits::eFragment},
         std::array{*shaders.vertex, *shaders.fragment});
 
-    frame.cmd.setRasterizerDiscardEnable(vk::False);
-    frame.cmd.setPolygonModeEXT(
-        frame.viewMode == ViewMode::Wireframe ? vk::PolygonMode::eLine
-                                              : vk::PolygonMode::eFill);
-    frame.cmd.setLineWidth(1.0f);
-    frame.cmd.setDepthBiasEnable(vk::False);
-    frame.cmd.setRasterizationSamplesEXT(vk::SampleCountFlagBits::e1);
-    frame.cmd.setSampleMaskEXT(
+    frameRecording.cmd.setRasterizerDiscardEnable(vk::False);
+    frameRecording.cmd.setPolygonModeEXT(
+        frameRecording.viewMode == ViewMode::Wireframe ? vk::PolygonMode::eLine
+                                                       : vk::PolygonMode::eFill);
+    frameRecording.cmd.setLineWidth(1.0f);
+    frameRecording.cmd.setDepthBiasEnable(vk::False);
+    frameRecording.cmd.setRasterizationSamplesEXT(vk::SampleCountFlagBits::e1);
+    frameRecording.cmd.setSampleMaskEXT(
         vk::SampleCountFlagBits::e1,
         std::numeric_limits<vk::SampleMask>::max());
-    frame.cmd.setAlphaToCoverageEnableEXT(vk::False);
-    frame.cmd.setDepthTestEnable(vk::True);
-    frame.cmd.setDepthCompareOp(vk::CompareOp::eLessOrEqual);
-    frame.cmd.setStencilTestEnable(vk::False);
-    frame.cmd.setPrimitiveTopology(vk::PrimitiveTopology::eTriangleList);
-    frame.cmd.setPrimitiveRestartEnable(vk::False);
+    frameRecording.cmd.setAlphaToCoverageEnableEXT(vk::False);
+    frameRecording.cmd.setDepthTestEnable(vk::True);
+    frameRecording.cmd.setDepthCompareOp(vk::CompareOp::eLessOrEqual);
+    frameRecording.cmd.setStencilTestEnable(vk::False);
+    frameRecording.cmd.setPrimitiveTopology(vk::PrimitiveTopology::eTriangleList);
+    frameRecording.cmd.setPrimitiveRestartEnable(vk::False);
 
     auto const vertexBinding = vk::VertexInputBindingDescription2EXT{
         .binding   = 0u,
@@ -198,9 +193,9 @@ auto ForwardRenderer::record(
             .offset   = static_cast<std::uint32_t>(offsetof(VertexData, color))},
     };
 
-    frame.cmd.setVertexInputEXT(vertexBinding, vertexAttributes);
+    frameRecording.cmd.setVertexInputEXT(vertexBinding, vertexAttributes);
 
-    frame.cmd.setColorBlendEquationEXT(
+    frameRecording.cmd.setColorBlendEquationEXT(
         0,
         vk::ColorBlendEquationEXT{
             .srcColorBlendFactor = vk::BlendFactor::eSrcAlpha,
@@ -209,70 +204,71 @@ auto ForwardRenderer::record(
             .srcAlphaBlendFactor = vk::BlendFactor::eOne,
             .dstAlphaBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
             .alphaBlendOp        = vk::BlendOp::eAdd});
-    frame.cmd.setColorWriteMaskEXT(
+    frameRecording.cmd.setColorWriteMaskEXT(
         0,
         vk::ColorComponentFlags{
             vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG
             | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA});
 
     auto const pushData = PushData{
-        .frameUniforms = frame.frameUniforms,
-        .meshInstances = frame.meshInstances,
-        .materials     = core.device.handle.getBufferAddress(
-            vk::BufferDeviceAddressInfo{.buffer = *deviceAsset.materialsSSBO}),
-        .viewMode = frame.viewMode};
+        .frameUniforms = frameRecording.frameUniforms,
+        .meshInstances = frameRecording.meshInstances,
+        .materials     = frameRecording.materials,
+        .viewMode      = frameRecording.viewMode};
 
-    frame.cmd.setColorBlendEnableEXT(0, vk::False);
-    frame.cmd.setDepthWriteEnable(vk::True);
+    frameRecording.cmd.setColorBlendEnableEXT(0, vk::False);
+    frameRecording.cmd.setDepthWriteEnable(vk::True);
 
-    for (auto const& sceneDraw : sceneInstance.opaqueDraws) {
-        recordDraw(frame, sceneDraw, deviceAsset, pushData);
+    for (auto const& renderDraw : frameRecording.opaqueDraws) {
+        recordDraw(frameRecording.cmd, renderDraw, pushData);
     }
 
-    frame.cmd.setColorBlendEnableEXT(0, vk::True);
-    frame.cmd.setDepthWriteEnable(vk::False);
+    frameRecording.cmd.setColorBlendEnableEXT(0, vk::True);
+    frameRecording.cmd.setDepthWriteEnable(vk::False);
 
-    auto const viewForward = view.rotation * glm::vec3{0.0f, 0.0f, -1.0f};
+    auto const viewForward =
+        frameRecording.view.rotation * glm::vec3{0.0f, 0.0f, -1.0f};
 
     for (auto const drawIndex : transparentDrawOrder(
-             sceneInstance.transparentDraws,
-             view.translation,
+             frameRecording.transparentDraws,
+             frameRecording.view.translation,
              viewForward)) {
         recordDraw(
-            frame,
-            sceneInstance.transparentDraws[drawIndex],
-            deviceAsset,
+            frameRecording.cmd,
+            frameRecording.transparentDraws[drawIndex],
             pushData);
     }
 
-    frame.cmd.endRendering();
+    frameRecording.cmd.endRendering();
 }
 
 auto ForwardRenderer::recordDraw(
-    FrameRecording const& frame,
-    SceneDraw const&      sceneDraw,
-    DeviceAsset const&    deviceAsset,
-    PushData              pushData) -> void
+    vk::raii::CommandBuffer& cmd,
+    RenderDraw const&        renderDraw,
+    PushData                 pushData) -> void
 {
-    frame.cmd.setCullMode(sceneDraw.drawState.cullMode);
-    frame.cmd.setFrontFace(sceneDraw.drawState.frontFace);
+    cmd.setCullMode(renderDraw.drawState.cullMode);
+    cmd.setFrontFace(renderDraw.drawState.frontFace);
 
-    auto const& primitive = deviceAsset.meshes[sceneDraw.sceneGeometry.meshIndex]
-                                .primitives[sceneDraw.sceneGeometry.primitiveIndex];
+    cmd.bindVertexBuffers(
+        0,
+        renderDraw.renderGeometry.vertexBuffer,
+        {renderDraw.renderGeometry.vertexOffset});
 
-    frame.cmd.bindVertexBuffers(0, *primitive.vertexBuffer, {0});
+    cmd.bindIndexBuffer(
+        renderDraw.renderGeometry.indexBuffer,
+        0,
+        vk::IndexType::eUint32);
 
-    frame.cmd.bindIndexBuffer(*primitive.indexBuffer, 0, vk::IndexType::eUint32);
+    pushData.meshInstanceIndex = renderDraw.drawState.meshInstanceIndex;
+    pushData.materialIndex     = renderDraw.drawState.materialIndex;
 
-    pushData.meshInstanceIndex = sceneDraw.drawState.meshInstanceIndex;
-    pushData.materialIndex     = sceneDraw.drawState.materialIndex;
-
-    frame.cmd.pushDataEXT(
+    cmd.pushDataEXT(
         vk::PushDataInfoEXT{
             .offset = 0u,
             .data   = vk::HostAddressRangeConstEXT{
                 .address = &pushData,
                 .size    = sizeof(PushData)}});
 
-    frame.cmd.drawIndexed(primitive.indexCount, 1, 0, 0, 0);
+    cmd.drawIndexed(renderDraw.renderGeometry.indexCount, 1, 0, 0, 0);
 }

@@ -39,5 +39,5 @@ struct DeviceAsset {
     std::vector<DeviceMesh>    meshes;
     std::vector<DeviceTexture> textures;
 
-    vma::raii::Buffer materialsSSBO = nullptr;
+    vma::raii::Buffer materialsBuffer = nullptr;
 };

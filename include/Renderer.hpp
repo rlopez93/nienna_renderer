@@ -11,6 +11,7 @@
 
 #include "Command.hpp"
 #include "ForwardRenderer.hpp"
+#include "FrameGeometry.hpp"
 #include "FrameRing.hpp"
 #include "FrameSlotBuffer.hpp"
 #include "NullRenderer.hpp"
@@ -24,7 +25,7 @@ struct RenderCore;
 struct SceneInstance;
 struct View;
 
-// Owns the frame and its scene renderer; never sees the Asset.
+// Owns the frame, its FrameGeometry and its scene renderer; never sees the Asset.
 struct Renderer {
     Renderer(
         RenderCore&           core,
@@ -104,6 +105,8 @@ struct Renderer {
     std::vector<FrameResources> frames;
 
     ViewMode viewMode = ViewMode::Shaded;
+
+    FrameGeometry frameGeometry;
 
     std::variant<ForwardRenderer, NullRenderer> sceneRenderer;
 

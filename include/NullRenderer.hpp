@@ -2,10 +2,7 @@
 
 #include <vulkan/vulkan_raii.hpp>
 
-struct DeviceAsset;
 struct FrameRecording;
-struct SceneInstance;
-struct View;
 
 // A scene renderer that records nothing, so a frame holds only the Renderer's own work.
 struct NullRenderer {
@@ -13,11 +10,7 @@ struct NullRenderer {
     {
     }
 
-    auto record(
-        FrameRecording const&,
-        View const&,
-        SceneInstance const&,
-        DeviceAsset const&) -> void
+    auto record(FrameRecording const&) -> void
     {
     }
 };
