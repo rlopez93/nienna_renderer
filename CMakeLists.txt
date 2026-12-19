@@ -28,6 +28,7 @@ add_executable(nienna
     src/DescriptorHeap.cpp
     src/DepthTarget.cpp
     src/Device.cpp
+    src/DynamicBuffer.cpp
     src/FrameClock.cpp
     src/FrameRing.cpp
     src/GltfLoader.cpp

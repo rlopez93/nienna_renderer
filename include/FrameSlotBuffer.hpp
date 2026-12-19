@@ -8,6 +8,7 @@
 
 #include "Allocator.hpp"
 #include "Device.hpp"
+#include "DynamicBuffer.hpp"
 #include "ShaderInterfaceTypes.hpp"
 #include "vma.hpp"
 
@@ -21,47 +22,34 @@ template <FrameSlotElement T> class FrameSlotBuffer
 {
   public:
     FrameSlotBuffer(
-        Device const&    device_,
-        Allocator const& allocator_)
-        : device{device_},
-          allocator{allocator_},
-          handle{allocate(1u)}
+        Device const&    device,
+        Allocator const& allocator)
+        : dynamicBuffer{
+              device,
+              allocator,
+              sizeof(T),
+              vk::BufferUsageFlags2{},
+              vma::MemoryUsage::eAuto,
+              vma::AllocationCreateFlagBits::eHostAccessSequentialWrite
+                  | vma::AllocationCreateFlagBits::eMapped}
     {
     }
 
     // Call only after the ring has waited on this frame slot.
     auto write(std::span<T const> elements) -> vk::DeviceAddress
     {
-        if (elements.size() > capacity) {
-            capacity = static_cast<std::uint32_t>(elements.size());
-            handle   = allocate(capacity);
-        }
+        dynamicBuffer.reserve(elements.size_bytes());
 
         if (!elements.empty()) {
-            handle.getAllocation().copyFromMemory(
+            dynamicBuffer.buffer().getAllocation().copyFromMemory(
                 elements.data(),
                 0,
                 elements.size_bytes());
         }
 
-        return device.handle.getBufferAddress(
-            vk::BufferDeviceAddressInfo{.buffer = *handle});
+        return dynamicBuffer.address();
     }
 
   private:
-    auto allocate(std::uint32_t const elementCount) const -> vma::raii::Buffer
-    {
-        return allocator.createBuffer(
-            sizeof(T) * elementCount,
-            vk::BufferUsageFlags2{},
-            vma::MemoryUsage::eAuto,
-            vma::AllocationCreateFlagBits::eHostAccessSequentialWrite
-                | vma::AllocationCreateFlagBits::eMapped);
-    }
-
-    Device const&    device;
-    Allocator const& allocator;
-
-    vma::raii::Buffer handle;
-    std::uint32_t     capacity = 1u;
+    DynamicBuffer dynamicBuffer;
 };
