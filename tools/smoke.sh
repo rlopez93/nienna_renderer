@@ -20,6 +20,36 @@ runs=(
     # Generated indices, no material, no normals, default camera.
     "TriangleWithoutIndices/glTF/TriangleWithoutIndices.gltf"
 
+    # Morph targets with animated weights.
+    "AnimatedMorphCube/glTF/AnimatedMorphCube.gltf"
+
+    # Morph targets on a primitive without normals (generated flat normal deltas).
+    "SimpleMorph/glTF/SimpleMorph.gltf"
+
+    # Many morph targets on one primitive.
+    "MorphStressTest/glTF/MorphStressTest.gltf"
+
+    # Morph targets on several primitives of one mesh.
+    "MorphPrimitivesTest/glTF/MorphPrimitivesTest.gltf"
+
+    # Smallest skin: two joints, animated.
+    "SimpleSkin/glTF/SimpleSkin.gltf"
+
+    # Skinned mesh with several animations.
+    "Fox/glTF/Fox.gltf"
+
+    # Skinned mesh; the node's own transform does not apply to it.
+    "CesiumMan/glTF/CesiumMan.gltf"
+
+    # Skinned mesh with uint16 joint indices.
+    "BrainStem/glTF/BrainStem.gltf"
+
+    # Skinned mesh; the node's own transform does not apply to it.
+    "RiggedFigure/glTF/RiggedFigure.gltf"
+
+    # Several skins; one mesh used by several nodes with different skins.
+    "RecursiveSkeletons/glTF/RecursiveSkeletons.gltf"
+
     # Frame without the UI pass; wireframe is the only view mode with its own pipeline state.
     "Duck/glTF/Duck.gltf|--no-ui --view-mode wireframe"
 
