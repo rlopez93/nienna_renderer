@@ -185,7 +185,7 @@ struct MorphSkinPushData {
     DevicePointer<vec3>       tangentDeltas    NIENNA_INIT(0u);
     DevicePointer<float>      morphWeights     NIENNA_INIT(0u);
     DevicePointer<mat4>       jointMatrices    NIENNA_INIT(0u);
-    DevicePointer<VertexData> deformedVertices NIENNA_INIT(0u);
+    DevicePointer<VertexData> morphSkinVertices NIENNA_INIT(0u);
     u32                       vertexCount      NIENNA_INIT(0u);
     u32                       targetCount      NIENNA_INIT(0u);
     u32                       jointCount       NIENNA_INIT(0u);

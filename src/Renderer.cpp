@@ -118,6 +118,9 @@ Renderer::Renderer(
                    | std::ranges::to<std::vector>();
           }()},
       viewMode{config.viewMode},
+      frameGeometry{
+          core_,
+          config.maxFramesInFlight},
       sceneRenderer{
           [&core_,
            &presentation_,

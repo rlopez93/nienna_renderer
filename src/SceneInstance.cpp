@@ -133,11 +133,12 @@ auto instantiateNode(
 
         sceneInstance.meshInstances.push_back(
             MeshInstance{
-                .meshIndex           = meshIndex,
-                .localToGlobalMatrix = localToGlobalMatrix,
-                .skinIndex           = node.skinIndex,
-                .morphWeights        = nodeAnimationState.weights,
-                .jointMatrices       = std::move(jointMatrices),
+                .meshIndex = meshIndex,
+                .localToGlobalMatrix =
+                    node.skinIndex ? glm::mat4{1.0f} : localToGlobalMatrix,
+                .skinIndex     = node.skinIndex,
+                .morphWeights  = nodeAnimationState.weights,
+                .jointMatrices = std::move(jointMatrices),
             });
 
         auto const frontFace = glm::determinant(localToGlobalMatrix) < 0.0f

@@ -128,6 +128,7 @@ target_link_libraries(nienna PRIVATE
 
 set(SHADER_SOURCES
     shaders/mesh_basepass.slang
+    shaders/morph_skin.slang
 )
 list(TRANSFORM SHADER_SOURCES PREPEND ${CMAKE_SOURCE_DIR}/)
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
@@ -144,6 +145,7 @@ foreach(SHADER ${SHADER_SOURCES})
             -profile spirv_1_6
             -target spirv
             -force-glsl-scalar-layout
+            -fvk-use-entrypoint-name
             -capability spvDescriptorHeapEXT
             ${SLANG_DEBUG_FLAGS}
             -depfile ${OUTPUT_FILE}.d
