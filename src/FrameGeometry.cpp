@@ -35,12 +35,13 @@ auto makeMorphSkinVertices(RenderCore& core) -> DynamicBuffer
 } // namespace
 
 FrameGeometry::FrameGeometry(
-    RenderCore&         core_,
-    std::uint32_t const maxFramesInFlight)
+    RenderCore&                  core_,
+    std::filesystem::path const& shaderDirectory,
+    std::uint32_t const          maxFramesInFlight)
     : core{core_},
       morphSkinShader{createComputeShader(
           core.device.handle,
-          "build/debug/_autogen/morph_skin.slang.spv")},
+          shaderDirectory / "morph_skin.slang.spv")},
       morphWeights{
           std::views::repeat(
               std::ref(core),

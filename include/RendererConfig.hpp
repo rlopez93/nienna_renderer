@@ -6,7 +6,8 @@
 #include <filesystem>
 
 struct RendererConfig {
-    std::filesystem::path shaderPath;
+    // Holds the compiled shaders, one .spv per shader source.
+    std::filesystem::path shaderDirectory;
 
     uint32_t maxFramesInFlight;
 

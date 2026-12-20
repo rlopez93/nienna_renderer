@@ -76,10 +76,10 @@ Debug builds go in `build/debug/`. A `release` preset is also available; it buil
 From the repository root:
 
 ```bash
-./build/debug/nienna [path/to/model.gltf] [path/to/shader.spv]
+./build/debug/nienna [path/to/model.gltf]
 ```
 
-With no arguments it loads the Duck from glTF-Sample-Assets and the default shader from `build/debug/_autogen/`. For a release build, pass the shader path, e.g. `build/release/_autogen/mesh_basepass.slang.spv`. `]` cycles debug views, `F6` cycles glTF scenes, `C` cycles cameras. Click to capture the mouse and look around, `Esc` releases it, `W`/`A`/`S`/`D` move and `Q`/`E` go down and up. Run with `--help` to list the arguments and their defaults.
+With no arguments it loads the Duck from glTF-Sample-Assets. Each binary loads the shaders its own preset compiled, from `build/<preset>/_autogen/`, so run it from the repository root. `]` cycles debug views, `F6` cycles glTF scenes, `C` cycles cameras. Click to capture the mouse and look around, `Esc` releases it, `W`/`A`/`S`/`D` move and `Q`/`E` go down and up. Run with `--help` to list the arguments and their defaults.
 
 ## Profile
 
@@ -87,7 +87,7 @@ The `profile` preset builds with Tracy enabled (`RelWithDebInfo`, into `build/pr
 
 ```bash
 cmake --preset profile && cmake --build --preset profile
-./build/profile/nienna path/to/model.gltf build/profile/_autogen/mesh_basepass.slang.spv
+./build/profile/nienna path/to/model.gltf
 ```
 
 The viewer must be built from the same Tracy version as the client (the `third_party/tracy` submodule), since the network protocol changes between releases:

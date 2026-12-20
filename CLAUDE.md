@@ -8,7 +8,7 @@ The Vulkan SDK must be sourced first (`VULKAN_SDK` set, `slangc` on `PATH`).
 
 ```bash
 cmake --preset debug && cmake --build --preset debug   # or the release preset
-./build/debug/nienna [model.gltf] [shader.spv]         # run from the repo root (default paths are relative)
+./build/debug/nienna [model.gltf]                      # run from the repo root (default paths are relative); loads the shaders its own preset compiled
 ```
 
 - `compile_commands.json` is written to the build dir.

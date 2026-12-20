@@ -100,13 +100,8 @@ auto main(
 
     auto gltfPath = std::filesystem::path{
         "third_party/glTF-Sample-Assets/Models/Duck/glTF/Duck.gltf"};
-    auto shaderPath =
-        std::filesystem::path{"build/debug/_autogen/mesh_basepass.slang.spv"};
 
     app.add_option("model", gltfPath, "glTF file to load")
-        ->check(CLI::ExistingFile)
-        ->capture_default_str();
-    app.add_option("shader", shaderPath, "SPIR-V shader")
         ->check(CLI::ExistingFile)
         ->capture_default_str();
 
@@ -187,8 +182,19 @@ auto main(
         return RenderCore{instanceExtensions, deviceExtensions, enableValidationLayer};
     }();
 
+    // The shaders compiled with this binary's preset, relative to the repo root.
+    auto const shaderDirectory = std::filesystem::path{
+#if defined(TRACY_ENABLE)
+        "build/profile/_autogen"
+#elif defined(NDEBUG)
+        "build/release/_autogen"
+#else
+        "build/debug/_autogen"
+#endif
+    };
+
     auto const rendererConfig = RendererConfig{
-        .shaderPath        = shaderPath,
+        .shaderDirectory   = shaderDirectory,
         .maxFramesInFlight = 2,
         .viewMode          = viewMode,
         .nullRenderer      = nullRenderer,

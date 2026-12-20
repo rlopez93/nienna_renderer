@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <vector>
 
 #include <vulkan/vulkan_raii.hpp>
@@ -22,8 +23,9 @@ class FrameGeometry
 {
   public:
     FrameGeometry(
-        RenderCore&   core,
-        std::uint32_t maxFramesInFlight);
+        RenderCore&                  core,
+        std::filesystem::path const& shaderDirectory,
+        std::uint32_t                maxFramesInFlight);
 
     [[nodiscard]]
     auto prepare(

@@ -120,6 +120,7 @@ Renderer::Renderer(
       viewMode{config.viewMode},
       frameGeometry{
           core_,
+          config.shaderDirectory,
           config.maxFramesInFlight},
       sceneRenderer{
           [&core_,
@@ -133,7 +134,7 @@ Renderer::Renderer(
               }
               return ForwardRenderer{
                   core_,
-                  config.shaderPath,
+                  config.shaderDirectory / "mesh_basepass.slang.spv",
                   presentation_.swapchain.extent()};
           }()}
 {

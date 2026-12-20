@@ -20,6 +20,16 @@ runs=(
     # Generated indices, no material, no normals, default camera.
     "TriangleWithoutIndices/glTF/TriangleWithoutIndices.gltf"
 
+    # Node rotation animation, LINEAR.
+    "AnimatedTriangle/glTF/AnimatedTriangle.gltf"
+    "AnimatedCube/glTF/AnimatedCube.gltf"
+
+    # Translation and rotation, LINEAR, on separate nodes; the rotation starts at 1.25 s.
+    "BoxAnimated/glTF/BoxAnimated.gltf"
+
+    # STEP, LINEAR and CUBICSPLINE on translation, rotation and scale, one animation per cube, all playing at once.
+    "InterpolationTest/glTF/InterpolationTest.gltf"
+
     # Morph targets with animated weights.
     "AnimatedMorphCube/glTF/AnimatedMorphCube.gltf"
 
