@@ -223,6 +223,12 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
         return output;
     }
 
+    if ((mat.flags & kMaterialFlagUnlit) != 0u)
+    {
+        output.color = float4(baseColor.rgb, alpha);
+        return output;
+    }
+
     float3 V = normalize(frame.viewPosition - input.globalPosition);
 
     float alphaRoughness = roughness * roughness;

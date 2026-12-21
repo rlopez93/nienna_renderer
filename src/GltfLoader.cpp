@@ -56,7 +56,8 @@ constexpr auto toGlm = overloads{
 auto parseGltfAsset(std::filesystem::path const& gltfPath) -> fastgltf::Asset
 {
     auto const supportedExtensions = fastgltf::Extensions::KHR_lights_punctual
-                                   | fastgltf::Extensions::KHR_texture_transform;
+                                   | fastgltf::Extensions::KHR_texture_transform
+                                   | fastgltf::Extensions::KHR_materials_unlit;
 
     auto parser = fastgltf::Parser{supportedExtensions};
 
