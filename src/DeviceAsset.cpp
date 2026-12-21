@@ -176,7 +176,6 @@ auto packTextureInfoData(
                 .offset   = textureInfo.transform.offset,
                 .scale    = textureInfo.transform.scale,
                 .rotation = textureInfo.transform.rotation,
-                .enabled  = textureInfo.transform.enabled,
             },
     };
 }

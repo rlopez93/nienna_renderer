@@ -12,8 +12,6 @@ struct TextureTransform {
     glm::vec2 scale{1.0f};
 
     float rotation = 0.0f;
-
-    vk::Bool32 enabled = vk::False;
 };
 
 struct TextureInfo {

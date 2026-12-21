@@ -40,6 +40,9 @@ concept HasBytes = requires(T const& source) {
 };
 
 constexpr auto toGlm = overloads{
+    [](fastgltf::math::fvec2 const& vector) -> glm::vec2 {
+        return {vector.x(), vector.y()};
+    },
     [](fastgltf::math::fvec3 const& vector) -> glm::vec3 {
         return {vector.x(), vector.y(), vector.z()};
     },
@@ -52,16 +55,8 @@ constexpr auto toGlm = overloads{
 
 auto parseGltfAsset(std::filesystem::path const& gltfPath) -> fastgltf::Asset
 {
-    auto const supportedExtensions =
-        fastgltf::Extensions::KHR_materials_unlit
-        | fastgltf::Extensions::KHR_materials_dispersion
-        | fastgltf::Extensions::KHR_materials_volume
-        | fastgltf::Extensions::KHR_materials_emissive_strength
-        | fastgltf::Extensions::KHR_materials_transmission
-        | fastgltf::Extensions::KHR_lights_punctual
-        | fastgltf::Extensions::KHR_materials_specular
-        | fastgltf::Extensions::KHR_materials_ior
-        | fastgltf::Extensions::KHR_materials_clearcoat;
+    auto const supportedExtensions = fastgltf::Extensions::KHR_lights_punctual
+                                   | fastgltf::Extensions::KHR_texture_transform;
 
     auto parser = fastgltf::Parser{supportedExtensions};
 
@@ -312,9 +307,25 @@ auto loadMaterials(
 
     auto const makeTextureInfo =
         [&texRemap](fastgltf::TextureInfo const& gltfTextureInfo) -> TextureInfo {
-        return TextureInfo{
+        auto textureInfo = TextureInfo{
             .textureIndex = texRemap[gltfTextureInfo.textureIndex],
             .texCoord     = static_cast<std::uint32_t>(gltfTextureInfo.texCoordIndex)};
+
+        if (auto const* transform = gltfTextureInfo.transform.get()) {
+            textureInfo.texCoord = static_cast<std::uint32_t>(
+                transform->texCoordIndex.value_or(textureInfo.texCoord));
+            textureInfo.transform = {
+                .offset   = toGlm(transform->uvOffset),
+                .scale    = toGlm(transform->uvScale),
+                .rotation = transform->rotation};
+        }
+
+        if (textureInfo.texCoord > 1u) {
+            throw std::runtime_error{
+                "texture coordinate set above TEXCOORD_1 unsupported"};
+        }
+
+        return textureInfo;
     };
 
     auto const makeMaterial =
@@ -617,8 +628,9 @@ auto loadMeshPrimitive(
     }();
 
     auto positions = readAttribute("POSITION", glm::vec3{0.0f});
-    auto uvs0      = readAttribute("TEXCOORD_0", glm::vec2{0.0f});
-    auto uvs1      = readAttribute("TEXCOORD_1", glm::vec2{0.0f});
+    auto uvs       = std::array{
+        readAttribute("TEXCOORD_0", glm::vec2{0.0f}),
+        readAttribute("TEXCOORD_1", glm::vec2{0.0f})};
 
     auto colors =
         [&gltfAsset, &gltfPrimitive, &readAttribute] -> std::vector<glm::vec4> {
@@ -655,11 +667,11 @@ auto loadMeshPrimitive(
     auto const& normalTexture = materials[materialIndex].core.normalTexture;
     auto const  texCoord      = normalTexture.texCoord;
 
-    auto const shouldCalculateTangents =
-        !(hasNormals && hasTangents) && normalTexture.textureIndex != kTexFlatNormals
-        && texCoord < hasTexCoords.size() && hasTexCoords[texCoord];
+    auto const shouldCalculateTangents = !(hasNormals && hasTangents)
+                                      && normalTexture.textureIndex != kTexFlatNormals
+                                      && hasTexCoords[texCoord];
 
-    auto const& normalTextureUvs = texCoord == 0u ? uvs0 : uvs1;
+    auto const& normalTextureUvs = uvs[texCoord];
 
     auto tangents = shouldCalculateTangents
                       ? calculateTangents(positions, normals, normalTextureUvs, indices)
@@ -679,8 +691,7 @@ auto loadMeshPrimitive(
         .positions      = std::move(positions),
         .normals        = std::move(normals),
         .tangents       = std::move(tangents),
-        .uvs0           = std::move(uvs0),
-        .uvs1           = std::move(uvs1),
+        .uvs            = std::move(uvs),
         .colors         = std::move(colors),
         .joints0        = std::move(joints0),
         .weights0       = std::move(weights0),

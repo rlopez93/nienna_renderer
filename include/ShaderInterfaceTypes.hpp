@@ -73,8 +73,7 @@ struct VertexData {
     vec3    position NIENNA_INIT(0.0f);
     vec3    normal   NIENNA_INIT(0.0f);
     vec4    tangent  NIENNA_INIT(0.0f, 0.0f, 0.0f, 1.0f);
-    vec2    uv0      NIENNA_INIT(0.0f);
-    vec2    uv1      NIENNA_INIT(0.0f);
+    vec2    uvs[2]   NIENNA_INIT();
     vec4    color    NIENNA_INIT(1.0f);
     u16vec4 joints0  NIENNA_INIT(0u, 0u, 0u, 0u);
     vec4    weights0 NIENNA_INIT(0.0f);
@@ -117,7 +116,6 @@ struct TextureTransformData {
     vec2  offset   NIENNA_INIT(0.0f, 0.0f);
     vec2  scale    NIENNA_INIT(1.0f, 1.0f);
     float rotation NIENNA_INIT(0.0f);
-    u32   enabled  NIENNA_INIT(0u);
 };
 
 struct TextureInfoData {

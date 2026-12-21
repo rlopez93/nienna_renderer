@@ -4,8 +4,8 @@
 // 0: position (float3)
 // 1: normal   (float3)
 // 2: tangent  (float4)
-// 3: uv0      (float2)
-// 4: uv1      (float2)
+// 3: uvs[0]   (float2)
+// 4: uvs[1]   (float2)
 // 5: color    (float4)
 
 struct VSInput
@@ -13,8 +13,7 @@ struct VSInput
     [[vk::location(0)]] float3 position;
     [[vk::location(1)]] float3 normal;
     [[vk::location(2)]] float4 tangent;
-    [[vk::location(3)]] float2 uv0;
-    [[vk::location(4)]] float2 uv1;
+    [[vk::location(3)]] float2 uvs[2];
     [[vk::location(5)]] float4 color;
 };
 
@@ -23,8 +22,7 @@ struct VSOutput
     float4 position : SV_Position;
 
     [[vk::location(0)]] float3 normal;
-    [[vk::location(1)]] float2 uv0;
-    [[vk::location(2)]] float2 uv1;
+    [[vk::location(1)]] float2 uvs[2];
     [[vk::location(3)]] float4 color;
     [[vk::location(4)]] float4 tangent;
     [[vk::location(5)]] float3 globalPosition;
@@ -40,9 +38,14 @@ ConstantBuffer<PushData> g_pc;
 
 static const float kPi = 3.14159265358979323846;
 
-static float2 selectUv(VSOutput v, uint texCoord)
+static float2 selectUv(VSOutput v, TextureInfoData info)
 {
-    return (texCoord == 0u) ? v.uv0 : v.uv1;
+    float2 uv = v.uvs[info.texCoord];
+    float2 p  = info.transform.scale * uv;
+    float  c  = cos(info.transform.rotation);
+    float  s  = sin(info.transform.rotation);
+
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x) + info.transform.offset;
 }
 
 static float4 sampleSrgb(TextureInfoData info, VSOutput v)
@@ -50,7 +53,7 @@ static float4 sampleSrgb(TextureInfoData info, VSOutput v)
     Texture2D<float4> image   = ResourceDescriptorHeap[info.srgbSlot];
     SamplerState      sampler = SamplerDescriptorHeap[info.samplerSlot];
 
-    return image.Sample(sampler, selectUv(v, info.texCoord));
+    return image.Sample(sampler, selectUv(v, info));
 }
 
 static float4 sampleLinear(TextureInfoData info, VSOutput v)
@@ -58,7 +61,7 @@ static float4 sampleLinear(TextureInfoData info, VSOutput v)
     Texture2D<float4> image   = ResourceDescriptorHeap[info.linearSlot];
     SamplerState      sampler = SamplerDescriptorHeap[info.samplerSlot];
 
-    return image.Sample(sampler, selectUv(v, info.texCoord));
+    return image.Sample(sampler, selectUv(v, info));
 }
 
 static float heaviside(float x)
@@ -107,8 +110,7 @@ VSOutput vertexMain(VSInput input)
         mul(meshInstance.normalMatrix, input.normal);
 
     output.normal = normalize(globalN);
-    output.uv0    = input.uv0;
-    output.uv1    = input.uv1;
+    output.uvs    = input.uvs;
     output.color  = input.color;
 
     output.tangent = float4(

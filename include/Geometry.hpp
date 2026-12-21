@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -7,11 +8,11 @@
 #include <glm/glm.hpp>
 
 struct Primitive {
-    std::vector<glm::vec3> positions;
-    std::vector<glm::vec3> normals;
-    std::vector<glm::vec4> tangents;
-    std::vector<glm::vec2> uvs0;
-    std::vector<glm::vec2> uvs1;
+    std::vector<glm::vec3>                positions;
+    std::vector<glm::vec3>                normals;
+    std::vector<glm::vec4>                tangents;
+    std::array<std::vector<glm::vec2>, 2> uvs;
+
     std::vector<glm::vec4> colors;
 
     std::vector<glm::u16vec4> joints0;

@@ -180,12 +180,13 @@ auto ForwardRenderer::record(FrameRecording const& frameRecording) -> void
             .location = 3u,
             .binding  = 0u,
             .format   = vk::Format::eR32G32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, uv0))},
+            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, uvs))},
         vk::VertexInputAttributeDescription2EXT{
             .location = 4u,
             .binding  = 0u,
             .format   = vk::Format::eR32G32Sfloat,
-            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, uv1))},
+            .offset   = static_cast<std::uint32_t>(
+                offsetof(VertexData, uvs) + sizeof(glm::vec2))},
         vk::VertexInputAttributeDescription2EXT{
             .location = 5u,
             .binding  = 0u,
