@@ -62,13 +62,10 @@ struct MaterialExtEmissiveStrength {
 };
 
 struct MaterialExtIor {
-    vk::Bool32 enabled = vk::False;
-    float      ior     = 1.5f;
+    float ior = 1.5f;
 };
 
 struct MaterialExtSpecular {
-    vk::Bool32 enabled = vk::False;
-
     float     specularFactor = 1.0f;
     glm::vec3 specularColorFactor{1.0f};
 

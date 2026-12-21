@@ -59,7 +59,9 @@ auto parseGltfAsset(std::filesystem::path const& gltfPath) -> fastgltf::Asset
         fastgltf::Extensions::KHR_lights_punctual
         | fastgltf::Extensions::KHR_texture_transform
         | fastgltf::Extensions::KHR_materials_unlit
-        | fastgltf::Extensions::KHR_materials_emissive_strength;
+        | fastgltf::Extensions::KHR_materials_emissive_strength
+        | fastgltf::Extensions::KHR_materials_ior
+        | fastgltf::Extensions::KHR_materials_specular;
 
     auto parser = fastgltf::Parser{supportedExtensions};
 
@@ -387,6 +389,24 @@ auto loadMaterials(
         material.unlit.enabled = gltfMaterial.unlit ? vk::True : vk::False;
 
         material.emissiveStrength.emissiveStrength = gltfMaterial.emissiveStrength;
+
+        material.ior.ior = gltfMaterial.ior;
+
+        if (auto const* specular = gltfMaterial.specular.get()) {
+            material.specular.specularFactor = specular->specularFactor;
+            material.specular.specularColorFactor =
+                toGlm(specular->specularColorFactor);
+
+            if (specular->specularTexture) {
+                material.specular.specularTexture =
+                    makeTextureInfo(*specular->specularTexture);
+            }
+
+            if (specular->specularColorTexture) {
+                material.specular.specularColorTexture =
+                    makeTextureInfo(*specular->specularColorTexture);
+            }
+        }
 
         return material;
     };

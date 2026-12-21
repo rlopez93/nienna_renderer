@@ -233,6 +233,16 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
 
     float alphaRoughness = roughness * roughness;
 
+    float specular = mat.specularFactor * sampleLinear(mat.specularTexture, input).a;
+
+    float3 specularColor =
+        mat.specularColorFactor * sampleSrgb(mat.specularColorTexture, input).rgb;
+
+    float iorRatio = (mat.ior - 1.0) / (mat.ior + 1.0);
+
+    float3 dielectric_f0 =
+        min(iorRatio * iorRatio * specularColor, float3(1.0)) * specular;
+
     float3 color = float3(0.0, 0.0, 0.0);
 
     for (uint lightIndex = 0u; lightIndex < frame.lightCount; ++lightIndex)
@@ -300,9 +310,13 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
 
             float3 diffuse_brdf = (1.0 / kPi) * baseColor.rgb;
 
-            float dielectric_f0      = 0.04;
-            float dielectric_fresnel = dielectric_f0 + (1.0 - dielectric_f0) * fresnel_w;
-            float3 dielectric_brdf   = lerp(diffuse_brdf, float3(specular_brdf), dielectric_fresnel);
+            float3 dielectric_fresnel = lerp(dielectric_f0, float3(specular), fresnel_w);
+
+            float max_fresnel =
+                max(dielectric_fresnel.r, max(dielectric_fresnel.g, dielectric_fresnel.b));
+
+            float3 dielectric_brdf =
+                dielectric_fresnel * specular_brdf + (1.0 - max_fresnel) * diffuse_brdf;
 
             float3 metal_fresnel = baseColor.rgb + (1.0 - baseColor.rgb) * fresnel_w;
             float3 metal_brdf    = metal_fresnel * specular_brdf;

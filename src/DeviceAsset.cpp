@@ -201,14 +201,6 @@ auto packMaterialFlags(Material const& material) -> u32
         flags |= kMaterialFlagUnlit;
     }
 
-    if (material.ior.enabled) {
-        flags |= kMaterialFlagIor;
-    }
-
-    if (material.specular.enabled) {
-        flags |= kMaterialFlagSpecular;
-    }
-
     if (material.clearcoat.enabled) {
         flags |= kMaterialFlagClearcoat;
     }

@@ -131,10 +131,8 @@ NIENNA_CONST u32 kMaterialFlagAlphaMask   = 1u << 0u;
 NIENNA_CONST u32 kMaterialFlagAlphaBlend  = 1u << 1u;
 NIENNA_CONST u32 kMaterialFlagDoubleSided = 1u << 2u;
 NIENNA_CONST u32 kMaterialFlagUnlit       = 1u << 3u;
-NIENNA_CONST u32 kMaterialFlagIor         = 1u << 4u;
-NIENNA_CONST u32 kMaterialFlagSpecular    = 1u << 5u;
-NIENNA_CONST u32 kMaterialFlagClearcoat   = 1u << 6u;
-NIENNA_CONST u32 kMaterialFlagNormalTexture = 1u << 7u;
+NIENNA_CONST u32 kMaterialFlagClearcoat   = 1u << 4u;
+NIENNA_CONST u32 kMaterialFlagNormalTexture = 1u << 5u;
 
 struct MaterialData {
     vec4 baseColorFactor NIENNA_INIT(1.0f, 1.0f, 1.0f, 1.0f);
