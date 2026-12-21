@@ -57,6 +57,10 @@ struct MaterialExtUnlit {
     vk::Bool32 enabled = vk::False;
 };
 
+struct MaterialExtEmissiveStrength {
+    float emissiveStrength = 1.0f;
+};
+
 struct MaterialExtIor {
     vk::Bool32 enabled = vk::False;
     float      ior     = 1.5f;
@@ -90,8 +94,9 @@ struct MaterialExtClearcoat {
 struct Material {
     MaterialCore core{};
 
-    MaterialExtUnlit     unlit{};
-    MaterialExtIor       ior{};
-    MaterialExtSpecular  specular{};
-    MaterialExtClearcoat clearcoat{};
+    MaterialExtUnlit            unlit{};
+    MaterialExtEmissiveStrength emissiveStrength{};
+    MaterialExtIor              ior{};
+    MaterialExtSpecular         specular{};
+    MaterialExtClearcoat        clearcoat{};
 };

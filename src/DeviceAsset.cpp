@@ -226,8 +226,9 @@ auto packMaterialData(
     std::vector<DeviceTexture> const& textures) -> MaterialData
 {
     return MaterialData{
-        .baseColorFactor          = material.core.baseColorFactor,
-        .emissiveFactor           = material.core.emissiveFactor,
+        .baseColorFactor = material.core.baseColorFactor,
+        .emissiveFactor =
+            material.core.emissiveFactor * material.emissiveStrength.emissiveStrength,
         .metallicFactor           = material.core.metallicFactor,
         .roughnessFactor          = material.core.roughnessFactor,
         .normalScale              = material.core.normalScale,

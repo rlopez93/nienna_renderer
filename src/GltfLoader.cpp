@@ -55,9 +55,11 @@ constexpr auto toGlm = overloads{
 
 auto parseGltfAsset(std::filesystem::path const& gltfPath) -> fastgltf::Asset
 {
-    auto const supportedExtensions = fastgltf::Extensions::KHR_lights_punctual
-                                   | fastgltf::Extensions::KHR_texture_transform
-                                   | fastgltf::Extensions::KHR_materials_unlit;
+    auto const supportedExtensions =
+        fastgltf::Extensions::KHR_lights_punctual
+        | fastgltf::Extensions::KHR_texture_transform
+        | fastgltf::Extensions::KHR_materials_unlit
+        | fastgltf::Extensions::KHR_materials_emissive_strength;
 
     auto parser = fastgltf::Parser{supportedExtensions};
 
@@ -383,6 +385,8 @@ auto loadMaterials(
                                                           : vk::CullModeFlagBits::eBack;
 
         material.unlit.enabled = gltfMaterial.unlit ? vk::True : vk::False;
+
+        material.emissiveStrength.emissiveStrength = gltfMaterial.emissiveStrength;
 
         return material;
     };
