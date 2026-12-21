@@ -366,6 +366,17 @@ auto main(
                 instantiateScene(asset, sceneIndex, nodeAnimationStates);
             addDefaultCameraInstance(instantiatedScene, aspect);
 
+            if (instantiatedScene.lightInstances.empty()) {
+                instantiatedScene.lightInstances.push_back(
+                    LightInstance{
+                        .light =
+                            Light{
+                                .type      = Light::Type::Directional,
+                                .intensity = std::numbers::pi_v<float>},
+                        .direction = glm::normalize(glm::vec3{0.0f, -1.0f, -1.0f}),
+                    });
+            }
+
             return instantiatedScene;
         }();
 

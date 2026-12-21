@@ -82,26 +82,28 @@ struct VertexData {
     vec4    weights1 NIENNA_INIT(0.0f);
 };
 
-struct DirectionalLight {
-    vec3  direction NIENNA_INIT(0.0f, -1.0f, -1.0f);
-    float intensity NIENNA_INIT(1.0f);
-    vec3  color     NIENNA_INIT(1.0f, 1.0f, 1.0f);
-};
+enum class LightType : u32 { Directional, Point, Spot };
 
-struct PointLight {
-    vec3  position  NIENNA_INIT(0.0f, 2.0f, 0.0f);
-    float intensity NIENNA_INIT(1.0f);
-    vec3  color     NIENNA_INIT(1.0f, 1.0f, 1.0f);
+struct LightInstanceData {
+    vec3      position         NIENNA_INIT(0.0f, 0.0f, 0.0f);
+    float     range            NIENNA_INIT(std::numeric_limits<float>::infinity());
+    vec3      direction        NIENNA_INIT(0.0f, 0.0f, -1.0f);
+    float     intensity        NIENNA_INIT(1.0f);
+    vec3      color            NIENNA_INIT(1.0f, 1.0f, 1.0f);
+    float     lightAngleScale  NIENNA_INIT(0.0f);
+    float     lightAngleOffset NIENNA_INIT(0.0f);
+    LightType type             NIENNA_INIT(LightType::Directional);
 };
 
 struct FrameUniforms {
-    mat4             viewProjectionMatrix NIENNA_INIT(1.0f);
-    vec3             viewPosition         NIENNA_INIT(0.0f, 0.0f, 0.0f);
-    DirectionalLight directionalLight     NIENNA_INIT();
-    PointLight       pointLight           NIENNA_INIT();
-    vec3             ambientColor         NIENNA_INIT(1.0f, 1.0f, 1.0f);
-    float            ambientIntensity     NIENNA_INIT(1.0f);
-    float            exposure             NIENNA_INIT(1.0f);
+    DevicePointer<LightInstanceData> lightInstances       NIENNA_INIT(0u);
+    mat4                             viewProjectionMatrix NIENNA_INIT(1.0f);
+    vec3                             viewPosition         NIENNA_INIT(0.0f, 0.0f, 0.0f);
+    vec3                             ambientColor         NIENNA_INIT(1.0f, 1.0f, 1.0f);
+    float                            ambientIntensity     NIENNA_INIT(1.0f);
+    float                            exposure             NIENNA_INIT(1.0f);
+    u32                              lightCount           NIENNA_INIT(0u);
+    u32                              pad                  NIENNA_INIT(0u);
 };
 
 struct MeshInstanceData {

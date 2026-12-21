@@ -49,7 +49,7 @@ struct SceneInstance {
 
     std::vector<CameraInstance> cameraInstances;
 
-    std::vector<LightInstance> lights;
+    std::vector<LightInstance> lightInstances;
 
     AABB bounds;
 };

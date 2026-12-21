@@ -75,13 +75,17 @@ struct Renderer {
                   allocator},
               meshInstances{
                   device,
+                  allocator},
+              lightInstances{
+                  device,
                   allocator}
         {
         }
 
-        Command                           command;
-        FrameSlotBuffer<FrameUniforms>    frameUniforms;
-        FrameSlotBuffer<MeshInstanceData> meshInstances;
+        Command                            command;
+        FrameSlotBuffer<FrameUniforms>     frameUniforms;
+        FrameSlotBuffer<MeshInstanceData>  meshInstances;
+        FrameSlotBuffer<LightInstanceData> lightInstances;
 
         auto cmd() -> vk::raii::CommandBuffer&
         {

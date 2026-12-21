@@ -20,11 +20,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
-#include <numbers>
 #include <ranges>
 #include <span>
+#include <stdexcept>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -202,16 +204,6 @@ auto Renderer::render(
         static_cast<float>(presentation.swapchain.extent().width)
         / static_cast<float>(presentation.swapchain.extent().height);
 
-    auto const frameUniforms = FrameUniforms{
-        .viewProjectionMatrix = makeViewProjectionMatrix(view, viewportAspect),
-        .viewPosition         = view.translation,
-        .directionalLight = DirectionalLight{.intensity = std::numbers::pi_v<float>},
-        .pointLight       = PointLight{},
-        .ambientColor     = kAmbientColor,
-        .ambientIntensity = kAmbientIntensity,
-        .exposure         = kExposure,
-    };
-
     auto const makeMeshInstanceData =
         [](MeshInstance const& meshInstance) -> MeshInstanceData {
         return {
@@ -224,6 +216,53 @@ auto Renderer::render(
     auto const meshInstances = sceneInstance.meshInstances
                              | std::views::transform(makeMeshInstanceData)
                              | std::ranges::to<std::vector>();
+
+    auto const makeLightInstanceData =
+        [](LightInstance const& lightInstance) -> LightInstanceData {
+        auto const mapLightType = [](Light::Type const type) -> LightType {
+            switch (type) {
+            case Light::Type::Directional:
+                return LightType::Directional;
+            case Light::Type::Point:
+                return LightType::Point;
+            case Light::Type::Spot:
+                return LightType::Spot;
+            }
+
+            throw std::runtime_error{"unknown light type"};
+        };
+
+        auto const innerCos        = std::cos(lightInstance.light.innerConeAngle);
+        auto const outerCos        = std::cos(lightInstance.light.outerConeAngle);
+        auto const lightAngleScale = 1.0f / std::max(0.001f, innerCos - outerCos);
+
+        return {
+            .position         = lightInstance.position,
+            .range            = lightInstance.light.range,
+            .direction        = lightInstance.direction,
+            .intensity        = lightInstance.light.intensity,
+            .color            = lightInstance.light.color,
+            .lightAngleScale  = lightAngleScale,
+            .lightAngleOffset = -outerCos * lightAngleScale,
+            .type             = mapLightType(lightInstance.light.type),
+        };
+    };
+
+    auto const lightInstances = sceneInstance.lightInstances
+                              | std::views::transform(makeLightInstanceData)
+                              | std::ranges::to<std::vector>();
+
+    auto const lightInstancesAddress = frame().lightInstances.write(lightInstances);
+
+    auto const frameUniforms = FrameUniforms{
+        .lightInstances       = lightInstancesAddress,
+        .viewProjectionMatrix = makeViewProjectionMatrix(view, viewportAspect),
+        .viewPosition         = view.translation,
+        .ambientColor         = kAmbientColor,
+        .ambientIntensity     = kAmbientIntensity,
+        .exposure             = kExposure,
+        .lightCount           = static_cast<std::uint32_t>(lightInstances.size()),
+    };
 
     auto const frameUniformsAddress =
         frame().frameUniforms.write(std::span{&frameUniforms, 1uz});

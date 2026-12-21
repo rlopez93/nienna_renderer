@@ -180,7 +180,7 @@ auto instantiateNode(
     }
 
     if (node.lightIndex) {
-        sceneInstance.lights.push_back(
+        sceneInstance.lightInstances.push_back(
             LightInstance{
                 .light     = asset.lights[*node.lightIndex],
                 .position  = glm::vec3{localToGlobalMatrix[3]},

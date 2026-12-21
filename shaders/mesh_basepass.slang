@@ -221,50 +221,88 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
         return output;
     }
 
-    float3 L = normalize(-frame.directionalLight.direction);
     float3 V = normalize(frame.viewPosition - input.globalPosition);
-    float3 H = normalize(L + V);
 
-    float NdotL = dot(N, L);
+    float alphaRoughness = roughness * roughness;
 
     float3 color = float3(0.0, 0.0, 0.0);
 
-    if (NdotL > 0.0)
+    for (uint lightIndex = 0u; lightIndex < frame.lightCount; ++lightIndex)
     {
-        float NdotV = abs(dot(N, V));
-        float NdotH = dot(N, H);
-        float VdotH = abs(dot(V, H));
-        float HdotL = dot(H, L);
-        float HdotV = dot(H, V);
+        LightInstanceData lightInstanceData = frame.lightInstances[lightIndex];
 
-        float alphaRoughness = roughness * roughness;
+        float3 L             = float3(0.0, 0.0, 0.0);
+        float3 lightRadiance = float3(0.0, 0.0, 0.0);
 
-        float specular_brdf = 0.0;
-
-        if (alphaRoughness > 0.0)
+        if (lightInstanceData.type == LightType::Directional)
         {
-            specular_brdf =
-                Vis(alphaRoughness, NdotL, NdotV, HdotL, HdotV) * D(alphaRoughness, NdotH);
+            L             = normalize(-lightInstanceData.direction);
+            lightRadiance = lightInstanceData.color * lightInstanceData.intensity;
+        }
+        else
+        {
+            float3 toLight         = lightInstanceData.position - input.globalPosition;
+            float  distanceToLight = length(toLight);
+
+            L = toLight / distanceToLight;
+
+            float rangeAttenuation = 1.0 / (distanceToLight * distanceToLight);
+
+            if (!isinf(lightInstanceData.range))
+            {
+                rangeAttenuation *=
+                    max(min(1.0 - pow(distanceToLight / lightInstanceData.range, 4.0), 1.0), 0.0);
+            }
+
+            lightRadiance =
+                lightInstanceData.color * lightInstanceData.intensity * rangeAttenuation;
+
+            if (lightInstanceData.type == LightType::Spot)
+            {
+                float cosAngleToSpotAxis = dot(lightInstanceData.direction, -L);
+                float angularAttenuation = saturate(
+                    cosAngleToSpotAxis * lightInstanceData.lightAngleScale
+                    + lightInstanceData.lightAngleOffset);
+
+                lightRadiance *= angularAttenuation * angularAttenuation;
+            }
         }
 
-        float fresnel_w = pow(1.0 - VdotH, 5.0);
+        float3 H = normalize(L + V);
 
-        float3 diffuse_brdf = (1.0 / kPi) * baseColor.rgb;
+        float NdotL = dot(N, L);
 
-        float dielectric_f0      = 0.04;
-        float dielectric_fresnel = dielectric_f0 + (1.0 - dielectric_f0) * fresnel_w;
-        float3 dielectric_brdf   = lerp(diffuse_brdf, float3(specular_brdf), dielectric_fresnel);
+        if (NdotL > 0.0)
+        {
+            float NdotV = abs(dot(N, V));
+            float NdotH = dot(N, H);
+            float VdotH = abs(dot(V, H));
+            float HdotL = dot(H, L);
+            float HdotV = dot(H, V);
 
-        float3 metal_fresnel = baseColor.rgb + (1.0 - baseColor.rgb) * fresnel_w;
-        float3 metal_brdf    = metal_fresnel * specular_brdf;
+            float specular_brdf = 0.0;
 
-        float3 material = lerp(dielectric_brdf, metal_brdf, metallic);
+            if (alphaRoughness > 0.0)
+            {
+                specular_brdf =
+                    Vis(alphaRoughness, NdotL, NdotV, HdotL, HdotV) * D(alphaRoughness, NdotH);
+            }
 
-        color =
-            material
-            * frame.directionalLight.color
-            * frame.directionalLight.intensity
-            * NdotL;
+            float fresnel_w = pow(1.0 - VdotH, 5.0);
+
+            float3 diffuse_brdf = (1.0 / kPi) * baseColor.rgb;
+
+            float dielectric_f0      = 0.04;
+            float dielectric_fresnel = dielectric_f0 + (1.0 - dielectric_f0) * fresnel_w;
+            float3 dielectric_brdf   = lerp(diffuse_brdf, float3(specular_brdf), dielectric_fresnel);
+
+            float3 metal_fresnel = baseColor.rgb + (1.0 - baseColor.rgb) * fresnel_w;
+            float3 metal_brdf    = metal_fresnel * specular_brdf;
+
+            float3 material = lerp(dielectric_brdf, metal_brdf, metallic);
+
+            color += material * lightRadiance * NdotL;
+        }
     }
 
     float3 ambient =
