@@ -65,8 +65,7 @@ auto parseGltfAsset(std::filesystem::path const& gltfPath) -> fastgltf::Asset
 
     auto parser = fastgltf::Parser{supportedExtensions};
 
-    constexpr auto gltfOptions = fastgltf::Options::DontRequireValidAssetMember
-                               | fastgltf::Options::LoadExternalBuffers
+    constexpr auto gltfOptions = fastgltf::Options::LoadExternalBuffers
                                | fastgltf::Options::DecomposeNodeMatrices
                                | fastgltf::Options::GenerateMeshIndices;
 
@@ -101,7 +100,7 @@ auto makeDefaultSamplerInfo() -> vk::SamplerCreateInfo
 }
 
 auto makeSamplerInfo(
-    fastgltf::Optional<std::size_t> const& samplerIndex,
+    fastgltf::optional<std::size_t> const& samplerIndex,
     fastgltf::Asset const&                 gltfAsset) -> vk::SamplerCreateInfo
 {
     auto samplerInfo = makeDefaultSamplerInfo();
@@ -213,11 +212,11 @@ auto decodeImage(
 {
     auto const visitor = overloads{
         [&directory](fastgltf::sources::URI const& uri) -> Texture {
-            if (!uri.uri.isLocalPath()) {
+            if (!uri.uri->isLocalPath()) {
                 throw std::runtime_error{"image URI unsupported"};
             }
 
-            auto const path = (directory / uri.uri.fspath()).string();
+            auto const path = (directory / uri.uri->fspath()).string();
 
             auto width    = 0;
             auto height   = 0;
@@ -316,7 +315,7 @@ auto loadMaterials(
             .textureIndex = texRemap[gltfTextureInfo.textureIndex],
             .texCoord     = static_cast<std::uint32_t>(gltfTextureInfo.texCoordIndex)};
 
-        if (auto const* transform = gltfTextureInfo.transform.get()) {
+        if (auto const& transform = gltfTextureInfo.transform) {
             textureInfo.texCoord = static_cast<std::uint32_t>(
                 transform->texCoordIndex.value_or(textureInfo.texCoord));
             textureInfo.transform = {
@@ -392,7 +391,7 @@ auto loadMaterials(
 
         material.ior.ior = gltfMaterial.ior;
 
-        if (auto const* specular = gltfMaterial.specular.get()) {
+        if (auto const& specular = gltfMaterial.specular) {
             material.specular.specularFactor = specular->specularFactor;
             material.specular.specularColorFactor =
                 toGlm(specular->specularColorFactor);
@@ -843,7 +842,7 @@ auto loadNodes(
                 throw std::runtime_error{"node transform not TRS"};
             }};
 
-        auto const toIndex = [](fastgltf::Optional<std::size_t> const index)
+        auto const toIndex = [](fastgltf::optional<std::size_t> const index)
             -> std::optional<std::uint32_t> {
             if (!index) {
                 return std::nullopt;
