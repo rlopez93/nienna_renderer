@@ -96,7 +96,7 @@ auto main(
     int   argc,
     char* argv[]) -> int
 {
-    auto app = CLI::App{"Vulkan 1.4 glTF viewer"};
+    auto app = CLI::App{"Nienna"};
 
     auto gltfPath = std::filesystem::path{
         "third_party/glTF-Sample-Assets/Models/Duck/glTF/Duck.gltf"};
