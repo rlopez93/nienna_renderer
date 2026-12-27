@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <string_view>
 
 #include <vulkan/vulkan_raii.hpp>
 
@@ -15,9 +14,13 @@ struct PhysicalDevice;
 inline constexpr std::uint32_t kResourceHeapCapacity = 65536u;
 inline constexpr std::uint32_t kSamplerHeapCapacity  = 2048u;
 
+// The reserved range follows the last slot and must be aligned to
+// bufferDescriptorAlignment, which the spec limits to 128 bytes.
+static_assert(kResourceHeapCapacity % 128u == 0u);
+
 struct DescriptorHeap {
     DescriptorHeap(
-        Device&               device,
+        Device const&         device,
         PhysicalDevice const& physicalDevice,
         Allocator const&      allocator);
 
@@ -34,32 +37,27 @@ struct DescriptorHeap {
         vma::raii::Buffer   buffer         = nullptr;
         vk::DeviceSize      descriptorSize = 0u;
         std::uint32_t       capacity       = 0u;
-        std::uint32_t       next           = 0u;
+        std::uint32_t       nextFreeSlot   = 0u;
         vk::BindHeapInfoEXT bindInfo;
     };
 
-    struct HeapLayout {
-        std::string_view name;
-        std::uint32_t    capacity;
-        vk::DeviceSize   descriptorSize;
-        vk::DeviceSize   reservedRangeOffset;
-        vk::DeviceSize   reservedRangeSize;
-        vk::DeviceSize   maxSize;
-        vk::DeviceSize   alignment;
+    struct HeapCreateInfo {
+        std::uint32_t  capacity;
+        vk::DeviceSize descriptorSize;
+        vk::DeviceSize reservedRangeSize;
+        vk::DeviceSize alignment;
     };
 
     [[nodiscard]]
     static auto createHeap(
-        Device const&     device,
-        Allocator const&  allocator,
-        HeapLayout const& layout) -> Heap;
+        Device const&         device,
+        Allocator const&      allocator,
+        HeapCreateInfo const& createInfo) -> Heap;
 
     [[nodiscard]]
-    static auto takeSlot(
-        Heap&            heap,
-        std::string_view name) -> std::uint32_t;
+    static auto takeSlot(Heap& heap) -> std::uint32_t;
 
-    Device& device;
-    Heap    resources;
-    Heap    samplers;
+    Device const& device;
+    Heap          resources;
+    Heap          samplers;
 };

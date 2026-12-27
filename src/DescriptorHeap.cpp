@@ -3,30 +3,21 @@
 #include "Allocator.hpp"
 #include "Device.hpp"
 #include "PhysicalDevice.hpp"
-#include "Utility.hpp"
-
-#include <fmt/format.h>
 
 #include <cstddef>
 #include <ranges>
 #include <stdexcept>
-#include <string_view>
+#include <utility>
 #include <vector>
 
 auto DescriptorHeap::createHeap(
-    Device const&     device,
-    Allocator const&  allocator,
-    HeapLayout const& layout) -> Heap
+    Device const&         device,
+    Allocator const&      allocator,
+    HeapCreateInfo const& createInfo) -> Heap
 {
-    auto const size = layout.reservedRangeOffset + layout.reservedRangeSize;
+    auto const reservedRangeOffset = createInfo.capacity * createInfo.descriptorSize;
 
-    if (size > layout.maxSize) {
-        throw std::runtime_error{fmt::format(
-            "{} heap needs {} bytes, but the device allows at most {}",
-            layout.name,
-            size,
-            layout.maxSize)};
-    }
+    auto const size = reservedRangeOffset + createInfo.reservedRangeSize;
 
     auto buffer = allocator.createAlignedBuffer(
         size,
@@ -34,36 +25,32 @@ auto DescriptorHeap::createHeap(
         vma::MemoryUsage::eAuto,
         vma::AllocationCreateFlagBits::eHostAccessSequentialWrite
             | vma::AllocationCreateFlagBits::eMapped,
-        layout.alignment);
+        createInfo.alignment);
 
     auto const address =
         device.handle.getBufferAddress(vk::BufferDeviceAddressInfo{.buffer = *buffer});
 
-    return Heap{
+    return {
         .buffer         = std::move(buffer),
-        .descriptorSize = layout.descriptorSize,
-        .capacity       = layout.capacity,
-        .next           = 0u,
+        .descriptorSize = createInfo.descriptorSize,
+        .capacity       = createInfo.capacity,
         .bindInfo       = vk::BindHeapInfoEXT{
             .heapRange = vk::DeviceAddressRangeEXT{.address = address, .size = size},
-            .reservedRangeOffset = layout.reservedRangeOffset,
-            .reservedRangeSize   = layout.reservedRangeSize}};
+            .reservedRangeOffset = reservedRangeOffset,
+            .reservedRangeSize   = createInfo.reservedRangeSize}};
 }
 
-auto DescriptorHeap::takeSlot(
-    Heap&            heap,
-    std::string_view name) -> std::uint32_t
+auto DescriptorHeap::takeSlot(Heap& heap) -> std::uint32_t
 {
-    if (heap.next == heap.capacity) {
-        throw std::runtime_error{
-            fmt::format("{} heap is full ({} slots)", name, heap.capacity)};
+    if (heap.nextFreeSlot == heap.capacity) {
+        throw std::runtime_error{"descriptor heap is full"};
     }
 
-    return heap.next++;
+    return heap.nextFreeSlot++;
 }
 
 DescriptorHeap::DescriptorHeap(
-    Device&               device_,
+    Device const&         device_,
     PhysicalDevice const& physicalDevice,
     Allocator const&      allocator)
     : device{device_}
@@ -74,45 +61,28 @@ DescriptorHeap::DescriptorHeap(
                                     vk::PhysicalDeviceDescriptorHeapPropertiesEXT>()
                                 .get<vk::PhysicalDeviceDescriptorHeapPropertiesEXT>();
 
-    auto const resourceDescriptorBytes =
-        static_cast<vk::DeviceSize>(kResourceHeapCapacity)
-        * properties.imageDescriptorSize;
-
     resources = createHeap(
         device,
         allocator,
-        HeapLayout{
-            .name                = "resource",
-            .capacity            = kResourceHeapCapacity,
-            .descriptorSize      = properties.imageDescriptorSize,
-            .reservedRangeOffset = alignUp(
-                alignUp(resourceDescriptorBytes, properties.imageDescriptorAlignment),
-                properties.bufferDescriptorAlignment),
+        HeapCreateInfo{
+            .capacity          = kResourceHeapCapacity,
+            .descriptorSize    = properties.imageDescriptorSize,
             .reservedRangeSize = properties.minResourceHeapReservedRange,
-            .maxSize           = properties.maxResourceHeapSize,
             .alignment         = properties.resourceHeapAlignment});
-
-    auto const samplerDescriptorBytes =
-        static_cast<vk::DeviceSize>(kSamplerHeapCapacity)
-        * properties.samplerDescriptorSize;
 
     samplers = createHeap(
         device,
         allocator,
-        HeapLayout{
-            .name           = "sampler",
-            .capacity       = kSamplerHeapCapacity,
-            .descriptorSize = properties.samplerDescriptorSize,
-            .reservedRangeOffset =
-                alignUp(samplerDescriptorBytes, properties.samplerDescriptorAlignment),
+        HeapCreateInfo{
+            .capacity          = kSamplerHeapCapacity,
+            .descriptorSize    = properties.samplerDescriptorSize,
             .reservedRangeSize = properties.minSamplerHeapReservedRange,
-            .maxSize           = properties.maxSamplerHeapSize,
             .alignment         = properties.samplerHeapAlignment});
 }
 
 auto DescriptorHeap::addImage(vk::ImageViewCreateInfo const& view) -> std::uint32_t
 {
-    auto const slot = takeSlot(resources, "resource");
+    auto const slot = takeSlot(resources);
 
     auto const imageInfo =
         vk::ImageDescriptorInfoEXT{.pView = &view, .layout = vk::ImageLayout::eGeneral};
@@ -140,7 +110,7 @@ auto DescriptorHeap::addImage(vk::ImageViewCreateInfo const& view) -> std::uint3
 
 auto DescriptorHeap::addSampler(vk::SamplerCreateInfo const& sampler) -> std::uint32_t
 {
-    auto const slot = takeSlot(samplers, "sampler");
+    auto const slot = takeSlot(samplers);
 
     auto descriptor = std::views::repeat(std::byte{0}, samplers.descriptorSize)
                     | std::ranges::to<std::vector>();

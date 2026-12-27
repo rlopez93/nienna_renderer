@@ -18,49 +18,6 @@
 namespace
 {
 
-using SamplerCache = std::unordered_map<vk::SamplerCreateInfo, std::uint32_t>;
-
-[[nodiscard]]
-auto makeHashable(vk::SamplerCreateInfo samplerCreateInfo) -> vk::SamplerCreateInfo
-{
-    samplerCreateInfo.pNext = nullptr;
-
-    if (!samplerCreateInfo.anisotropyEnable) {
-        samplerCreateInfo.maxAnisotropy = 1.0f;
-    }
-
-    if (!samplerCreateInfo.compareEnable) {
-        samplerCreateInfo.compareOp = vk::CompareOp::eNever;
-    }
-
-    if (samplerCreateInfo.unnormalizedCoordinates) {
-        samplerCreateInfo.addressModeW = vk::SamplerAddressMode::eRepeat;
-    }
-
-    return samplerCreateInfo;
-}
-
-[[nodiscard]]
-auto getOrAddSamplerSlot(
-    DescriptorHeap&       heap,
-    vk::SamplerCreateInfo samplerCreateInfo,
-    SamplerCache&         samplerCache) -> std::uint32_t
-{
-    samplerCreateInfo = makeHashable(samplerCreateInfo);
-
-    auto const samplerCacheIterator = samplerCache.find(samplerCreateInfo);
-
-    if (samplerCacheIterator != samplerCache.end()) {
-        return samplerCacheIterator->second;
-    }
-
-    auto const samplerSlot = heap.addSampler(samplerCreateInfo);
-
-    samplerCache.emplace(samplerCreateInfo, samplerSlot);
-
-    return samplerSlot;
-}
-
 auto generateMipmaps(
     vk::raii::CommandBuffer const& cmd,
     vk::Image                      image,
@@ -265,7 +222,7 @@ DeviceAsset::DeviceAsset(
     meshes.reserve(asset.meshes.size());
     textures.reserve(asset.textures.size());
 
-    auto samplerCache = SamplerCache{};
+    auto samplerSlots = std::unordered_map<vk::SamplerCreateInfo, std::uint32_t>{};
 
     command.beginSingleTime();
 
@@ -362,15 +319,19 @@ DeviceAsset::DeviceAsset(
                 .format           = vk::Format::eR8G8B8A8Unorm,
                 .subresourceRange = range});
 
-        auto const samplerSlot =
-            getOrAddSamplerSlot(heap, texture.samplerInfo, samplerCache);
+        auto const [samplerEntry, isNewSampler] =
+            samplerSlots.try_emplace(texture.samplerInfo);
+
+        if (isNewSampler) {
+            samplerEntry->second = heap.addSampler(texture.samplerInfo);
+        }
 
         textures.push_back(
             DeviceTexture{
                 .image       = std::move(image),
                 .srgbSlot    = srgbSlot,
                 .linearSlot  = linearSlot,
-                .samplerSlot = samplerSlot,
+                .samplerSlot = samplerEntry->second,
             });
     }
 

@@ -14,8 +14,3 @@ template <class... Ts> struct overloads : Ts... {
 };
 
 auto findDepthFormat(vk::raii::PhysicalDevice& physicalDevice) -> vk::Format;
-
-[[nodiscard]]
-auto alignUp(
-    vk::DeviceSize value,
-    vk::DeviceSize alignment) -> vk::DeviceSize;
