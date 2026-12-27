@@ -12,15 +12,9 @@
 #include "ShaderInterfaceTypes.hpp"
 #include "vma.hpp"
 
-template <typename T>
-concept FrameSlotElement =
-    std::same_as<T, FrameUniforms> || std::same_as<T, MeshInstanceData>
-    || std::same_as<T, LightInstanceData> || std::same_as<T, float>
-    || std::same_as<T, mat4>;
-
 // A host-written array of shader-layout values that the GPU reads by address; one per
 // frame slot per kind of per-frame data.
-template <FrameSlotElement T> class FrameSlotBuffer
+template <typename T> class FrameSlotBuffer
 {
   public:
     FrameSlotBuffer(

@@ -12,6 +12,4 @@ struct RendererConfig {
     uint32_t maxFramesInFlight;
 
     ViewMode viewMode;
-
-    bool nullRenderer;
 };

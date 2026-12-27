@@ -136,10 +136,6 @@ auto main(
         ->transform(CLI::CheckedTransformer(kViewModeNames))
         ->capture_default_str();
 
-    auto nullRenderer = false;
-
-    app.add_flag("--null", nullRenderer, "Record no scene pass, only the UI");
-
     auto showUi = true;
 
     app.add_flag("!--no-ui", showUi, "Don't build or draw the UI");
@@ -197,7 +193,6 @@ auto main(
         .shaderDirectory   = shaderDirectory,
         .maxFramesInFlight = 2,
         .viewMode          = viewMode,
-        .nullRenderer      = nullRenderer,
     };
 
     auto presentation = Presentation{core, window, rendererConfig.maxFramesInFlight};

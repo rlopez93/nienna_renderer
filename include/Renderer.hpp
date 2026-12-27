@@ -2,7 +2,6 @@
 
 #include <memory>
 #include <type_traits>
-#include <variant>
 #include <vector>
 
 #include <vulkan/vulkan_raii.hpp>
@@ -10,12 +9,14 @@
 #include <tracy/TracyVulkan.hpp>
 
 #include "Command.hpp"
-#include "ForwardRenderer.hpp"
+#include "DepthTarget.hpp"
 #include "FrameGeometry.hpp"
 #include "FrameRing.hpp"
 #include "FrameSlotBuffer.hpp"
-#include "NullRenderer.hpp"
+#include "RenderDraw.hpp"
 #include "RendererConfig.hpp"
+#include "Shader.hpp"
+#include "ShaderInterfaceTypes.hpp"
 #include "ViewMode.hpp"
 
 struct DeviceAsset;
@@ -25,7 +26,8 @@ struct RenderCore;
 struct SceneInstance;
 struct View;
 
-// Owns the frame, its FrameGeometry and its scene renderer; never sees the Asset.
+// Owns the frame and draws a View of a SceneInstance into the swapchain image; never
+// sees the Asset.
 struct Renderer {
     Renderer(
         RenderCore&           core,
@@ -61,8 +63,6 @@ struct Renderer {
     std::unique_ptr<std::remove_pointer_t<TracyVkCtx>, TracyContextDeleter>
         tracyContext;
 
-    // Renderer's per-slot command buffer and per-frame buffers; a scene renderer's
-    // per-slot data stays in that renderer.
     struct FrameResources {
         FrameResources(
             Device&    device,
@@ -112,8 +112,14 @@ struct Renderer {
 
     FrameGeometry frameGeometry;
 
-    std::variant<ForwardRenderer, NullRenderer> sceneRenderer;
+    Shaders     shaders;
+    DepthTarget depth;
 
     auto frame() -> FrameResources&;
+
+    auto recordDraw(
+        RenderDraw const& renderDraw,
+        PushData          pushData) -> void;
+
     auto submit() -> void;
 };

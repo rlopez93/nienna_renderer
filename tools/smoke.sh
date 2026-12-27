@@ -62,9 +62,6 @@ runs=(
 
     # Frame without the UI pass; wireframe is the only view mode with its own pipeline state.
     "Duck/glTF/Duck.gltf|--no-ui --view-mode wireframe"
-
-    # No scene pass: the frame and UI pass alone.
-    "Duck/glTF/Duck.gltf|--null"
 )
 
 if [[ ! -x $binary ]]; then

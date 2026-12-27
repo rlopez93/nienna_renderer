@@ -41,7 +41,6 @@ add_executable(nienna
     src/DeviceAsset.cpp
     src/Presentation.cpp
     src/RenderCore.cpp
-    src/ForwardRenderer.cpp
     src/Renderer.cpp
     src/SceneInstance.cpp
     src/Shader.cpp

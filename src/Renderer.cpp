@@ -1,6 +1,5 @@
 #include "Renderer.hpp"
 #include "DeviceAsset.hpp"
-#include "FrameRecording.hpp"
 #include "ImGuiLayer.hpp"
 #include "Presentation.hpp"
 #include "RenderCore.hpp"
@@ -24,6 +23,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
+#include <numeric>
 #include <ranges>
 #include <span>
 #include <stdexcept>
@@ -88,6 +89,34 @@ auto makeViewProjectionMatrix(
     return projection * viewMatrix;
 }
 
+auto transparentDrawOrder(
+    std::span<RenderDraw const> renderDraws,
+    glm::vec3 const&            viewPosition,
+    glm::vec3 const&            viewForward) -> std::vector<std::uint32_t>
+{
+    auto const getViewDepth = [&viewPosition,
+                               &viewForward](RenderDraw const& renderDraw) -> float {
+        return glm::dot(
+            renderDraw.drawState.globalBoundsCenter - viewPosition,
+            viewForward);
+    };
+
+    auto const depths = renderDraws | std::views::transform(getViewDepth)
+                      | std::ranges::to<std::vector>();
+
+    auto order = std::views::repeat(std::uint32_t{0}, depths.size())
+               | std::ranges::to<std::vector>();
+    std::ranges::iota(order, 0u);
+
+    std::ranges::stable_sort(
+        order,
+        [&depths](std::uint32_t a, std::uint32_t b) -> bool {
+            return depths[a] > depths[b];
+        });
+
+    return order;
+}
+
 } // namespace
 
 Renderer::Renderer(
@@ -124,22 +153,15 @@ Renderer::Renderer(
           core_,
           config.shaderDirectory,
           config.maxFramesInFlight},
-      sceneRenderer{
-          [&core_,
-           &presentation_,
-           &config]
-          -> std::variant<
-              ForwardRenderer,
-              NullRenderer> {
-              if (config.nullRenderer) {
-                  return NullRenderer{};
-              }
-              return ForwardRenderer{
-                  core_,
-                  config.shaderDirectory / "mesh_basepass.slang.spv",
-                  presentation_.swapchain.extent()};
-          }()}
+      shaders{createShaders(
+          core.device.handle,
+          config.shaderDirectory / "mesh_basepass.slang.spv")}
 {
+    depth.recreate(
+        core.device,
+        core.allocator.vmaAllocator(),
+        presentation.swapchain.extent(),
+        findDepthFormat(core.physicalDevice.handle));
 }
 
 auto Renderer::beginFrame() -> bool
@@ -149,10 +171,11 @@ try {
     if (presentation.swapchain.needRecreate) {
         presentation.recreateSwapchain();
 
-        sceneRenderer.visit(
-            [extent = presentation.swapchain.extent()](auto& path) -> void {
-                path.resize(extent);
-            });
+        depth.recreate(
+            core.device,
+            core.allocator.vmaAllocator(),
+            presentation.swapchain.extent(),
+            depth.format);
     }
 
     ring.waitUntilFree(core.device);
@@ -295,22 +318,197 @@ auto Renderer::render(
     frame().cmd().pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(swapchainBarrier));
 
-    auto const frameRecording = FrameRecording{
-        .cmd              = frame().cmd(),
-        .target           = *presentation.swapchain.nextImageView(),
-        .extent           = presentation.swapchain.extent(),
-        .frameSlot        = ring.slot(),
-        .frameUniforms    = frameUniformsAddress,
-        .meshInstances    = meshInstancesAddress,
-        .materials        = materialsAddress,
-        .viewMode         = viewMode,
-        .view             = view,
-        .opaqueDraws      = renderDrawLists.opaque,
-        .transparentDraws = renderDrawLists.transparent,
+    auto renderingColorAttachmentInfo = vk::RenderingAttachmentInfo{
+        .imageView   = presentation.swapchain.nextImageView(),
+        .imageLayout = vk::ImageLayout::eGeneral,
+        .loadOp      = vk::AttachmentLoadOp::eClear,
+        .storeOp     = vk::AttachmentStoreOp::eStore,
+        .clearValue  = {.color = {.float32 = std::array{0.2f, 0.5f, 1.0f, 1.0f}}}};
+
+    auto renderingDepthAttachmentInfo = vk::RenderingAttachmentInfo{
+        .imageView   = depth.view,
+        .imageLayout = vk::ImageLayout::eGeneral,
+        .loadOp      = vk::AttachmentLoadOp::eClear,
+        .storeOp     = vk::AttachmentStoreOp::eDontCare,
+        .clearValue  = {.depthStencil = {.depth = 1.0f, .stencil = 0}}};
+
+    auto renderingInfo =
+        vk::RenderingInfo{
+            .renderArea       = vk::Rect2D{.extent = presentation.swapchain.extent()},
+            .layerCount       = 1,
+            .pDepthAttachment = &renderingDepthAttachmentInfo}
+            .setColorAttachments(renderingColorAttachmentInfo);
+
+    auto const depthBarrier = vk::ImageMemoryBarrier2{
+        .srcStageMask        = vk::PipelineStageFlagBits2::eEarlyFragmentTests
+                             | vk::PipelineStageFlagBits2::eLateFragmentTests,
+        .srcAccessMask       = vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
+        .dstStageMask        = vk::PipelineStageFlagBits2::eEarlyFragmentTests
+                             | vk::PipelineStageFlagBits2::eLateFragmentTests,
+        .dstAccessMask       = vk::AccessFlagBits2::eDepthStencilAttachmentWrite
+                             | vk::AccessFlagBits2::eDepthStencilAttachmentRead,
+        .oldLayout           = vk::ImageLayout::eUndefined,
+        .newLayout           = vk::ImageLayout::eGeneral,
+        .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .image               = *depth.image,
+        .subresourceRange    = depth.range()};
+
+    frame().cmd().pipelineBarrier2(
+        vk::DependencyInfo{}.setImageMemoryBarriers(depthBarrier));
+
+    frame().cmd().beginRendering(renderingInfo);
+    frame().cmd().setViewportWithCount(
+        vk::Viewport{
+            .x        = 0.0f,
+            .y        = 0.0f,
+            .width    = static_cast<float>(presentation.swapchain.extent().width),
+            .height   = static_cast<float>(presentation.swapchain.extent().height),
+            .minDepth = 0.0f,
+            .maxDepth = 1.0f});
+    frame().cmd().setScissorWithCount(
+        vk::Rect2D{
+            .offset = vk::Offset2D{.x = 0, .y = 0},
+            .extent = presentation.swapchain.extent()});
+
+    core.descriptorHeap.bind(frame().cmd());
+
+    frame().cmd().bindShadersEXT(
+        std::array{
+            vk::ShaderStageFlagBits::eVertex,
+            vk::ShaderStageFlagBits::eFragment},
+        std::array{*shaders.vertex, *shaders.fragment});
+
+    frame().cmd().setRasterizerDiscardEnable(vk::False);
+    frame().cmd().setPolygonModeEXT(
+        viewMode == ViewMode::Wireframe ? vk::PolygonMode::eLine
+                                        : vk::PolygonMode::eFill);
+    frame().cmd().setLineWidth(1.0f);
+    frame().cmd().setDepthBiasEnable(vk::False);
+    frame().cmd().setRasterizationSamplesEXT(vk::SampleCountFlagBits::e1);
+    frame().cmd().setSampleMaskEXT(
+        vk::SampleCountFlagBits::e1,
+        std::numeric_limits<vk::SampleMask>::max());
+    frame().cmd().setAlphaToCoverageEnableEXT(vk::False);
+    frame().cmd().setDepthTestEnable(vk::True);
+    frame().cmd().setDepthCompareOp(vk::CompareOp::eLessOrEqual);
+    frame().cmd().setStencilTestEnable(vk::False);
+    frame().cmd().setPrimitiveTopology(vk::PrimitiveTopology::eTriangleList);
+    frame().cmd().setPrimitiveRestartEnable(vk::False);
+
+    auto const vertexBinding = vk::VertexInputBindingDescription2EXT{
+        .binding   = 0u,
+        .stride    = static_cast<std::uint32_t>(sizeof(VertexData)),
+        .inputRate = vk::VertexInputRate::eVertex,
+        .divisor   = 1u};
+
+    auto const vertexAttributes = std::array{
+        vk::VertexInputAttributeDescription2EXT{
+            .location = 0u,
+            .binding  = 0u,
+            .format   = vk::Format::eR32G32B32Sfloat,
+            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, position))},
+        vk::VertexInputAttributeDescription2EXT{
+            .location = 1u,
+            .binding  = 0u,
+            .format   = vk::Format::eR32G32B32Sfloat,
+            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, normal))},
+        vk::VertexInputAttributeDescription2EXT{
+            .location = 2u,
+            .binding  = 0u,
+            .format   = vk::Format::eR32G32B32A32Sfloat,
+            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, tangent))},
+        vk::VertexInputAttributeDescription2EXT{
+            .location = 3u,
+            .binding  = 0u,
+            .format   = vk::Format::eR32G32Sfloat,
+            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, uvs))},
+        vk::VertexInputAttributeDescription2EXT{
+            .location = 4u,
+            .binding  = 0u,
+            .format   = vk::Format::eR32G32Sfloat,
+            .offset   = static_cast<std::uint32_t>(
+                offsetof(VertexData, uvs) + sizeof(glm::vec2))},
+        vk::VertexInputAttributeDescription2EXT{
+            .location = 5u,
+            .binding  = 0u,
+            .format   = vk::Format::eR32G32B32A32Sfloat,
+            .offset   = static_cast<std::uint32_t>(offsetof(VertexData, color))},
     };
 
-    sceneRenderer.visit(
-        [&frameRecording](auto& path) -> void { path.record(frameRecording); });
+    frame().cmd().setVertexInputEXT(vertexBinding, vertexAttributes);
+
+    frame().cmd().setColorBlendEquationEXT(
+        0,
+        vk::ColorBlendEquationEXT{
+            .srcColorBlendFactor = vk::BlendFactor::eSrcAlpha,
+            .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+            .colorBlendOp        = vk::BlendOp::eAdd,
+            .srcAlphaBlendFactor = vk::BlendFactor::eOne,
+            .dstAlphaBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
+            .alphaBlendOp        = vk::BlendOp::eAdd});
+    frame().cmd().setColorWriteMaskEXT(
+        0,
+        vk::ColorComponentFlags{
+            vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG
+            | vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA});
+
+    auto const pushData = PushData{
+        .frameUniforms = frameUniformsAddress,
+        .meshInstances = meshInstancesAddress,
+        .materials     = materialsAddress,
+        .viewMode      = viewMode};
+
+    frame().cmd().setColorBlendEnableEXT(0, vk::False);
+    frame().cmd().setDepthWriteEnable(vk::True);
+
+    for (auto const& renderDraw : renderDrawLists.opaque) {
+        recordDraw(renderDraw, pushData);
+    }
+
+    frame().cmd().setColorBlendEnableEXT(0, vk::True);
+    frame().cmd().setDepthWriteEnable(vk::False);
+
+    auto const viewForward = view.rotation * glm::vec3{0.0f, 0.0f, -1.0f};
+
+    for (auto const drawIndex : transparentDrawOrder(
+             renderDrawLists.transparent,
+             view.translation,
+             viewForward)) {
+        recordDraw(renderDrawLists.transparent[drawIndex], pushData);
+    }
+
+    frame().cmd().endRendering();
+}
+
+auto Renderer::recordDraw(
+    RenderDraw const& renderDraw,
+    PushData          pushData) -> void
+{
+    frame().cmd().setCullMode(renderDraw.drawState.cullMode);
+    frame().cmd().setFrontFace(renderDraw.drawState.frontFace);
+
+    frame().cmd().bindVertexBuffers(
+        0,
+        renderDraw.renderGeometry.vertexBuffer,
+        {renderDraw.renderGeometry.vertexOffset});
+
+    frame().cmd().bindIndexBuffer(
+        renderDraw.renderGeometry.indexBuffer,
+        0,
+        vk::IndexType::eUint32);
+
+    pushData.meshInstanceIndex = renderDraw.drawState.meshInstanceIndex;
+    pushData.materialIndex     = renderDraw.drawState.materialIndex;
+
+    frame().cmd().pushDataEXT(
+        vk::PushDataInfoEXT{
+            .offset = 0u,
+            .data   = vk::HostAddressRangeConstEXT{
+                .address = &pushData,
+                .size    = sizeof(PushData)}});
+
+    frame().cmd().drawIndexed(renderDraw.renderGeometry.indexCount, 1, 0, 0, 0);
 }
 
 auto Renderer::recordUi(ImGuiLayer& ui) -> void
