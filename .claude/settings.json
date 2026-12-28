@@ -14,11 +14,7 @@
       "Bash(git log *)",
       "Bash(git show *)",
       "Bash(git add *)",
-      "Bash(git commit *)",
-      "Bash(./build/debug/nienna)",
-      "Bash(./build/debug/nienna *)",
-      "Bash(./build/release/nienna)",
-      "Bash(./build/release/nienna *)"
+      "Bash(git commit *)"
     ],
     "deny": [
       "Bash(git push)",
