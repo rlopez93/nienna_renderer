@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 project(nienna LANGUAGES CXX)
 
 if(NOT DEFINED ENV{VULKAN_SDK})
-  message(FATAL_ERROR "VULKAN_SDK is not set; source the Vulkan SDK's setup-env.sh first")
+    message(FATAL_ERROR "VULKAN_SDK is not set; source the Vulkan SDK's setup-env.sh first")
 endif()
 
 find_package(Vulkan 1.4 REQUIRED)
@@ -126,18 +126,19 @@ target_link_libraries(nienna PRIVATE
 )
 
 set(SHADER_SOURCES
+    shaders/shader.slang
     shaders/mesh_basepass.slang
     shaders/morph_skin.slang
 )
 list(TRANSFORM SHADER_SOURCES PREPEND ${CMAKE_SOURCE_DIR}/)
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-  set(SLANG_DEBUG_FLAGS -g3 -O0)
+    set(SLANG_DEBUG_FLAGS -g3 -O0)
 endif()
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/_autogen)
 foreach(SHADER ${SHADER_SOURCES})
-  get_filename_component(SHADER_NAME ${SHADER} NAME)
-  set(OUTPUT_FILE ${CMAKE_BINARY_DIR}/_autogen/${SHADER_NAME}.spv)
-  add_custom_command(
+    get_filename_component(SHADER_NAME ${SHADER} NAME)
+    set(OUTPUT_FILE ${CMAKE_BINARY_DIR}/_autogen/${SHADER_NAME}.spv)
+    add_custom_command(
         OUTPUT ${OUTPUT_FILE}
         COMMAND ${SLANG_EXECUTABLE}
             -I ${CMAKE_SOURCE_DIR}/include
@@ -153,5 +154,5 @@ foreach(SHADER ${SHADER_SOURCES})
         DEPFILE ${OUTPUT_FILE}.d
         VERBATIM
     )
-  target_sources(nienna PRIVATE ${OUTPUT_FILE})
+    target_sources(nienna PRIVATE ${OUTPUT_FILE})
 endforeach()

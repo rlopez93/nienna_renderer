@@ -111,6 +111,11 @@ auto main(
     auto enableValidationLayer = true;
 #endif
 
+    auto shaderName = std::string{"mesh_basepass.slang"};
+
+    app.add_option("--shader", shaderName, "supply non-default shader")
+        ->capture_default_str();
+
     app.add_flag(
         "--validation,!--no-validation",
         enableValidationLayer,
@@ -191,6 +196,7 @@ auto main(
 
     auto const rendererConfig = RendererConfig{
         .shaderDirectory   = shaderDirectory,
+        .shaderName        = shaderName,
         .maxFramesInFlight = 2,
         .viewMode          = viewMode,
     };
@@ -316,12 +322,10 @@ auto main(
         }
 
         if (actions.started("cycle_view_mode")) {
-            // queue view mode cycle?
             renderer.cycleViewMode();
         }
 
         if (actions.started("cycle_scene") && !asset.scenes.empty()) {
-            // queue scene change?
             sceneIndex =
                 (sceneIndex + 1) % static_cast<std::uint32_t>(asset.scenes.size());
             cameraIndex   = 0;

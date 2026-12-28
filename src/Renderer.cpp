@@ -155,7 +155,7 @@ Renderer::Renderer(
           config.maxFramesInFlight},
       shaders{createShaders(
           core.device.handle,
-          config.shaderDirectory / "mesh_basepass.slang.spv")}
+          config.shaderDirectory / (config.shaderName + std::string(".spv")))}
 {
     depth.recreate(
         core.device,
