@@ -113,8 +113,11 @@ VSOutput vertexMain(VSInput input)
     output.uvs    = input.uvs;
     output.color  = input.color;
 
+    float3 globalT =
+        mul((float3x3)meshInstance.localToGlobalMatrix, input.tangent.xyz);
+
     output.tangent = float4(
-        mul((float3x3)meshInstance.localToGlobalMatrix, input.tangent.xyz),
+        dot(globalT, globalT) > 0.0 ? normalize(globalT) : globalT,
         input.tangent.w);
 
     return output;
@@ -132,15 +135,17 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
 
     if ((mat.flags & kMaterialFlagNormalTexture) != 0u)
     {
-        float3 T = normalize(input.tangent.xyz);
-        float3 B = cross(N, T) * input.tangent.w;
+        float3 interpolatedN = input.normal;
+
+        float3 T = input.tangent.xyz;
+        float3 B = cross(interpolatedN, T) * input.tangent.w;
 
         float3 n =
             (sampleLinear(mat.normalTexture, input).rgb * 2.0 - 1.0)
             * float3(mat.normalScale, mat.normalScale, 1.0);
         n = normalize(n);
 
-        N = normalize(T * n.x + B * n.y + N * n.z);
+        N = normalize(T * n.x + B * n.y + interpolatedN * n.z);
     }
 
     if (!isFrontFace)
