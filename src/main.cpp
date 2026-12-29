@@ -1,4 +1,6 @@
 #include "DeviceAsset.hpp"
+#include "DeviceEnvironment.hpp"
+#include "Environment.hpp"
 #include "FrameClock.hpp"
 #include "GltfLoader.hpp"
 #include "ImGuiLayer.hpp"
@@ -106,6 +108,24 @@ auto main(
         ->check(CLI::ExistingFile)
         ->capture_default_str();
 
+    auto environmentName = std::string{"neutral"};
+
+    app.add_option(
+           "--environment",
+           environmentName,
+           "Environment to light the scene with")
+        ->check(CLI::IsMember({"neutral", "field", "doge2"}))
+        ->capture_default_str();
+
+    auto backgroundBlur = 0.6f;
+
+    app.add_option(
+           "--background-blur",
+           backgroundBlur,
+           "Blur of the environment behind the scene, from 0 (sharp) to 1")
+        ->check(CLI::Range(0.0f, 1.0f))
+        ->capture_default_str();
+
 #ifdef NDEBUG
     auto enableValidationLayer = false;
 #else
@@ -200,6 +220,7 @@ auto main(
         .shaderName        = shaderName,
         .maxFramesInFlight = 2,
         .viewMode          = viewMode,
+        .backgroundBlur    = backgroundBlur,
     };
 
     auto presentation = Presentation{core, window, rendererConfig.maxFramesInFlight};
@@ -237,6 +258,20 @@ auto main(
         auto uploadCmd =
             Command{core.device, vk::CommandPoolCreateFlagBits::eTransient};
         return {asset, core.device, uploadCmd, core.allocator, core.descriptorHeap};
+    }();
+
+    auto const deviceEnvironment = [&environmentName, &core] -> DeviceEnvironment {
+        auto const environmentDirectory =
+            std::filesystem::path{"environments"} / environmentName;
+
+        auto uploadCmd =
+            Command{core.device, vk::CommandPoolCreateFlagBits::eTransient};
+        return {
+            loadEnvironment(environmentDirectory),
+            core.device,
+            uploadCmd,
+            core.allocator,
+            core.descriptorHeap};
     }();
 
     auto const mappings = std::vector<KeyMapping>{
@@ -365,17 +400,6 @@ auto main(
                 instantiateScene(asset, sceneIndex, nodeAnimationStates);
             addDefaultCameraInstance(instantiatedScene, aspect);
 
-            if (instantiatedScene.lightInstances.empty()) {
-                instantiatedScene.lightInstances.push_back(
-                    LightInstance{
-                        .light =
-                            Light{
-                                .type      = Light::Type::Directional,
-                                .intensity = std::numbers::pi_v<float>},
-                        .direction = glm::normalize(glm::vec3{0.0f, -1.0f, -1.0f}),
-                    });
-            }
-
             return instantiatedScene;
         }();
 
@@ -445,7 +469,7 @@ auto main(
             ImGui::End();
         }
 
-        renderer.render(view, sceneInstance, deviceAsset);
+        renderer.render(view, sceneInstance, deviceAsset, deviceEnvironment);
 
         if (showUi) {
             renderer.recordUi(ui);

@@ -240,8 +240,6 @@ auto instantiateScene(
     return sceneInstance;
 }
 
-// Distance fit from nvpro_core2 CameraManipulator::fit (Apache-2.0):
-// https://github.com/nvpro-samples/nvpro_core2/blob/main/nvutils/camera_manipulator.cpp
 auto addDefaultCameraInstance(
     SceneInstance& sceneInstance,
     float          viewportAspect) -> void

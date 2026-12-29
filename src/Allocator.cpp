@@ -113,9 +113,10 @@ auto Allocator::uploadBuffer(
 }
 
 auto Allocator::uploadImage(
-    Command&                   cmd,
-    std::span<std::byte const> data,
-    vk::ImageCreateInfo        imageInfo) -> vma::raii::Image
+    Command&                             cmd,
+    std::span<std::byte const>           data,
+    vk::ImageCreateInfo                  imageInfo,
+    std::span<vk::BufferImageCopy const> regions) -> vma::raii::Image
 {
     auto staging = createStagingBuffer(data);
 
@@ -145,18 +146,7 @@ auto Allocator::uploadImage(
     cmd.buffer.pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(preCopyBarrier));
 
-    cmd.buffer.copyBufferToImage(
-        staging,
-        *image,
-        vk::ImageLayout::eGeneral,
-        vk::BufferImageCopy{
-            .imageSubresource =
-                vk::ImageSubresourceLayers{
-                    .aspectMask     = vk::ImageAspectFlagBits::eColor,
-                    .mipLevel       = 0,
-                    .baseArrayLayer = 0,
-                    .layerCount     = 1},
-            .imageExtent = imageInfo.extent});
+    cmd.buffer.copyBufferToImage(staging, *image, vk::ImageLayout::eGeneral, regions);
 
     return image;
 }

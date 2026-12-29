@@ -116,16 +116,19 @@ auto generateMipmaps(
     cmd.pipelineBarrier2(vk::DependencyInfo{}.setImageMemoryBarriers(finalBarriers));
 }
 
+enum class ColorSpace { Srgb, Linear };
+
 [[nodiscard]]
 auto packTextureInfoData(
     TextureInfo const&                textureInfo,
+    ColorSpace                        colorSpace,
     std::vector<DeviceTexture> const& textures) -> TextureInfoData
 {
     auto const& texture = textures[textureInfo.textureIndex];
 
-    return TextureInfoData{
-        .srgbSlot    = texture.srgbSlot,
-        .linearSlot  = texture.linearSlot,
+    return {
+        .imageSlot =
+            colorSpace == ColorSpace::Srgb ? texture.srgbSlot : texture.linearSlot,
         .samplerSlot = texture.samplerSlot,
         .texCoord    = textureInfo.texCoord,
         .transform =
@@ -174,7 +177,7 @@ auto packMaterialData(
     Material const&                   material,
     std::vector<DeviceTexture> const& textures) -> MaterialData
 {
-    return MaterialData{
+    return {
         .baseColorFactor = material.core.baseColorFactor,
         .emissiveFactor =
             material.core.emissiveFactor * material.emissiveStrength.emissiveStrength,
@@ -189,24 +192,46 @@ auto packMaterialData(
         .clearcoatFactor          = material.clearcoat.clearcoatFactor,
         .clearcoatRoughnessFactor = material.clearcoat.clearcoatRoughnessFactor,
         .specularColorFactor      = material.specular.specularColorFactor,
-        .baseColorTexture =
-            packTextureInfoData(material.core.baseColorTexture, textures),
-        .metallicRoughnessTexture =
-            packTextureInfoData(material.core.metallicRoughnessTexture, textures),
-        .normalTexture = packTextureInfoData(material.core.normalTexture, textures),
-        .occlusionTexture =
-            packTextureInfoData(material.core.occlusionTexture, textures),
-        .emissiveTexture = packTextureInfoData(material.core.emissiveTexture, textures),
-        .specularTexture =
-            packTextureInfoData(material.specular.specularTexture, textures),
-        .specularColorTexture =
-            packTextureInfoData(material.specular.specularColorTexture, textures),
-        .clearcoatTexture =
-            packTextureInfoData(material.clearcoat.clearcoatTexture, textures),
-        .clearcoatRoughnessTexture =
-            packTextureInfoData(material.clearcoat.clearcoatRoughnessTexture, textures),
-        .clearcoatNormalTexture =
-            packTextureInfoData(material.clearcoat.clearcoatNormalTexture, textures),
+        .baseColorTexture         = packTextureInfoData(
+            material.core.baseColorTexture,
+            ColorSpace::Srgb,
+            textures),
+        .metallicRoughnessTexture = packTextureInfoData(
+            material.core.metallicRoughnessTexture,
+            ColorSpace::Linear,
+            textures),
+        .normalTexture = packTextureInfoData(
+            material.core.normalTexture,
+            ColorSpace::Linear,
+            textures),
+        .occlusionTexture = packTextureInfoData(
+            material.core.occlusionTexture,
+            ColorSpace::Linear,
+            textures),
+        .emissiveTexture = packTextureInfoData(
+            material.core.emissiveTexture,
+            ColorSpace::Srgb,
+            textures),
+        .specularTexture = packTextureInfoData(
+            material.specular.specularTexture,
+            ColorSpace::Linear,
+            textures),
+        .specularColorTexture = packTextureInfoData(
+            material.specular.specularColorTexture,
+            ColorSpace::Srgb,
+            textures),
+        .clearcoatTexture = packTextureInfoData(
+            material.clearcoat.clearcoatTexture,
+            ColorSpace::Linear,
+            textures),
+        .clearcoatRoughnessTexture = packTextureInfoData(
+            material.clearcoat.clearcoatRoughnessTexture,
+            ColorSpace::Linear,
+            textures),
+        .clearcoatNormalTexture = packTextureInfoData(
+            material.clearcoat.clearcoatNormalTexture,
+            ColorSpace::Linear,
+            textures),
     };
 }
 
@@ -310,14 +335,16 @@ DeviceAsset::DeviceAsset(
                 .image            = *image,
                 .viewType         = vk::ImageViewType::e2D,
                 .format           = vk::Format::eR8G8B8A8Srgb,
-                .subresourceRange = range});
+                .subresourceRange = range},
+            vk::DescriptorType::eSampledImage);
 
         auto const linearSlot = heap.addImage(
             vk::ImageViewCreateInfo{
                 .image            = *image,
                 .viewType         = vk::ImageViewType::e2D,
                 .format           = vk::Format::eR8G8B8A8Unorm,
-                .subresourceRange = range});
+                .subresourceRange = range},
+            vk::DescriptorType::eSampledImage);
 
         auto const [samplerEntry, isNewSampler] =
             samplerSlots.try_emplace(texture.samplerInfo);

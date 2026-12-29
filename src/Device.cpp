@@ -70,7 +70,9 @@ auto Device::createDevice(
                     .fillModeNonSolid = vk::True,
                     .shaderInt64      = vk::True,
                     .shaderInt16      = vk::True}},
-        vk::PhysicalDeviceVulkan11Features{.storageBuffer16BitAccess = vk::True},
+        vk::PhysicalDeviceVulkan11Features{
+            .storageBuffer16BitAccess = vk::True,
+            .shaderDrawParameters     = vk::True},
         vk::PhysicalDeviceVulkan12Features{
             .scalarBlockLayout   = vk::True,
             .timelineSemaphore   = vk::True,

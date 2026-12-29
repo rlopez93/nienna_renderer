@@ -80,7 +80,9 @@ DescriptorHeap::DescriptorHeap(
             .alignment         = properties.samplerHeapAlignment});
 }
 
-auto DescriptorHeap::addImage(vk::ImageViewCreateInfo const& view) -> std::uint32_t
+auto DescriptorHeap::addImage(
+    vk::ImageViewCreateInfo const& view,
+    vk::DescriptorType             type) -> std::uint32_t
 {
     auto const slot = takeSlot(resources);
 
@@ -88,7 +90,7 @@ auto DescriptorHeap::addImage(vk::ImageViewCreateInfo const& view) -> std::uint3
         vk::ImageDescriptorInfoEXT{.pView = &view, .layout = vk::ImageLayout::eGeneral};
 
     auto const resourceInfo = vk::ResourceDescriptorInfoEXT{
-        .type = vk::DescriptorType::eSampledImage,
+        .type = type,
         .data = vk::ResourceDescriptorDataEXT{.pImage = &imageInfo}};
 
     auto descriptor = std::views::repeat(std::byte{0}, resources.descriptorSize)

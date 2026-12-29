@@ -25,7 +25,9 @@ struct DescriptorHeap {
         Allocator const&      allocator);
 
     [[nodiscard]]
-    auto addImage(vk::ImageViewCreateInfo const& view) -> std::uint32_t;
+    auto addImage(
+        vk::ImageViewCreateInfo const& view,
+        vk::DescriptorType             type) -> std::uint32_t;
 
     [[nodiscard]]
     auto addSampler(vk::SamplerCreateInfo const& sampler) -> std::uint32_t;

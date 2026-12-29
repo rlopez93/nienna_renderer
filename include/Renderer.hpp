@@ -8,6 +8,7 @@
 
 #include <tracy/TracyVulkan.hpp>
 
+#include "BrdfTable.hpp"
 #include "Command.hpp"
 #include "DepthTarget.hpp"
 #include "FrameGeometry.hpp"
@@ -20,6 +21,7 @@
 #include "ViewMode.hpp"
 
 struct DeviceAsset;
+struct DeviceEnvironment;
 struct ImGuiLayer;
 struct Presentation;
 struct RenderCore;
@@ -39,9 +41,10 @@ struct Renderer {
     auto beginFrame() -> bool;
 
     auto render(
-        View const&          view,
-        SceneInstance const& sceneInstance,
-        DeviceAsset const&   deviceAsset) -> void;
+        View const&              view,
+        SceneInstance const&     sceneInstance,
+        DeviceAsset const&       deviceAsset,
+        DeviceEnvironment const& deviceEnvironment) -> void;
 
     auto recordUi(ImGuiLayer& ui) -> void;
 
@@ -110,9 +113,14 @@ struct Renderer {
 
     ViewMode viewMode = ViewMode::Shaded;
 
+    float backgroundBlur = 0.0f;
+
     FrameGeometry frameGeometry;
 
+    BrdfTable brdfTable;
+
     Shaders     shaders;
+    Shaders     backgroundShaders;
     DepthTarget depth;
 
     auto frame() -> FrameResources&;

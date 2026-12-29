@@ -1,4 +1,5 @@
 #include "ShaderInterfaceTypes.hpp"
+#include "common.slang"
 
 // Vertex input must match Renderer::render() attribute locations:
 // 0: position (float3)
@@ -36,40 +37,24 @@ struct PSOutput
 [[vk::push_constant]]
 ConstantBuffer<PushData> g_pc;
 
-static const float kPi = 3.14159265358979323846;
-
-static float2 selectUv(VSOutput v, TextureInfoData info)
+static float2 transformUv(TextureTransformData transform, float2 uv)
 {
-    float2 uv = v.uvs[info.texCoord];
-    float2 p  = info.transform.scale * uv;
-    float  c  = cos(info.transform.rotation);
-    float  s  = sin(info.transform.rotation);
+    float2 p = transform.scale * uv;
+    float  c = cos(transform.rotation);
+    float  s = sin(transform.rotation);
 
-    return float2(c * p.x + s * p.y, c * p.y - s * p.x) + info.transform.offset;
+    return float2(c * p.x + s * p.y, c * p.y - s * p.x) + transform.offset;
 }
 
-static float4 sampleSrgb(TextureInfoData info, VSOutput v)
+static float4 sampleTexture(TextureInfoData info, float2 uvs[2])
 {
-    Texture2D<float4> image   = ResourceDescriptorHeap[info.srgbSlot];
+    Texture2D<float4> image   = ResourceDescriptorHeap[info.imageSlot];
     SamplerState      sampler = SamplerDescriptorHeap[info.samplerSlot];
 
-    return image.Sample(sampler, selectUv(v, info));
+    return image.Sample(sampler, transformUv(info.transform, uvs[info.texCoord]));
 }
 
-static float4 sampleLinear(TextureInfoData info, VSOutput v)
-{
-    Texture2D<float4> image   = ResourceDescriptorHeap[info.linearSlot];
-    SamplerState      sampler = SamplerDescriptorHeap[info.samplerSlot];
-
-    return image.Sample(sampler, selectUv(v, info));
-}
-
-static float heaviside(float x)
-{
-    return x > 0.0 ? 1.0 : 0.0;
-}
-
-static float D(float alpha, float NdotH)
+static float distributionGgx(float alpha, float NdotH)
 {
     float alpha2 = alpha * alpha;
     float f      = NdotH * NdotH * (alpha2 - 1.0) + 1.0;
@@ -77,16 +62,44 @@ static float D(float alpha, float NdotH)
     return alpha2 * heaviside(NdotH) / (kPi * f * f);
 }
 
-static float Vis(float alpha, float NdotL, float NdotV, float HdotL, float HdotV)
+static float3 splitSum(float3 f0, float3 f90, float2 AB)
 {
-    float alpha2 = alpha * alpha;
+    return f0 * AB.x + f90 * AB.y;
+}
 
-    float denominator =
-        2.0
-        * (NdotV * sqrt(alpha2 + (1.0 - alpha2) * NdotL * NdotL)
-           + NdotL * sqrt(alpha2 + (1.0 - alpha2) * NdotV * NdotV));
+static float3 mapNormalMikkTSpace(VSOutput v, MaterialData mat)
+{
+    float3 N = v.normal;
+    float3 T = v.tangent.xyz;
+    float3 B = cross(N, T) * v.tangent.w;
 
-    return heaviside(HdotL) * heaviside(HdotV) / denominator;
+    float3 n =
+        (sampleTexture(mat.normalTexture, v.uvs).rgb * 2.0 - 1.0)
+        * float3(mat.normalScale, mat.normalScale, 1.0);
+    n = normalize(n);
+
+    return normalize(T * n.x + B * n.y + N * n.z);
+}
+
+static float rangeAttenuation(float distance, float range)
+{
+    float attenuation = 1.0 / (distance * distance);
+
+    if (!isinf(range))
+    {
+        attenuation *= max(min(1.0 - pow(distance / range, 4.0), 1.0), 0.0);
+    }
+
+    return attenuation;
+}
+
+static float spotAttenuation(LightInstanceData light, float3 L)
+{
+    float cosAngleToSpotAxis = dot(light.direction, -L);
+    float angularAttenuation =
+        saturate(cosAngleToSpotAxis * light.lightAngleScale + light.lightAngleOffset);
+
+    return angularAttenuation * angularAttenuation;
 }
 
 [shader("vertex")]
@@ -135,17 +148,7 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
 
     if ((mat.flags & kMaterialFlagNormalTexture) != 0u)
     {
-        float3 interpolatedN = input.normal;
-
-        float3 T = input.tangent.xyz;
-        float3 B = cross(interpolatedN, T) * input.tangent.w;
-
-        float3 n =
-            (sampleLinear(mat.normalTexture, input).rgb * 2.0 - 1.0)
-            * float3(mat.normalScale, mat.normalScale, 1.0);
-        n = normalize(n);
-
-        N = normalize(T * n.x + B * n.y + interpolatedN * n.z);
+        N = mapNormalMikkTSpace(input, mat);
     }
 
     if (!isFrontFace)
@@ -181,7 +184,7 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
 
     float4 baseColor =
         input.color
-        * sampleSrgb(mat.baseColorTexture, input)
+        * sampleTexture(mat.baseColorTexture, input.uvs)
         * mat.baseColorFactor;
 
     if ((mat.flags & kMaterialFlagAlphaMask) != 0u && baseColor.a < mat.alphaCutoff)
@@ -193,16 +196,17 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
         ((mat.flags & kMaterialFlagAlphaBlend) != 0u) ? baseColor.a : 1.0;
 
     float4 metallicRoughness =
-        sampleLinear(mat.metallicRoughnessTexture, input);
+        sampleTexture(mat.metallicRoughnessTexture, input.uvs);
 
     float metallic  = mat.metallicFactor * metallicRoughness.b;
     float roughness = mat.roughnessFactor * metallicRoughness.g;
 
     float3 emissive =
-        mat.emissiveFactor * sampleSrgb(mat.emissiveTexture, input).rgb;
+        mat.emissiveFactor * sampleTexture(mat.emissiveTexture, input.uvs).rgb;
 
     float occlusion =
-        1.0 + mat.occlusionStrength * (sampleLinear(mat.occlusionTexture, input).r - 1.0);
+        1.0
+        + mat.occlusionStrength * (sampleTexture(mat.occlusionTexture, input.uvs).r - 1.0);
 
     if (g_pc.viewMode == ViewMode::Metallic)
     {
@@ -238,10 +242,11 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
 
     float alphaRoughness = roughness * roughness;
 
-    float specular = mat.specularFactor * sampleLinear(mat.specularTexture, input).a;
+    float specular =
+        mat.specularFactor * sampleTexture(mat.specularTexture, input.uvs).a;
 
     float3 specularColor =
-        mat.specularColorFactor * sampleSrgb(mat.specularColorTexture, input).rgb;
+        mat.specularColorFactor * sampleTexture(mat.specularColorTexture, input.uvs).rgb;
 
     float iorRatio = (mat.ior - 1.0) / (mat.ior + 1.0);
 
@@ -269,25 +274,14 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
 
             L = toLight / distanceToLight;
 
-            float rangeAttenuation = 1.0 / (distanceToLight * distanceToLight);
-
-            if (!isinf(lightInstanceData.range))
-            {
-                rangeAttenuation *=
-                    max(min(1.0 - pow(distanceToLight / lightInstanceData.range, 4.0), 1.0), 0.0);
-            }
-
             lightRadiance =
-                lightInstanceData.color * lightInstanceData.intensity * rangeAttenuation;
+                lightInstanceData.color
+                * lightInstanceData.intensity
+                * rangeAttenuation(distanceToLight, lightInstanceData.range);
 
             if (lightInstanceData.type == LightType::Spot)
             {
-                float cosAngleToSpotAxis = dot(lightInstanceData.direction, -L);
-                float angularAttenuation = saturate(
-                    cosAngleToSpotAxis * lightInstanceData.lightAngleScale
-                    + lightInstanceData.lightAngleOffset);
-
-                lightRadiance *= angularAttenuation * angularAttenuation;
+                lightRadiance *= spotAttenuation(lightInstanceData, L);
             }
         }
 
@@ -308,10 +302,11 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
             if (alphaRoughness > 0.0)
             {
                 specular_brdf =
-                    Vis(alphaRoughness, NdotL, NdotV, HdotL, HdotV) * D(alphaRoughness, NdotH);
+                    visibilitySmithGgx(alphaRoughness, NdotL, NdotV, HdotL, HdotV)
+                    * distributionGgx(alphaRoughness, NdotH);
             }
 
-            float fresnel_w = pow(1.0 - VdotH, 5.0);
+            float fresnel_w = fresnelSchlickWeight(VdotH);
 
             float3 diffuse_brdf = (1.0 / kPi) * baseColor.rgb;
 
@@ -332,14 +327,27 @@ PSOutput fragmentMain(VSOutput input, bool isFrontFace : SV_IsFrontFace) : SV_TA
         }
     }
 
-    float3 ambient =
-        frame.ambientColor
-        * frame.ambientIntensity
-        * baseColor.rgb
-        * (1.0 - metallic)
-        * occlusion;
+    TextureCube<float4> diffuseCube  = ResourceDescriptorHeap[frame.environmentDiffuseImageSlot];
+    TextureCube<float4> specularCube = ResourceDescriptorHeap[frame.environmentSpecularImageSlot];
+    Texture2D<float4>   brdfTable    = ResourceDescriptorHeap[frame.brdfTableImageSlot];
+    SamplerState        sampler      = SamplerDescriptorHeap[frame.environmentSamplerSlot];
 
-    output.color = float4((color + ambient + emissive) * frame.exposure, alpha);
+    float  NdotV = saturate(dot(N, V));
+    float3 R     = reflect(-V, N);
+    float  mip   = roughness * float(frame.environmentMipCount - 1u);
+
+    float3 diffuseLight  = diffuseCube.SampleLevel(sampler, N, 0.0).rgb;
+    float3 specularLight = specularCube.SampleLevel(sampler, R, mip).rgb;
+    float2 AB            = brdfTable.SampleLevel(sampler, float2(NdotV, roughness), 0.0).rg;
+
+    float3 metal             = specularLight * splitSum(baseColor.rgb, float3(1.0), AB);
+    float3 dielectricFresnel = splitSum(dielectric_f0, float3(specular), AB);
+    float3 dielectric        = lerp(diffuseLight * baseColor.rgb, specularLight, dielectricFresnel);
+
+    float3 environment = lerp(dielectric, metal, metallic) * occlusion;
+
+    output.color =
+        float4(toneMapPbrNeutral((color + environment + emissive) * frame.exposure), alpha);
     return output;
 }
 

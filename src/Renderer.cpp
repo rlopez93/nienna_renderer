@@ -1,5 +1,6 @@
 #include "Renderer.hpp"
 #include "DeviceAsset.hpp"
+#include "DeviceEnvironment.hpp"
 #include "ImGuiLayer.hpp"
 #include "Presentation.hpp"
 #include "RenderCore.hpp"
@@ -149,13 +150,20 @@ Renderer::Renderer(
                    | std::ranges::to<std::vector>();
           }()},
       viewMode{config.viewMode},
+      backgroundBlur{config.backgroundBlur},
       frameGeometry{
           core_,
           config.shaderDirectory,
           config.maxFramesInFlight},
+      brdfTable{
+          core_,
+          config.shaderDirectory},
       shaders{createShaders(
           core.device.handle,
-          config.shaderDirectory / (config.shaderName + std::string(".spv")))}
+          config.shaderDirectory / (config.shaderName + std::string(".spv")))},
+      backgroundShaders{createShaders(
+          core.device.handle,
+          config.shaderDirectory / "background.slang.spv")}
 {
     depth.recreate(
         core.device,
@@ -208,9 +216,10 @@ try {
 }
 
 auto Renderer::render(
-    View const&          view,
-    SceneInstance const& sceneInstance,
-    DeviceAsset const&   deviceAsset) -> void
+    View const&              view,
+    SceneInstance const&     sceneInstance,
+    DeviceAsset const&       deviceAsset,
+    DeviceEnvironment const& deviceEnvironment) -> void
 {
     ZoneScoped;
 
@@ -219,9 +228,7 @@ auto Renderer::render(
     auto const label = DebugLabel{frame().cmd(), "Scene pass"};
     TracyVkZone(tracyContext.get(), *frame().cmd(), "Scene pass");
 
-    constexpr auto kAmbientColor     = glm::vec3{1.0f, 1.0f, 1.0f};
-    constexpr auto kAmbientIntensity = 0.2f;
-    constexpr auto kExposure         = 1.0f;
+    constexpr auto kExposure = 1.0f;
 
     auto const viewportAspect =
         static_cast<float>(presentation.swapchain.extent().width)
@@ -277,14 +284,23 @@ auto Renderer::render(
 
     auto const lightInstancesAddress = frame().lightInstances.write(lightInstances);
 
+    auto const backgroundView =
+        View{.projection = view.projection, .rotation = view.rotation};
+
     auto const frameUniforms = FrameUniforms{
         .lightInstances       = lightInstancesAddress,
         .viewProjectionMatrix = makeViewProjectionMatrix(view, viewportAspect),
-        .viewPosition         = view.translation,
-        .ambientColor         = kAmbientColor,
-        .ambientIntensity     = kAmbientIntensity,
-        .exposure             = kExposure,
-        .lightCount           = static_cast<std::uint32_t>(lightInstances.size()),
+        .backgroundViewProjectionMatrix =
+            makeViewProjectionMatrix(backgroundView, viewportAspect),
+        .viewPosition   = view.translation,
+        .exposure       = kExposure,
+        .backgroundBlur = backgroundBlur,
+        .lightCount     = static_cast<std::uint32_t>(lightInstances.size()),
+        .environmentSpecularImageSlot = deviceEnvironment.specular.imageSlot,
+        .environmentDiffuseImageSlot  = deviceEnvironment.diffuse.imageSlot,
+        .environmentSamplerSlot       = deviceEnvironment.specular.samplerSlot,
+        .environmentMipCount          = deviceEnvironment.specular.mipCount,
+        .brdfTableImageSlot           = brdfTable.imageSlot,
     };
 
     auto const frameUniformsAddress =
@@ -373,16 +389,7 @@ auto Renderer::render(
 
     core.descriptorHeap.bind(frame().cmd());
 
-    frame().cmd().bindShadersEXT(
-        std::array{
-            vk::ShaderStageFlagBits::eVertex,
-            vk::ShaderStageFlagBits::eFragment},
-        std::array{*shaders.vertex, *shaders.fragment});
-
     frame().cmd().setRasterizerDiscardEnable(vk::False);
-    frame().cmd().setPolygonModeEXT(
-        viewMode == ViewMode::Wireframe ? vk::PolygonMode::eLine
-                                        : vk::PolygonMode::eFill);
     frame().cmd().setLineWidth(1.0f);
     frame().cmd().setDepthBiasEnable(vk::False);
     frame().cmd().setRasterizationSamplesEXT(vk::SampleCountFlagBits::e1);
@@ -436,8 +443,6 @@ auto Renderer::render(
             .offset   = static_cast<std::uint32_t>(offsetof(VertexData, color))},
     };
 
-    frame().cmd().setVertexInputEXT(vertexBinding, vertexAttributes);
-
     frame().cmd().setColorBlendEquationEXT(
         0,
         vk::ColorBlendEquationEXT{
@@ -460,6 +465,34 @@ auto Renderer::render(
         .viewMode      = viewMode};
 
     frame().cmd().setColorBlendEnableEXT(0, vk::False);
+
+    frame().cmd().bindShadersEXT(
+        std::array{
+            vk::ShaderStageFlagBits::eVertex,
+            vk::ShaderStageFlagBits::eFragment},
+        std::array{*backgroundShaders.vertex, *backgroundShaders.fragment});
+    frame().cmd().setVertexInputEXT({}, {});
+    frame().cmd().setPolygonModeEXT(vk::PolygonMode::eFill);
+    frame().cmd().setCullMode(vk::CullModeFlagBits::eNone);
+    frame().cmd().setFrontFace(vk::FrontFace::eCounterClockwise);
+    frame().cmd().setDepthWriteEnable(vk::False);
+    frame().cmd().pushDataEXT(
+        vk::PushDataInfoEXT{
+            .offset = 0u,
+            .data   = vk::HostAddressRangeConstEXT{
+                .address = &pushData,
+                .size    = sizeof(PushData)}});
+    frame().cmd().draw(kBackgroundVertexCount, 1u, 0u, 0u);
+
+    frame().cmd().bindShadersEXT(
+        std::array{
+            vk::ShaderStageFlagBits::eVertex,
+            vk::ShaderStageFlagBits::eFragment},
+        std::array{*shaders.vertex, *shaders.fragment});
+    frame().cmd().setVertexInputEXT(vertexBinding, vertexAttributes);
+    frame().cmd().setPolygonModeEXT(
+        viewMode == ViewMode::Wireframe ? vk::PolygonMode::eLine
+                                        : vk::PolygonMode::eFill);
     frame().cmd().setDepthWriteEnable(vk::True);
 
     for (auto const& renderDraw : renderDrawLists.opaque) {

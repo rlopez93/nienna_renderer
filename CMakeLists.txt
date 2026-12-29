@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(nienna LANGUAGES CXX)
+project(nienna LANGUAGES C CXX)
 
 if(NOT DEFINED ENV{VULKAN_SDK})
     message(FATAL_ERROR "VULKAN_SDK is not set; source the Vulkan SDK's setup-env.sh first")
@@ -10,9 +10,14 @@ find_package(slang REQUIRED)
 find_package(SDL3 REQUIRED)
 find_package(fmt REQUIRED)
 find_package(glm REQUIRED)
+
+# KTX-Software caches this as ON, which would make fastgltf shared from the second configure
+set(BUILD_SHARED_LIBS OFF)
+
 add_subdirectory(third_party/fastgltf SYSTEM)
 add_subdirectory(third_party/CLI11 SYSTEM)
 add_subdirectory(third_party/meshoptimizer SYSTEM)
+add_subdirectory(third_party/KTX-Software/lib ktx SYSTEM)
 
 option(TRACY_ENABLE "" OFF)
 option(TRACY_ON_DEMAND "" ON)
@@ -24,11 +29,14 @@ add_executable(nienna
     src/AABB.cpp
     src/Allocator.cpp
     src/Animation.cpp
+    src/BrdfTable.cpp
     src/Command.cpp
     src/DescriptorHeap.cpp
     src/DepthTarget.cpp
     src/Device.cpp
+    src/DeviceEnvironment.cpp
     src/DynamicBuffer.cpp
+    src/Environment.cpp
     src/FrameClock.cpp
     src/FrameGeometry.cpp
     src/FrameRing.cpp
@@ -123,12 +131,15 @@ target_link_libraries(nienna PRIVATE
     meshoptimizer
     Tracy::TracyClient
     glm::glm
+    ktx
 )
 
 set(SHADER_SOURCES
     shaders/shader.slang
     shaders/mesh_basepass.slang
     shaders/morph_skin.slang
+    shaders/background.slang
+    shaders/brdf_table.slang
 )
 list(TRANSFORM SHADER_SOURCES PREPEND ${CMAKE_SOURCE_DIR}/)
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")

@@ -60,7 +60,35 @@ struct Allocator {
         std::vector<T> const& vectorData,
         vk::ImageCreateInfo   imageInfo) -> vma::raii::Image
     {
-        return uploadImage(cmd, std::as_bytes(std::span{vectorData}), imageInfo);
+        auto const region = vk::BufferImageCopy{
+            .imageSubresource =
+                vk::ImageSubresourceLayers{
+                    .aspectMask     = vk::ImageAspectFlagBits::eColor,
+                    .mipLevel       = 0,
+                    .baseArrayLayer = 0,
+                    .layerCount     = 1},
+            .imageExtent = imageInfo.extent};
+
+        return createImageAndUploadRegions(
+            cmd,
+            vectorData,
+            imageInfo,
+            std::span{&region, 1uz});
+    }
+
+    template <typename T>
+    [[nodiscard]]
+    auto createImageAndUploadRegions(
+        Command&                             cmd,
+        std::vector<T> const&                vectorData,
+        vk::ImageCreateInfo                  imageInfo,
+        std::span<vk::BufferImageCopy const> regions) -> vma::raii::Image
+    {
+        return uploadImage(
+            cmd,
+            std::as_bytes(std::span{vectorData}),
+            imageInfo,
+            regions);
     }
 
     void freeStagingBuffers();
@@ -74,9 +102,10 @@ struct Allocator {
         vk::BufferUsageFlags2      usageFlags) -> vma::raii::Buffer;
 
     auto uploadImage(
-        Command&                   cmd,
-        std::span<std::byte const> data,
-        vk::ImageCreateInfo        imageInfo) -> vma::raii::Image;
+        Command&                             cmd,
+        std::span<std::byte const>           data,
+        vk::ImageCreateInfo                  imageInfo,
+        std::span<vk::BufferImageCopy const> regions) -> vma::raii::Image;
 
     vma::raii::Allocator           allocator;
     std::vector<vma::raii::Buffer> stagingBuffers;

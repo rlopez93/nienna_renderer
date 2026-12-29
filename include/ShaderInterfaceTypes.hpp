@@ -69,6 +69,9 @@ NIENNA_CONST u32 kTexFlatNormals = 2u;
 
 NIENNA_CONST u32 kDefaultTextureCount = 3u;
 
+NIENNA_CONST u32 kBackgroundVertexCount = 36u;
+NIENNA_CONST u32 kBrdfTableSize         = 1024u;
+
 struct VertexData {
     vec3    position NIENNA_INIT(0.0f);
     vec3    normal   NIENNA_INIT(0.0f);
@@ -95,14 +98,19 @@ struct LightInstanceData {
 };
 
 struct FrameUniforms {
-    DevicePointer<LightInstanceData> lightInstances       NIENNA_INIT(0u);
-    mat4                             viewProjectionMatrix NIENNA_INIT(1.0f);
-    vec3                             viewPosition         NIENNA_INIT(0.0f, 0.0f, 0.0f);
-    vec3                             ambientColor         NIENNA_INIT(1.0f, 1.0f, 1.0f);
-    float                            ambientIntensity     NIENNA_INIT(1.0f);
-    float                            exposure             NIENNA_INIT(1.0f);
-    u32                              lightCount           NIENNA_INIT(0u);
-    u32                              pad                  NIENNA_INIT(0u);
+    DevicePointer<LightInstanceData> lightInstances                 NIENNA_INIT(0u);
+    mat4                             viewProjectionMatrix           NIENNA_INIT(1.0f);
+    mat4                             backgroundViewProjectionMatrix NIENNA_INIT(1.0f);
+    vec3                             viewPosition                   NIENNA_INIT(0.0f, 0.0f, 0.0f);
+    float                            exposure                       NIENNA_INIT(1.0f);
+    float                            backgroundBlur                 NIENNA_INIT(0.0f);
+    u32                              lightCount                     NIENNA_INIT(0u);
+    u32                              environmentSpecularImageSlot   NIENNA_INIT(0u);
+    u32                              environmentDiffuseImageSlot    NIENNA_INIT(0u);
+    u32                              environmentSamplerSlot         NIENNA_INIT(0u);
+    u32                              environmentMipCount            NIENNA_INIT(0u);
+    u32                              brdfTableImageSlot             NIENNA_INIT(0u);
+    u32                              pad                            NIENNA_INIT(0u);
 };
 
 struct MeshInstanceData {
@@ -119,8 +127,7 @@ struct TextureTransformData {
 };
 
 struct TextureInfoData {
-    u32 srgbSlot    NIENNA_INIT(0u);
-    u32 linearSlot  NIENNA_INIT(0u);
+    u32 imageSlot   NIENNA_INIT(0u);
     u32 samplerSlot NIENNA_INIT(0u);
     u32 texCoord    NIENNA_INIT(0u);
 
@@ -188,6 +195,10 @@ struct MorphSkinPushData {
     u32                       targetCount      NIENNA_INIT(0u);
     u32                       jointCount       NIENNA_INIT(0u);
     u32                       pad              NIENNA_INIT(0u);
+};
+
+struct BrdfTablePushData {
+    u32 imageSlot NIENNA_INIT(0u);
 };
 
 #if !defined(__SLANG__)
