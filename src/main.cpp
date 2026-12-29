@@ -29,6 +29,7 @@
 #include <limits>
 #include <numbers>
 #include <optional>
+#include <ranges>
 #include <string_view>
 #include <tuple>
 
@@ -180,7 +181,7 @@ auto main(
                 VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME,
                 VK_KHR_SURFACE_MAINTENANCE_1_EXTENSION_NAME});
 
-        return RenderCore{instanceExtensions, deviceExtensions, enableValidationLayer};
+        return {instanceExtensions, deviceExtensions, enableValidationLayer};
     }();
 
     // The shaders compiled with this binary's preset, relative to the repo root.
@@ -340,18 +341,17 @@ auto main(
             [&asset, animationTime, sceneIndex, aspect] -> SceneInstance {
             ZoneScopedN("update");
 
-            auto nodeAnimationStates = std::vector<NodeAnimationState>{};
-            nodeAnimationStates.reserve(asset.nodes.size());
-
-            for (auto const& node : asset.nodes) {
-                nodeAnimationStates.push_back(
-                    NodeAnimationState{
-                        .translation = node.translation,
-                        .rotation    = node.rotation,
-                        .scale       = node.scale,
-                        .weights     = node.weights,
-                    });
-            }
+            auto nodeAnimationStates =
+                asset.nodes
+                | std::views::transform([](Node const& node) -> NodeAnimationState {
+                      return {
+                          .translation = node.translation,
+                          .rotation    = node.rotation,
+                          .scale       = node.scale,
+                          .weights     = node.weights,
+                      };
+                  })
+                | std::ranges::to<std::vector>();
 
             for (auto const& animation : asset.animations) {
                 auto const looped = animation.duration > 0.0f
