@@ -13,7 +13,6 @@ auto createAllocator(
     PhysicalDevice& physicalDevice,
     Device&         device) -> vma::raii::Allocator
 {
-    // #TODO : VK_EXT_memory_priority ? VMA_ALLOCATOR_CREATE_EXT_MEMORY_PRIORITY_BIT
     return vma::raii::Allocator{
         instance.handle,
         device.handle,
@@ -151,12 +150,7 @@ auto Allocator::uploadImage(
     return image;
 }
 
-/*--
- * The staging buffers are buffers that are used to transfer data from the CPU to
-the GPU.
- * They cannot be freed until the data is transferred. So the command buffer must be
-completed, then the staging buffer can be cleared.
--*/
+// Cannot be freed until data is transferred and command buffer is completed
 void Allocator::freeStagingBuffers()
 {
     stagingBuffers.clear();

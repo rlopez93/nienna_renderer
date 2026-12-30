@@ -3,7 +3,7 @@
 
 // clang-format off
 
-// This header is shared between C++ and Slang: #included by shaders/mesh_basepass.slang.
+// This header is shared between C++ and Slang
 
 // Scalar layout on both sides: no implicit padding (a compile error) and no bool.
 

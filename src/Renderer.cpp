@@ -551,7 +551,6 @@ auto Renderer::recordUi(ImGuiLayer& ui) -> void
     auto const label = DebugLabel{frame().cmd(), "UI pass"};
     TracyVkZone(tracyContext.get(), *frame().cmd(), "UI pass");
 
-    // No implicit ordering between render passes (spec: note under vkCmdEndRendering)
     auto const uiPassBarrier = vk::ImageMemoryBarrier2{
         .srcStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
         .srcAccessMask       = vk::AccessFlagBits2::eColorAttachmentWrite,

@@ -12,8 +12,6 @@ struct Instance {
         std::vector<char const*> const& requiredExtensions,
         bool                            enableValidationLayer);
 
-    // Precondition of Instance(true); without it, vkCreateInstance fails with
-    // VK_ERROR_LAYER_NOT_PRESENT.
     static auto isValidationLayerAvailable() -> bool;
 
     static auto createInstance(

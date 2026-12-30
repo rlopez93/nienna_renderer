@@ -127,10 +127,6 @@ auto Instance::createInstance(
     auto instanceExtensions = requiredExtensions;
     instanceExtensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
 
-    // for (auto instanceExtension : instanceExtensions) {
-    //     fmt::println(stderr, "{}", std::string{instanceExtension});
-    // }
-
     auto availableExtensions =
         context.enumerateInstanceExtensionProperties()
         | std::views::transform(
