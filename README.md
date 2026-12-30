@@ -15,9 +15,11 @@ WIP C++26 real-time 3D renderer and glTF 2.0 viewer targeting Vulkan 1.4
 Assets from KhronosGroup/glTF-Sample-Assets:
 <img width="800" height="600" alt="Damaged Helmet lit by the field environment" src="https://github.com/user-attachments/assets/ce092bf5-f467-418d-a6c8-e0d54091882d" />
 <img width="800" height="600" alt="Toy Car lit by the doge2 environment" src="https://github.com/user-attachments/assets/18b7fa98-739d-4711-b844-00808e790be3" />
-<img width="800" height="600" alt="Duck, shaded" src="https://github.com/user-attachments/assets/e6c2b55b-7985-4df0-b3ae-1360239aa163" />
-<img width="800" height="600" alt="Duck, normals view" src="https://github.com/user-attachments/assets/3fa8f838-234f-4e48-8e9c-781ff6fcc8e0" />
-<img width="800" height="600" alt="Duck, wireframe view" src="https://github.com/user-attachments/assets/553264a6-f45a-4761-85fb-08594ab3feed" />
+
+<img width="260" height="195" alt="Duck, shaded" src="https://github.com/user-attachments/assets/e6c2b55b-7985-4df0-b3ae-1360239aa163" />
+<img width="260" height="195" alt="Duck, normals view" src="https://github.com/user-attachments/assets/3fa8f838-234f-4e48-8e9c-781ff6fcc8e0" />
+<img width="260" height="195" alt="Duck, wireframe view" src="https://github.com/user-attachments/assets/553264a6-f45a-4761-85fb-08594ab3feed" />
+
 <img width="800" height="600" alt="Cesium Man walking, a skinned mesh animation" src="https://github.com/user-attachments/assets/9e35f874-99cd-42da-9dbe-e450d1821bca" />
 
 ## Algorithms
