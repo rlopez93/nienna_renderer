@@ -13,7 +13,8 @@ WIP C++26 real-time 3D renderer and glTF 2.0 viewer targeting Vulkan 1.4
 ## Rendered with Nienna
 
 Assets from KhronosGroup/glTF-Sample-Assets:
-<img width="800" height="600" alt="Damaged Helmet lit by the field environment" src="https://github.com/user-attachments/assets/ce092bf5-f467-418d-a6c8-e0d54091882d" />
+<img width="800" height="600" alt="Damaged helmet lit by the field environment" src="https://github.com/user-attachments/assets/388fe432-b327-4e49-a41f-0536e43e1ce2" />
+
 <img width="800" height="600" alt="Toy Car lit by the doge2 environment" src="https://github.com/user-attachments/assets/18b7fa98-739d-4711-b844-00808e790be3" />
 
 <img width="260" height="195" alt="Duck, shaded" src="https://github.com/user-attachments/assets/e6c2b55b-7985-4df0-b3ae-1360239aa163" />
