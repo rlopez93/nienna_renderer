@@ -1,5 +1,6 @@
 #include "DepthTarget.hpp"
 
+#include "Allocator.hpp"
 #include "Device.hpp"
 
 namespace
@@ -15,25 +16,13 @@ auto depthAspectMask(vk::Format fmt) -> vk::ImageAspectFlags
     return vk::ImageAspectFlagBits::eDepth;
 }
 
-[[nodiscard]]
-auto createImage(
-    vma::raii::Allocator const& allocator,
-    vk::ImageCreateInfo const&  info) -> vma::raii::Image
-{
-    return allocator.createImage(
-        info,
-        vma::AllocationCreateInfo{
-            .flags = vma::AllocationCreateFlagBits::eDedicatedMemory,
-            .usage = vma::MemoryUsage::eAuto});
-}
-
 } // namespace
 
 auto DepthTarget::recreate(
-    Device&                     device,
-    vma::raii::Allocator const& allocator,
-    vk::Extent2D                extent,
-    vk::Format                  depthFormat) -> void
+    Device&          device,
+    Allocator const& allocator,
+    vk::Extent2D     extent,
+    vk::Format       depthFormat) -> void
 {
     format = depthFormat;
 
@@ -48,7 +37,8 @@ auto DepthTarget::recreate(
         .tiling      = vk::ImageTiling::eOptimal,
         .usage       = vk::ImageUsageFlagBits::eDepthStencilAttachment};
 
-    image = createImage(allocator, info);
+    image =
+        allocator.createImage(info, vma::AllocationCreateFlagBits::eDedicatedMemory);
 
     view = device.handle.createImageView(
         vk::ImageViewCreateInfo{

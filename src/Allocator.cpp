@@ -67,12 +67,13 @@ auto Allocator::createAlignedBuffer(
         alignment);
 }
 
-auto Allocator::createImage(vk::ImageCreateInfo const& imageInfo) const
-    -> vma::raii::Image
+auto Allocator::createImage(
+    vk::ImageCreateInfo const& imageInfo,
+    vma::AllocationCreateFlags flags) const -> vma::raii::Image
 {
     return allocator.createImage(
         imageInfo,
-        vma::AllocationCreateInfo{.usage = vma::MemoryUsage::eAuto});
+        vma::AllocationCreateInfo{.flags = flags, .usage = vma::MemoryUsage::eAuto});
 }
 
 auto Allocator::createStagingBuffer(std::span<std::byte const> data) -> vk::Buffer
@@ -121,7 +122,7 @@ auto Allocator::uploadImage(
 
     imageInfo.usage |= vk::ImageUsageFlagBits::eTransferDst;
 
-    auto image = createImage(imageInfo);
+    auto image = createImage(imageInfo, vma::AllocationCreateFlags{});
 
     vk::ImageSubresourceRange range{
         .aspectMask     = vk::ImageAspectFlagBits::eColor,

@@ -35,8 +35,9 @@ BrdfTable::BrdfTable(
               .arrayLayers = 1u,
               .samples     = vk::SampleCountFlagBits::e1,
               .tiling      = vk::ImageTiling::eOptimal,
-              .usage       = vk::ImageUsageFlagBits::eStorage
-                           | vk::ImageUsageFlagBits::eSampled})},
+              .usage =
+                  vk::ImageUsageFlagBits::eStorage | vk::ImageUsageFlagBits::eSampled},
+          vma::AllocationCreateFlags{})},
       imageSlot{core.descriptorHeap.addImage(
           vk::ImageViewCreateInfo{
               .image            = *image,

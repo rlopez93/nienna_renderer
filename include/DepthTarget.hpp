@@ -4,6 +4,7 @@
 
 #include "vma.hpp"
 
+struct Allocator;
 struct Device;
 
 struct DepthTarget {
@@ -12,10 +13,10 @@ struct DepthTarget {
     vk::raii::ImageView view   = nullptr;
 
     auto recreate(
-        Device&                     device,
-        vma::raii::Allocator const& allocator,
-        vk::Extent2D                extent,
-        vk::Format                  depthFormat) -> void;
+        Device&          device,
+        Allocator const& allocator,
+        vk::Extent2D     extent,
+        vk::Format       depthFormat) -> void;
 
     [[nodiscard]]
     auto range() const -> vk::ImageSubresourceRange;

@@ -20,12 +20,6 @@ struct Allocator {
         Device&         device);
 
     [[nodiscard]]
-    auto vmaAllocator() const -> vma::raii::Allocator const&
-    {
-        return allocator;
-    }
-
-    [[nodiscard]]
     auto createBuffer(
         vk::DeviceSize             deviceSize,
         vk::BufferUsageFlags2      usage,
@@ -51,7 +45,9 @@ struct Allocator {
     }
 
     [[nodiscard]]
-    auto createImage(vk::ImageCreateInfo const& imageInfo) const -> vma::raii::Image;
+    auto createImage(
+        vk::ImageCreateInfo const& imageInfo,
+        vma::AllocationCreateFlags flags) const -> vma::raii::Image;
 
     template <typename T>
     [[nodiscard]]

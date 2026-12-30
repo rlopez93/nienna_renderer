@@ -167,7 +167,7 @@ Renderer::Renderer(
 {
     depth.recreate(
         core.device,
-        core.allocator.vmaAllocator(),
+        core.allocator,
         presentation.swapchain.extent(),
         findDepthFormat(core.physicalDevice.handle));
 }
@@ -181,7 +181,7 @@ try {
 
         depth.recreate(
             core.device,
-            core.allocator.vmaAllocator(),
+            core.allocator,
             presentation.swapchain.extent(),
             depth.format);
     }
