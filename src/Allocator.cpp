@@ -72,7 +72,7 @@ auto Allocator::createImage(vk::ImageCreateInfo const& imageInfo) const
 {
     return allocator.createImage(
         imageInfo,
-        vma::AllocationCreateInfo{.usage = vma::MemoryUsage::eGpuOnly});
+        vma::AllocationCreateInfo{.usage = vma::MemoryUsage::eAuto});
 }
 
 auto Allocator::createStagingBuffer(std::span<std::byte const> data) -> vk::Buffer
@@ -82,7 +82,7 @@ auto Allocator::createStagingBuffer(std::span<std::byte const> data) -> vk::Buff
     auto const& stagingBuffer = stagingBuffers.emplace_back(createBuffer(
         bufferSize,
         vk::BufferUsageFlagBits2::eTransferSrc,
-        vma::MemoryUsage::eCpuToGpu,
+        vma::MemoryUsage::eAuto,
         vma::AllocationCreateFlagBits::eMapped
             | vma::AllocationCreateFlagBits::eHostAccessSequentialWrite));
 
