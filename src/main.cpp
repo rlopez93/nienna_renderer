@@ -277,6 +277,8 @@ auto main(
     auto const mappings = std::vector<KeyMapping>{
         {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_RIGHTBRACKET},
          .action = "cycle_view_mode"},
+        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_F5},
+         .action = "restart_scene"},
         {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_F6},
          .action = "cycle_scene"},
         {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_C},
@@ -361,11 +363,18 @@ auto main(
             renderer.cycleViewMode();
         }
 
-        if (actions.started("cycle_scene") && !asset.scenes.empty()) {
+        auto const sceneChanged =
+            asset.scenes.size() > 1 && actions.started("cycle_scene");
+
+        if (sceneChanged) {
             sceneIndex =
                 (sceneIndex + 1) % static_cast<std::uint32_t>(asset.scenes.size());
+        }
+
+        if (sceneChanged || actions.started("restart_scene")) {
             cameraIndex   = 0;
             cameraChanged = true;
+            animationTime = 0.0f;
         }
 
         auto const extent = presentation.swapchain.extent();
