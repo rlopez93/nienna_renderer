@@ -1,3 +1,4 @@
+#include "AABB.hpp"
 #include "DeviceAsset.hpp"
 #include "DeviceEnvironment.hpp"
 #include "Environment.hpp"
@@ -32,11 +33,27 @@
 #include <numbers>
 #include <optional>
 #include <ranges>
+#include <stdexcept>
 #include <string_view>
 #include <tuple>
+#include <utility>
+#include <vector>
 
 namespace
 {
+
+enum class CameraType : std::uint32_t { Scene, Fly };
+
+constexpr auto kCameraTypeNames = std::array{
+    std::pair{std::string_view{"scene"}, CameraType::Scene},
+    std::pair{std::string_view{"fly"}, CameraType::Fly},
+};
+
+auto cycleCameraType(CameraType& type) -> void
+{
+    auto const next = (std::to_underlying(type) + 1u) % kCameraTypeNames.size();
+    type            = static_cast<CameraType>(next);
+}
 
 auto makeView(CameraInstance const& instance) -> View
 {
@@ -63,6 +80,52 @@ auto makeView(CameraInstance const& instance) -> View
         .translation = instance.translation,
         .rotation    = instance.rotation,
     };
+}
+
+auto makeFlyCameraInstances(
+    AABB const& bounds,
+    float       viewportAspect) -> std::vector<CameraInstance>
+{
+    auto const projection = PerspectiveProjection{};
+
+    auto const boxHalfSize = 0.5f * (bounds.max - bounds.min);
+    auto const boxCenter   = 0.5f * (bounds.min + bounds.max);
+
+    auto const tanHalfFovY = std::tan(0.5f * projection.yfov);
+    auto const tanHalfFovX = tanHalfFovY * viewportAspect;
+
+    auto const radius        = glm::length(boxHalfSize);
+    auto const idealDistance = std::max(radius / tanHalfFovX, radius / tanHalfFovY);
+
+    auto const yawPitchDegrees = std::array{
+        std::pair{0.0f, 0.0f},
+        std::pair{270.0f, 0.0f},
+        std::pair{90.0f, 0.0f},
+        std::pair{0.0f, -90.0f},
+        std::pair{0.0f, 90.0f},
+        std::pair{180.0f, 0.0f},
+    };
+
+    return yawPitchDegrees
+         | std::views::transform(
+               [projection, boxCenter, idealDistance](
+                   std::pair<float, float> const& angles) -> CameraInstance {
+                   auto const [yaw, pitch] = angles;
+
+                   auto const yawTurn =
+                       glm::angleAxis(glm::radians(yaw), glm::vec3{0.0f, 1.0f, 0.0f});
+                   auto const pitchTurn =
+                       glm::angleAxis(glm::radians(pitch), glm::vec3{1.0f, 0.0f, 0.0f});
+                   auto const rotation = yawTurn * pitchTurn;
+
+                   return {
+                       .camera = {.projection = projection},
+                       .translation =
+                           boxCenter + rotation * glm::vec3{0.0f, 0.0f, idealDistance},
+                       .rotation = rotation,
+                   };
+               })
+         | std::ranges::to<std::vector>();
 }
 
 // `move` is {right, up, forward} in camera axes, except `up`, which is world up.
@@ -249,9 +312,9 @@ auto main(
     auto const asset = getAsset(gltfPath);
 
     auto sceneIndex     = asset.defaultScene;
+    auto cameraType     = CameraType::Fly;
     auto cameraIndex    = std::uint32_t{0};
-    auto flyTranslation = glm::vec3{0.0f};
-    auto flyRotation    = glm::quat{1.0f, 0.0f, 0.0f, 0.0f};
+    auto cameraInstance = CameraInstance{};
     auto cameraChanged  = true;
 
     auto deviceAsset = [&asset, &core] -> DeviceAsset {
@@ -283,6 +346,8 @@ auto main(
          .action = "cycle_scene"},
         {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_C},
          .action = "cycle_camera"},
+        {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_V},
+         .action = "cycle_camera_type"},
         {.key    = {.kind = InputKey::Kind::MouseButton, .code = SDL_BUTTON_LEFT},
          .action = "capture_mouse"},
         {.key    = {.kind = InputKey::Kind::Keyboard, .code = SDLK_ESCAPE},
@@ -372,6 +437,7 @@ auto main(
         }
 
         if (sceneChanged || actions.started("restart_scene")) {
+            cameraType    = CameraType::Fly;
             cameraIndex   = 0;
             cameraChanged = true;
             animationTime = 0.0f;
@@ -382,7 +448,7 @@ auto main(
             static_cast<float>(extent.width) / static_cast<float>(extent.height);
 
         auto const sceneInstance =
-            [&asset, animationTime, sceneIndex, aspect] -> SceneInstance {
+            [&asset, animationTime, sceneIndex] -> SceneInstance {
             ZoneScopedN("update");
 
             auto nodeAnimationStates =
@@ -405,25 +471,49 @@ auto main(
                 animation.sample(looped, nodeAnimationStates);
             }
 
-            auto instantiatedScene =
-                instantiateScene(asset, sceneIndex, nodeAnimationStates);
-            addDefaultCameraInstance(instantiatedScene, aspect);
-
-            return instantiatedScene;
+            return instantiateScene(asset, sceneIndex, nodeAnimationStates);
         }();
 
-        if (actions.started("cycle_camera")) {
-            cameraIndex =
-                (cameraIndex + 1)
-                % static_cast<std::uint32_t>(sceneInstance.cameraInstances.size());
+        auto const flyCameraInstances =
+            makeFlyCameraInstances(sceneInstance.bounds, aspect);
+
+        auto const getCameraInstances =
+            [&sceneInstance, &flyCameraInstances](
+                CameraType const type) -> std::vector<CameraInstance> const& {
+            switch (type) {
+            case CameraType::Scene:
+                return sceneInstance.cameraInstances;
+            case CameraType::Fly:
+                return flyCameraInstances;
+            }
+
+            throw std::runtime_error{"unknown camera type"};
+        };
+
+        if (actions.started("cycle_camera_type")) {
+            for ([[maybe_unused]]
+                 auto const& name : kCameraTypeNames) {
+                cycleCameraType(cameraType);
+
+                if (!getCameraInstances(cameraType).empty()) {
+                    break;
+                }
+            }
+
+            cameraIndex   = 0;
             cameraChanged = true;
         }
 
-        auto view = makeView(sceneInstance.cameraInstances[cameraIndex]);
+        auto const& cameraInstances = getCameraInstances(cameraType);
 
-        if (cameraChanged) {
-            flyTranslation = view.translation;
-            flyRotation    = view.rotation;
+        if (actions.started("cycle_camera")) {
+            cameraIndex =
+                (cameraIndex + 1) % static_cast<std::uint32_t>(cameraInstances.size());
+            cameraChanged = true;
+        }
+
+        if (cameraChanged || cameraType == CameraType::Scene) {
+            cameraInstance = cameraInstances[cameraIndex];
             cameraChanged  = false;
         }
 
@@ -443,11 +533,20 @@ auto main(
                                        ? -input.mouse.delta * lookSensitivity
                                        : glm::vec2{0.0f};
 
-        std::tie(flyTranslation, flyRotation) =
-            moveFlyCamera(flyTranslation, flyRotation, move, look);
+        switch (cameraType) {
+        case CameraType::Scene:
+            break;
+        case CameraType::Fly:
+            std::tie(cameraInstance.translation, cameraInstance.rotation) =
+                moveFlyCamera(
+                    cameraInstance.translation,
+                    cameraInstance.rotation,
+                    move,
+                    look);
+            break;
+        }
 
-        view.translation = flyTranslation;
-        view.rotation    = flyRotation;
+        auto const view = makeView(cameraInstance);
 
         if (!renderer.beginFrame()) {
             continue;

@@ -8,10 +8,7 @@
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/matrix.hpp>
-#include <glm/trigonometric.hpp>
 
-#include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <ranges>
@@ -238,31 +235,4 @@ auto instantiateScene(
     }
 
     return sceneInstance;
-}
-
-auto addDefaultCameraInstance(
-    SceneInstance& sceneInstance,
-    float          viewportAspect) -> void
-{
-    auto const projection = PerspectiveProjection{};
-
-    auto const boxHalfSize =
-        0.5f * (sceneInstance.bounds.max - sceneInstance.bounds.min);
-    auto const boxCenter = 0.5f * (sceneInstance.bounds.min + sceneInstance.bounds.max);
-
-    auto const tanHalfFovY = std::tan(0.5f * projection.yfov);
-    auto const tanHalfFovX = tanHalfFovY * viewportAspect;
-
-    auto const radius        = glm::length(boxHalfSize);
-    auto const idealDistance = std::max(radius / tanHalfFovX, radius / tanHalfFovY);
-
-    auto const rotation =
-        glm::angleAxis(glm::radians(-30.0f), glm::vec3{1.0f, 0.0f, 0.0f});
-
-    sceneInstance.cameraInstances.push_back(
-        CameraInstance{
-            .camera      = Camera{.projection = projection},
-            .translation = boxCenter + rotation * glm::vec3{0.0f, 0.0f, idealDistance},
-            .rotation    = rotation,
-        });
 }

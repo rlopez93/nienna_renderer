@@ -58,7 +58,3 @@ auto instantiateScene(
     Asset const&                        asset,
     std::uint32_t const                 sceneIndex,
     std::span<NodeAnimationState const> nodeAnimationStates) -> SceneInstance;
-
-auto addDefaultCameraInstance(
-    SceneInstance& sceneInstance,
-    float          viewportAspect) -> void;
