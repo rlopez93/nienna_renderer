@@ -463,10 +463,12 @@ auto main(
 
             animationTime = 0.0f;
 
-            auto const useInitialCamera = sceneIndex == asset.defaultScene;
-
-            cameraType  = useInitialCamera ? initialCameraType : CameraType::Fly;
-            cameraIndex = useInitialCamera ? initialCameraIndex : 0u;
+            cameraType = (sceneIndex == asset.defaultScene) ? initialCameraType
+                                                            : CameraType::Fly;
+            cameraIndex =
+                (sceneIndex == asset.defaultScene && cameraType == initialCameraType)
+                    ? initialCameraIndex
+                    : 0u;
         }
 
         auto const sceneInstance =
@@ -515,16 +517,19 @@ auto main(
             case CameraType::Fly:
                 return flyCameraInstances;
             }
+
+            throw std::runtime_error{"unknown camera type"};
         };
 
         if (actions.started("cycle_camera_type")) {
-            for (auto const& _ : kCameraTypeNames) {
+            do {
                 cycleCameraType(cameraType);
+            } while (getCameraInstances(cameraType).empty());
 
-                if (!getCameraInstances(cameraType).empty()) {
-                    break;
-                }
-            }
+            cameraIndex =
+                (sceneIndex == asset.defaultScene && cameraType == initialCameraType)
+                    ? initialCameraIndex
+                    : 0u;
         }
 
         auto const& cameraInstances = getCameraInstances(cameraType);
