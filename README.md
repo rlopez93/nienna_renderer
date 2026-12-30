@@ -6,7 +6,9 @@ WIP C++26 real-time 3D renderer and glTF 2.0 viewer targeting Vulkan 1.4
 
 * Vulkan 1.4 dynamic rendering with descriptor heap, shader objects and unified image layouts
 * glTF 2.0 metallic-roughness PBR with normal, occlusion and emissive maps, alpha blending
+* node, skinning and morph target animation
 * image-based lighting from a prefiltered environment, with Khronos PBR Neutral tone mapping
+* multisample antialiasing at the highest sample count the GPU supports
 * debug views (normals, tangents, wireframe, material channels), cycled with `]`
 * puts triangles on screen
   * many of them, in fact
@@ -14,11 +16,12 @@ WIP C++26 real-time 3D renderer and glTF 2.0 viewer targeting Vulkan 1.4
 ## Rendered with Nienna
 
 Assets from KhronosGroup/glTF-Sample-Assets:
-<img width="800" height="600" alt="Screenshot_20260101_225749" src="https://github.com/user-attachments/assets/0e41b681-5c1a-4bb2-9c79-e725db569e1b" />
-<img width="800" height="600" alt="Screenshot_20260101_225753" src="https://github.com/user-attachments/assets/89a1ab9e-9f4d-4e9b-846e-0739a2c739c3" />
-<img width="800" height="600" alt="Screenshot_20260101_225755" src="https://github.com/user-attachments/assets/45b83710-2193-49a0-9844-fcd5dca7af97" />
-<img width="800" height="600" alt="Screenshot_20251215_080705" src="https://github.com/user-attachments/assets/c2d69337-369f-4f4c-ac1d-8b3e4c632654" />
-<img width="800" height="600" alt="Screenshot_20260104_151048" src="https://github.com/user-attachments/assets/a6ca6f70-43f1-4e1d-8d6d-1fea45ee5ec0" />
+<img width="800" height="600" alt="Duck, shaded" src="https://github.com/user-attachments/assets/e6c2b55b-7985-4df0-b3ae-1360239aa163" />
+<img width="800" height="600" alt="Duck, normals view" src="https://github.com/user-attachments/assets/3fa8f838-234f-4e48-8e9c-781ff6fcc8e0" />
+<img width="800" height="600" alt="Duck, wireframe view" src="https://github.com/user-attachments/assets/553264a6-f45a-4761-85fb-08594ab3feed" />
+<img width="800" height="600" alt="Damaged Helmet lit by the field environment" src="https://github.com/user-attachments/assets/ce092bf5-f467-418d-a6c8-e0d54091882d" />
+<img width="800" height="600" alt="Toy Car lit by the doge2 environment" src="https://github.com/user-attachments/assets/18b7fa98-739d-4711-b844-00808e790be3" />
+<img width="800" height="600" alt="Cesium Man walking, a skinned mesh animation" src="https://github.com/user-attachments/assets/9e35f874-99cd-42da-9dbe-e450d1821bca" />
 
 ## Acknowledgements
 
