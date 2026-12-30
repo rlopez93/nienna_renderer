@@ -284,24 +284,27 @@ auto main(
         return {instanceExtensions, deviceExtensions, enableValidationLayer};
     }();
 
-    // The shaders compiled with this binary's preset, relative to the repo root.
-    auto const shaderDirectory = std::filesystem::path{
+    auto const rendererConfig =
+        [&shaderName, viewMode, backgroundBlur] -> RendererConfig {
+        // The shaders compiled with this binary's preset, relative to the repo root.
+        auto const shaderDirectory = std::filesystem::path{
 #if defined(TRACY_ENABLE)
-        "build/profile/_autogen"
+            "build/profile/_autogen"
 #elif defined(NDEBUG)
-        "build/release/_autogen"
+            "build/release/_autogen"
 #else
-        "build/debug/_autogen"
+            "build/debug/_autogen"
 #endif
-    };
+        };
 
-    auto const rendererConfig = RendererConfig{
-        .shaderDirectory   = shaderDirectory,
-        .shaderName        = shaderName,
-        .maxFramesInFlight = 2,
-        .viewMode          = viewMode,
-        .backgroundBlur    = backgroundBlur,
-    };
+        return {
+            .shaderDirectory   = shaderDirectory,
+            .shaderName        = shaderName,
+            .maxFramesInFlight = 2,
+            .viewMode          = viewMode,
+            .backgroundBlur    = backgroundBlur,
+        };
+    }();
 
     auto presentation = Presentation{core, window, rendererConfig.maxFramesInFlight};
 
