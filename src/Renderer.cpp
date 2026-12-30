@@ -163,13 +163,15 @@ Renderer::Renderer(
           config.shaderDirectory / (config.shaderName + std::string(".spv")))},
       backgroundShaders{createShaders(
           core.device.handle,
-          config.shaderDirectory / "background.slang.spv")}
+          config.shaderDirectory / "background.slang.spv")},
+      depth{
+          core.device,
+          core.allocator,
+          presentation.swapchain.extent(),
+          findDepthFormat(core.physicalDevice.handle),
+          vk::ImageUsageFlagBits::eDepthStencilAttachment,
+          vk::SampleCountFlagBits::e1}
 {
-    depth.recreate(
-        core.device,
-        core.allocator,
-        presentation.swapchain.extent(),
-        findDepthFormat(core.physicalDevice.handle));
 }
 
 auto Renderer::beginFrame() -> bool
@@ -179,11 +181,7 @@ try {
     if (presentation.swapchain.needRecreate) {
         presentation.recreateSwapchain();
 
-        depth.recreate(
-            core.device,
-            core.allocator,
-            presentation.swapchain.extent(),
-            depth.format);
+        depth.recreate(presentation.swapchain.extent());
     }
 
     ring.waitUntilFree(core.device);
@@ -342,7 +340,7 @@ auto Renderer::render(
         .clearValue  = {.color = {.float32 = std::array{0.2f, 0.5f, 1.0f, 1.0f}}}};
 
     auto renderingDepthAttachmentInfo = vk::RenderingAttachmentInfo{
-        .imageView   = depth.view,
+        .imageView   = depth.view(),
         .imageLayout = vk::ImageLayout::eGeneral,
         .loadOp      = vk::AttachmentLoadOp::eClear,
         .storeOp     = vk::AttachmentStoreOp::eDontCare,
@@ -367,7 +365,7 @@ auto Renderer::render(
         .newLayout           = vk::ImageLayout::eGeneral,
         .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
         .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
-        .image               = *depth.image,
+        .image               = depth.image(),
         .subresourceRange    = depth.range()};
 
     frame().cmd().pipelineBarrier2(

@@ -10,11 +10,11 @@
 
 #include "BrdfTable.hpp"
 #include "Command.hpp"
-#include "DepthTarget.hpp"
 #include "FrameGeometry.hpp"
 #include "FrameRing.hpp"
 #include "FrameSlotBuffer.hpp"
 #include "RenderDraw.hpp"
+#include "RenderTarget.hpp"
 #include "RendererConfig.hpp"
 #include "Shader.hpp"
 #include "ShaderInterfaceTypes.hpp"
@@ -119,9 +119,9 @@ struct Renderer {
 
     BrdfTable brdfTable;
 
-    Shaders     shaders;
-    Shaders     backgroundShaders;
-    DepthTarget depth;
+    Shaders      shaders;
+    Shaders      backgroundShaders;
+    RenderTarget depth;
 
     auto frame() -> FrameResources&;
 

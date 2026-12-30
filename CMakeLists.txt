@@ -32,7 +32,6 @@ add_executable(nienna
     src/BrdfTable.cpp
     src/Command.cpp
     src/DescriptorHeap.cpp
-    src/DepthTarget.cpp
     src/Device.cpp
     src/DeviceEnvironment.cpp
     src/DynamicBuffer.cpp
@@ -49,6 +48,7 @@ add_executable(nienna
     src/DeviceAsset.cpp
     src/Presentation.cpp
     src/RenderCore.cpp
+    src/RenderTarget.cpp
     src/Renderer.cpp
     src/SceneInstance.cpp
     src/Shader.cpp
