@@ -225,6 +225,23 @@ auto main(
         ->transform(CLI::CheckedTransformer(kViewModeNames))
         ->capture_default_str();
 
+    auto initialCameraType = CameraType::Fly;
+
+    app.add_option(
+           "--camera-type",
+           initialCameraType,
+           "Type of the initial camera (V cycles at runtime)")
+        ->transform(CLI::CheckedTransformer(kCameraTypeNames))
+        ->capture_default_str();
+
+    auto initialCameraIndex = std::uint32_t{0};
+
+    app.add_option(
+           "--camera-index",
+           initialCameraIndex,
+           "Index of the initial camera (C cycles at runtime)")
+        ->capture_default_str();
+
     auto showUi = true;
 
     app.add_flag("!--no-ui", showUi, "Don't build or draw the UI");
@@ -312,8 +329,8 @@ auto main(
     auto const asset = getAsset(gltfPath);
 
     auto sceneIndex     = asset.defaultScene;
-    auto cameraType     = CameraType::Fly;
-    auto cameraIndex    = std::uint32_t{0};
+    auto cameraType     = initialCameraType;
+    auto cameraIndex    = initialCameraIndex;
     auto cameraInstance = CameraInstance{};
     auto cameraChanged  = true;
 
@@ -437,8 +454,8 @@ auto main(
         }
 
         if (sceneChanged || actions.started("restart_scene")) {
-            cameraType    = CameraType::Fly;
-            cameraIndex   = 0;
+            cameraType    = initialCameraType;
+            cameraIndex   = initialCameraIndex;
             cameraChanged = true;
             animationTime = 0.0f;
         }
@@ -505,6 +522,13 @@ auto main(
         }
 
         auto const& cameraInstances = getCameraInstances(cameraType);
+
+        if (cameraIndex >= cameraInstances.size()) {
+            throw std::runtime_error{fmt::format(
+                "camera index {} does not exist: the scene has {} cameras of this type",
+                cameraIndex,
+                cameraInstances.size())};
+        }
 
         if (actions.started("cycle_camera")) {
             cameraIndex =
