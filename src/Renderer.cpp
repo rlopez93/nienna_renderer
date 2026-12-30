@@ -66,22 +66,23 @@ auto makeViewProjectionMatrix(
         glm::translate(glm::mat4{1.0f}, view.translation)
         * glm::mat4_cast(view.rotation));
 
+    // Fit the camera's frame inside the viewport; glTF advises against stretching it.
     auto projection = view.projection.visit(
         overloads{
             [viewportAspect](View::Perspective const& p) -> glm::mat4 {
-                auto const aspect = p.aspectRatio ? *p.aspectRatio : viewportAspect;
+                auto const cameraAspect = p.aspectRatio.value_or(viewportAspect);
+                auto const widening     = std::max(1.0f, cameraAspect / viewportAspect);
+                auto const yfov = 2.0f * std::atan(widening * std::tan(0.5f * p.yfov));
 
-                return p.zfar ? glm::perspectiveRH_ZO(p.yfov, aspect, p.znear, *p.zfar)
-                              : glm::infinitePerspectiveRH_ZO(p.yfov, aspect, p.znear);
+                return p.zfar
+                         ? glm::perspectiveRH_ZO(yfov, viewportAspect, p.znear, *p.zfar)
+                         : glm::infinitePerspectiveRH_ZO(yfov, viewportAspect, p.znear);
             },
-            [](View::Orthographic const& o) -> glm::mat4 {
-                return glm::orthoRH_ZO(
-                    -o.xmag,
-                    o.xmag,
-                    -o.ymag,
-                    o.ymag,
-                    o.znear,
-                    o.zfar);
+            [viewportAspect](View::Orthographic const& o) -> glm::mat4 {
+                auto const ymag = std::max(o.ymag, o.xmag / viewportAspect);
+                auto const xmag = ymag * viewportAspect;
+
+                return glm::orthoRH_ZO(-xmag, xmag, -ymag, ymag, o.znear, o.zfar);
             },
         });
 
