@@ -445,24 +445,24 @@ auto main(
             renderer.cycleViewMode();
         }
 
-        auto const sceneChanged =
-            asset.scenes.size() > 1 && actions.started("cycle_scene");
+        {
+            auto const sceneCycled =
+                asset.scenes.size() > 1 && actions.started("cycle_scene");
 
-        if (sceneChanged) {
-            sceneIndex =
-                (sceneIndex + 1) % static_cast<std::uint32_t>(asset.scenes.size());
+            auto const sceneRestarted = actions.started("restart_scene");
+
+            if (sceneCycled || sceneRestarted) {
+                cameraType    = initialCameraType;
+                cameraIndex   = initialCameraIndex;
+                cameraChanged = true;
+                animationTime = 0.0f;
+            }
+
+            if (sceneCycled) {
+                sceneIndex =
+                    (sceneIndex + 1) % static_cast<std::uint32_t>(asset.scenes.size());
+            }
         }
-
-        if (sceneChanged || actions.started("restart_scene")) {
-            cameraType    = initialCameraType;
-            cameraIndex   = initialCameraIndex;
-            cameraChanged = true;
-            animationTime = 0.0f;
-        }
-
-        auto const extent = presentation.swapchain.extent();
-        auto const aspect =
-            static_cast<float>(extent.width) / static_cast<float>(extent.height);
 
         auto const sceneInstance =
             [&asset, animationTime, sceneIndex] -> SceneInstance {
@@ -491,76 +491,83 @@ auto main(
             return instantiateScene(asset, sceneIndex, nodeAnimationStates);
         }();
 
-        auto const flyCameraInstances =
-            makeFlyCameraInstances(sceneInstance.bounds, aspect);
+        {
+            auto const extent = presentation.swapchain.extent();
+            auto const aspect =
+                static_cast<float>(extent.width) / static_cast<float>(extent.height);
 
-        auto const getCameraInstances =
-            [&sceneInstance, &flyCameraInstances](
-                CameraType const type) -> std::vector<CameraInstance> const& {
-            switch (type) {
-            case CameraType::Scene:
-                return sceneInstance.cameraInstances;
-            case CameraType::Fly:
-                return flyCameraInstances;
-            }
+            auto const flyCameraInstances =
+                makeFlyCameraInstances(sceneInstance.bounds, aspect);
 
-            throw std::runtime_error{"unknown camera type"};
-        };
-
-        if (actions.started("cycle_camera_type")) {
-            for ([[maybe_unused]]
-                 auto const& name : kCameraTypeNames) {
-                cycleCameraType(cameraType);
-
-                if (!getCameraInstances(cameraType).empty()) {
-                    break;
+            auto const getCameraInstances =
+                [&sceneInstance, &flyCameraInstances](
+                    CameraType const type) -> std::vector<CameraInstance> const& {
+                switch (type) {
+                case CameraType::Scene:
+                    return sceneInstance.cameraInstances;
+                case CameraType::Fly:
+                    return flyCameraInstances;
                 }
+
+                throw std::runtime_error{"unknown camera type"};
+            };
+
+            if (actions.started("cycle_camera_type")) {
+                for ([[maybe_unused]]
+                     auto const& name : kCameraTypeNames) {
+                    cycleCameraType(cameraType);
+
+                    if (!getCameraInstances(cameraType).empty()) {
+                        break;
+                    }
+                }
+
+                cameraIndex   = 0;
+                cameraChanged = true;
             }
 
-            cameraIndex   = 0;
-            cameraChanged = true;
+            auto const& cameraInstances = getCameraInstances(cameraType);
+
+            if (cameraIndex >= cameraInstances.size()) {
+                throw std::runtime_error{fmt::format(
+                    "camera index {} does not exist: the scene has {} cameras of this "
+                    "type",
+                    cameraIndex,
+                    cameraInstances.size())};
+            }
+
+            if (actions.started("cycle_camera")) {
+                cameraIndex   = (cameraIndex + 1)
+                              % static_cast<std::uint32_t>(cameraInstances.size());
+                cameraChanged = true;
+            }
+
+            if (cameraChanged || cameraType == CameraType::Scene) {
+                cameraInstance = cameraInstances[cameraIndex];
+                cameraChanged  = false;
+            }
         }
-
-        auto const& cameraInstances = getCameraInstances(cameraType);
-
-        if (cameraIndex >= cameraInstances.size()) {
-            throw std::runtime_error{fmt::format(
-                "camera index {} does not exist: the scene has {} cameras of this type",
-                cameraIndex,
-                cameraInstances.size())};
-        }
-
-        if (actions.started("cycle_camera")) {
-            cameraIndex =
-                (cameraIndex + 1) % static_cast<std::uint32_t>(cameraInstances.size());
-            cameraChanged = true;
-        }
-
-        if (cameraChanged || cameraType == CameraType::Scene) {
-            cameraInstance = cameraInstances[cameraIndex];
-            cameraChanged  = false;
-        }
-
-        // One scene diagonal per second, so models of any size take the same time to
-        // cross.
-        auto const speed =
-            glm::length(sceneInstance.bounds.max - sceneInstance.bounds.min) * dt;
-        auto const move =
-            glm::vec3{
-                actions.axis("move_right"),
-                actions.axis("move_up"),
-                actions.axis("move_forward")}
-            * speed;
-
-        auto const lookSensitivity = glm::radians(0.2f);
-        auto const look            = SDL_GetWindowRelativeMouseMode(window.get())
-                                       ? -input.mouse.delta * lookSensitivity
-                                       : glm::vec2{0.0f};
 
         switch (cameraType) {
         case CameraType::Scene:
             break;
-        case CameraType::Fly:
+        case CameraType::Fly: {
+            // One scene diagonal per second, so models of any size take the same time
+            // to cross.
+            auto const speed =
+                glm::length(sceneInstance.bounds.max - sceneInstance.bounds.min) * dt;
+            auto const move =
+                glm::vec3{
+                    actions.axis("move_right"),
+                    actions.axis("move_up"),
+                    actions.axis("move_forward")}
+                * speed;
+
+            auto const lookSensitivity = glm::radians(0.2f);
+            auto const look            = SDL_GetWindowRelativeMouseMode(window.get())
+                                           ? -input.mouse.delta * lookSensitivity
+                                           : glm::vec2{0.0f};
+
             std::tie(cameraInstance.translation, cameraInstance.rotation) =
                 moveFlyCamera(
                     cameraInstance.translation,
@@ -569,8 +576,7 @@ auto main(
                     look);
             break;
         }
-
-        auto const view = makeView(cameraInstance);
+        }
 
         if (!renderer.beginFrame()) {
             continue;
@@ -601,7 +607,11 @@ auto main(
             ImGui::End();
         }
 
-        renderer.render(view, sceneInstance, deviceAsset, deviceEnvironment);
+        renderer.render(
+            makeView(cameraInstance),
+            sceneInstance,
+            deviceAsset,
+            deviceEnvironment);
 
         if (showUi) {
             renderer.recordUi(ui);
