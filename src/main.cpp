@@ -331,11 +331,11 @@ auto main(
 
     auto const asset = getAsset(gltfPath);
 
-    auto sceneIndex     = asset.defaultScene;
-    auto cameraType     = initialCameraType;
-    auto cameraIndex    = initialCameraIndex;
-    auto cameraInstance = CameraInstance{};
-    auto cameraChanged  = true;
+    auto sceneIndex             = asset.defaultScene;
+    auto flyCamerasNeedRecreate = true;
+    auto cameraType             = initialCameraType;
+    auto cameraIndex            = initialCameraIndex;
+    auto flyCameraInstances     = std::vector<CameraInstance>{};
 
     auto deviceAsset = [&asset, &core] -> DeviceAsset {
         auto uploadCmd =
@@ -448,23 +448,25 @@ auto main(
             renderer.cycleViewMode();
         }
 
-        {
-            auto const sceneCycled =
-                asset.scenes.size() > 1 && actions.started("cycle_scene");
+        auto const sceneCycled =
+            asset.scenes.size() > 1u && actions.started("cycle_scene");
 
-            auto const sceneRestarted = actions.started("restart_scene");
+        auto const sceneRestarted = actions.started("restart_scene") || sceneCycled;
 
-            if (sceneCycled || sceneRestarted) {
-                cameraType    = initialCameraType;
-                cameraIndex   = initialCameraIndex;
-                cameraChanged = true;
-                animationTime = 0.0f;
-            }
+        if (sceneCycled) {
+            sceneIndex =
+                (sceneIndex + 1u) % static_cast<std::uint32_t>(asset.scenes.size());
+        }
 
-            if (sceneCycled) {
-                sceneIndex =
-                    (sceneIndex + 1) % static_cast<std::uint32_t>(asset.scenes.size());
-            }
+        if (sceneRestarted) {
+            flyCamerasNeedRecreate = true;
+
+            animationTime = 0.0f;
+
+            auto const useInitialCamera = sceneIndex == asset.defaultScene;
+
+            cameraType  = useInitialCamera ? initialCameraType : CameraType::Fly;
+            cameraIndex = useInitialCamera ? initialCameraIndex : 0u;
         }
 
         auto const sceneInstance =
@@ -494,61 +496,49 @@ auto main(
             return instantiateScene(asset, sceneIndex, nodeAnimationStates);
         }();
 
-        {
+        if (flyCamerasNeedRecreate) {
+            flyCamerasNeedRecreate = false;
+
             auto const extent = presentation.swapchain.extent();
             auto const aspect =
                 static_cast<float>(extent.width) / static_cast<float>(extent.height);
 
-            auto const flyCameraInstances =
-                makeFlyCameraInstances(sceneInstance.bounds, aspect);
+            flyCameraInstances = makeFlyCameraInstances(sceneInstance.bounds, aspect);
+        }
 
-            auto const getCameraInstances =
-                [&sceneInstance, &flyCameraInstances](
-                    CameraType const type) -> std::vector<CameraInstance> const& {
-                switch (type) {
-                case CameraType::Scene:
-                    return sceneInstance.cameraInstances;
-                case CameraType::Fly:
-                    return flyCameraInstances;
+        auto const getCameraInstances =
+            [&sceneInstance, &flyCameraInstances](
+                CameraType const type) -> std::vector<CameraInstance> const& {
+            switch (type) {
+            case CameraType::Scene:
+                return sceneInstance.cameraInstances;
+            case CameraType::Fly:
+                return flyCameraInstances;
+            }
+        };
+
+        if (actions.started("cycle_camera_type")) {
+            for (auto const& _ : kCameraTypeNames) {
+                cycleCameraType(cameraType);
+
+                if (!getCameraInstances(cameraType).empty()) {
+                    break;
                 }
-
-                throw std::runtime_error{"unknown camera type"};
-            };
-
-            if (actions.started("cycle_camera_type")) {
-                for ([[maybe_unused]]
-                     auto const& name : kCameraTypeNames) {
-                    cycleCameraType(cameraType);
-
-                    if (!getCameraInstances(cameraType).empty()) {
-                        break;
-                    }
-                }
-
-                cameraIndex   = 0;
-                cameraChanged = true;
             }
+        }
 
-            auto const& cameraInstances = getCameraInstances(cameraType);
+        auto const& cameraInstances = getCameraInstances(cameraType);
 
-            if (cameraIndex >= cameraInstances.size()) {
-                throw std::runtime_error{fmt::format(
-                    "camera index {} does not exist: the scene has {} cameras of this "
-                    "type",
-                    cameraIndex,
-                    cameraInstances.size())};
-            }
+        if (cameraIndex >= cameraInstances.size()) {
+            throw std::runtime_error{fmt::format(
+                "camera index {} does not exist: the scene has {} cameras of this type",
+                cameraIndex,
+                cameraInstances.size())};
+        }
 
-            if (actions.started("cycle_camera")) {
-                cameraIndex   = (cameraIndex + 1)
-                              % static_cast<std::uint32_t>(cameraInstances.size());
-                cameraChanged = true;
-            }
-
-            if (cameraChanged || cameraType == CameraType::Scene) {
-                cameraInstance = cameraInstances[cameraIndex];
-                cameraChanged  = false;
-            }
+        if (actions.started("cycle_camera")) {
+            cameraIndex =
+                (cameraIndex + 1u) % static_cast<std::uint32_t>(cameraInstances.size());
         }
 
         switch (cameraType) {
@@ -571,12 +561,10 @@ auto main(
                                            ? -input.mouse.delta * lookSensitivity
                                            : glm::vec2{0.0f};
 
-            std::tie(cameraInstance.translation, cameraInstance.rotation) =
-                moveFlyCamera(
-                    cameraInstance.translation,
-                    cameraInstance.rotation,
-                    move,
-                    look);
+            auto& flyCamera = flyCameraInstances[cameraIndex];
+
+            std::tie(flyCamera.translation, flyCamera.rotation) =
+                moveFlyCamera(flyCamera.translation, flyCamera.rotation, move, look);
             break;
         }
         }
@@ -611,7 +599,7 @@ auto main(
         }
 
         renderer.render(
-            makeView(cameraInstance),
+            makeView(cameraInstances[cameraIndex]),
             sceneInstance,
             deviceAsset,
             deviceEnvironment);
