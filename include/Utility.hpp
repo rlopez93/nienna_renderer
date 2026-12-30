@@ -14,3 +14,7 @@ template <class... Ts> struct overloads : Ts... {
 };
 
 auto findDepthFormat(vk::raii::PhysicalDevice& physicalDevice) -> vk::Format;
+
+[[nodiscard]]
+auto getMaxUsableSampleCount(vk::raii::PhysicalDevice const& physicalDevice)
+    -> vk::SampleCountFlagBits;

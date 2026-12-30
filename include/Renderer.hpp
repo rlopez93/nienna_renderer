@@ -121,6 +121,7 @@ struct Renderer {
 
     Shaders      shaders;
     Shaders      backgroundShaders;
+    RenderTarget color;
     RenderTarget depth;
 
     auto frame() -> FrameResources&;

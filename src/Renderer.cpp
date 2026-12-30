@@ -164,13 +164,20 @@ Renderer::Renderer(
       backgroundShaders{createShaders(
           core.device.handle,
           config.shaderDirectory / "background.slang.spv")},
+      color{
+          core.device,
+          core.allocator,
+          presentation.swapchain.extent(),
+          presentation.swapchain.imageFormat,
+          vk::ImageUsageFlagBits::eColorAttachment,
+          getMaxUsableSampleCount(core.physicalDevice.handle)},
       depth{
           core.device,
           core.allocator,
           presentation.swapchain.extent(),
           findDepthFormat(core.physicalDevice.handle),
           vk::ImageUsageFlagBits::eDepthStencilAttachment,
-          vk::SampleCountFlagBits::e1}
+          color.sampleCount()}
 {
 }
 
@@ -181,6 +188,7 @@ try {
     if (presentation.swapchain.needRecreate) {
         presentation.recreateSwapchain();
 
+        color.recreate(presentation.swapchain.extent());
         depth.recreate(presentation.swapchain.extent());
     }
 
@@ -332,12 +340,31 @@ auto Renderer::render(
     frame().cmd().pipelineBarrier2(
         vk::DependencyInfo{}.setImageMemoryBarriers(swapchainBarrier));
 
+    auto const colorBarrier = vk::ImageMemoryBarrier2{
+        .srcStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+        .srcAccessMask       = vk::AccessFlagBits2::eColorAttachmentWrite,
+        .dstStageMask        = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+        .dstAccessMask       = vk::AccessFlagBits2::eColorAttachmentWrite
+                             | vk::AccessFlagBits2::eColorAttachmentRead,
+        .oldLayout           = vk::ImageLayout::eUndefined,
+        .newLayout           = vk::ImageLayout::eGeneral,
+        .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+        .image               = color.image(),
+        .subresourceRange    = color.range()};
+
+    frame().cmd().pipelineBarrier2(
+        vk::DependencyInfo{}.setImageMemoryBarriers(colorBarrier));
+
     auto renderingColorAttachmentInfo = vk::RenderingAttachmentInfo{
-        .imageView   = presentation.swapchain.nextImageView(),
-        .imageLayout = vk::ImageLayout::eGeneral,
-        .loadOp      = vk::AttachmentLoadOp::eClear,
-        .storeOp     = vk::AttachmentStoreOp::eStore,
-        .clearValue  = {.color = {.float32 = std::array{0.2f, 0.5f, 1.0f, 1.0f}}}};
+        .imageView          = color.view(),
+        .imageLayout        = vk::ImageLayout::eGeneral,
+        .resolveMode        = vk::ResolveModeFlagBits::eAverage,
+        .resolveImageView   = presentation.swapchain.nextImageView(),
+        .resolveImageLayout = vk::ImageLayout::eGeneral,
+        .loadOp             = vk::AttachmentLoadOp::eClear,
+        .storeOp            = vk::AttachmentStoreOp::eDontCare,
+        .clearValue = {.color = {.float32 = std::array{0.2f, 0.5f, 1.0f, 1.0f}}}};
 
     auto renderingDepthAttachmentInfo = vk::RenderingAttachmentInfo{
         .imageView   = depth.view(),
@@ -390,10 +417,13 @@ auto Renderer::render(
     frame().cmd().setRasterizerDiscardEnable(vk::False);
     frame().cmd().setLineWidth(1.0f);
     frame().cmd().setDepthBiasEnable(vk::False);
-    frame().cmd().setRasterizationSamplesEXT(vk::SampleCountFlagBits::e1);
-    frame().cmd().setSampleMaskEXT(
-        vk::SampleCountFlagBits::e1,
+
+    auto const sampleMask = std::vector<vk::SampleMask>(
+        (static_cast<std::uint32_t>(color.sampleCount()) + 31u) / 32u,
         std::numeric_limits<vk::SampleMask>::max());
+
+    frame().cmd().setRasterizationSamplesEXT(color.sampleCount());
+    frame().cmd().setSampleMaskEXT(color.sampleCount(), sampleMask);
     frame().cmd().setAlphaToCoverageEnableEXT(vk::False);
     frame().cmd().setDepthTestEnable(vk::True);
     frame().cmd().setDepthCompareOp(vk::CompareOp::eLessOrEqual);
